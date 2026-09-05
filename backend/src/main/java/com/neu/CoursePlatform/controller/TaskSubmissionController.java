@@ -2,6 +2,7 @@ package com.neu.CoursePlatform.controller;
 
 import com.neu.CoursePlatform.common.Auth;
 import com.neu.CoursePlatform.common.Result;
+import com.neu.CoursePlatform.common.QuestionVersionConflictException;
 import com.neu.CoursePlatform.common.event.SubmissionAssessmentRequestedEvent;
 import com.neu.CoursePlatform.dto.TaskSubmissionDTO;
 import com.neu.CoursePlatform.entity.LearningTask;
@@ -83,6 +84,18 @@ public class TaskSubmissionController {
             return Result.fail("已超过截止时间，不允许逾期提交");
         }
 
+        // 内容校验必须先于提交次数查询、文件落盘和所有业务写入。
+        if ("video".equals(task.getTaskType()) || "reading".equals(task.getTaskType())) {
+            return Result.fail("该类型任务由系统自动记录完成状态，无需手动提交");
+        }
+        boolean hasFile = file != null && !file.isEmpty();
+        if ((content == null || content.isBlank()) && !hasFile) return Result.fail("提交内容不能为空");
+        try {
+            submissionService.validateSubmissionContent(resolvedTaskNo, content);
+        } catch (IllegalArgumentException e) {
+            return Result.fail(e.getMessage());
+        }
+
         // 检查提交次数限制（默认3次）
         int existingCount = submissionService.countByStudentAndTask(resolvedTaskNo, student.getStudentNo());
         int maxAttempts = task.getMaxAttempts() != null && task.getMaxAttempts() > 0 ? task.getMaxAttempts() : 3;
@@ -91,7 +104,7 @@ public class TaskSubmissionController {
         }
 
         // 校验附件格式
-        if (file != null && !file.isEmpty() && task.getAttachmentFormats() != null
+        if (hasFile && task.getAttachmentFormats() != null
                 && !task.getAttachmentFormats().isEmpty()) {
             String filename = file.getOriginalFilename();
             if (filename != null && filename.contains(".")) {
@@ -103,13 +116,6 @@ public class TaskSubmissionController {
             }
         }
 
-        // 检查内容：视频/阅读类不需要手动提交
-        if ("video".equals(task.getTaskType()) || "reading".equals(task.getTaskType())) {
-            return Result.fail("该类型任务由系统自动记录完成状态，无需手动提交");
-        }
-
-        if (content == null && file == null) return Result.fail("提交内容不能为空");
-
         TaskSubmission sub = new TaskSubmission();
         sub.setTaskNo(resolvedTaskNo);
         sub.setStudentNo(student.getStudentNo());
@@ -120,7 +126,7 @@ public class TaskSubmissionController {
 
         String promotedFilePath = null;
         String temporaryFilePath = null;
-        if (file != null && !file.isEmpty()) {
+        if (hasFile) {
             try {
                 temporaryFilePath = fileStorageService.storeTemporary(file, "../resource/HomeworkUpload/");
                 promotedFilePath = fileStorageService.promoteTemporary(temporaryFilePath, "../resource/HomeworkUpload/");
@@ -228,7 +234,11 @@ public class TaskSubmissionController {
         if (sub == null) return Result.fail("提交记录不存在");
         if (!auth.canModifyCourse(session, taskService.getById(sub.getTaskNo()).getCourseCode()))
             return Result.fail("无权限");
-        return Result.ok(submissionService.buildGradeDetail(submissionId));
+        try {
+            return Result.ok(submissionService.buildGradeDetail(submissionId));
+        } catch (QuestionVersionConflictException e) {
+            return Result.conflict(e.getMessage());
+        }
     }
 
     /** 批改打分 | admin/授课教师

@@ -11,7 +11,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import * as echarts from 'echarts'
+import { echarts } from '../utils/echarts'
 import { getKnowledgeGraph } from '../api'
 const route = useRoute(); const router = useRouter(); const nodes = ref([]); const edges = ref([]); const loading = ref(true); const chartRef = ref(null)
 let chart

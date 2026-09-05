@@ -40,4 +40,12 @@ public class Result<T> {
         r.msg = msg;
         return r;
     }
+
+    /** 可由客户端处理的业务冲突，例如提交与当前题目版本不一致。 */
+    public static <T> Result<T> conflict(String msg) {
+        Result<T> r = new Result<>();
+        r.code = 409;
+        r.msg = msg;
+        return r;
+    }
 }

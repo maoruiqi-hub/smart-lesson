@@ -65,7 +65,7 @@ const user = getCurrentUser()
 const isDocType = computed(() => ['ppt', 'doc', 'pdf'].includes(lesson.value?.resourceType))
 
 const resourceTag = (type) => {
-  switch (type) { case 'video': return 'success'; case 'ppt': return 'warning'; case 'doc': return ''; case 'img': return 'danger'; default: return 'info' }
+  switch (type) { case 'video': return 'success'; case 'ppt': return 'warning'; case 'doc': return 'info'; case 'img': return 'danger'; default: return 'info' }
 }
 
 const logAction = (actionType, duration) => {

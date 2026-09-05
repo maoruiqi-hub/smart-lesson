@@ -25,6 +25,14 @@ public class TeacherController {
     /** 注册 | 公开 */
     @PostMapping("/register")
     public Result<Void> register(@RequestBody Teacher teacher) {
+        if (teacher == null) return Result.fail("教师信息不能为空");
+        if (isBlank(teacher.getUsername())) return Result.fail("用户名不能为空");
+        if (isBlank(teacher.getPassword())) return Result.fail("密码不能为空");
+        if (isBlank(teacher.getName())) return Result.fail("姓名不能为空");
+        teacher.setUsername(teacher.getUsername().trim());
+        teacher.setPassword(teacher.getPassword().trim());
+        teacher.setName(teacher.getName().trim());
+        if (isBlank(teacher.getTeacherNo())) teacher.setTeacherNo(null);
         if (teacherService.register(teacher)) return Result.ok();
         return Result.fail("注册失败");
     }
@@ -32,6 +40,7 @@ public class TeacherController {
     /** 登录 | 公开 */
     @PostMapping("/login")
     public Result<LoginResponse> login(@RequestBody Teacher req, HttpSession session) {
+        if (req == null) return Result.fail("账号或密码错误");
         Teacher teacher = teacherService.login(req.getUsername(), req.getPassword());
         if (teacher == null) return Result.fail("账号或密码错误");
         session.setAttribute("teacher", sessionTeacher(teacher));
@@ -64,9 +73,9 @@ public class TeacherController {
     @PutMapping("/{teacherNo}")
     public Result<Void> update(@PathVariable String teacherNo, @RequestBody Teacher teacher, HttpSession session) {
         if (!auth.isAdmin(session)) return Result.fail("无权限");
+        if (teacher == null || isBlank(teacher.getName())) return Result.fail("姓名不能为空");
         teacher.setTeacherNo(teacherNo);
-        teacherService.updateById(teacher);
-        return Result.ok();
+        return teacherService.updateById(teacher) ? Result.ok() : Result.fail("教师不存在或更新失败");
     }
 
     /** 删除教师 | admin */
@@ -86,5 +95,9 @@ public class TeacherController {
         teacher.setMajor(source.getMajor());
         teacher.setRole(source.getRole());
         return teacher;
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }

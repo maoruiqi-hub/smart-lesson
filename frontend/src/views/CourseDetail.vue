@@ -81,11 +81,11 @@
     <!-- 任务弹窗 -->
     <el-dialog v-model="taskDialog" :title="isTaskEdit ? '编辑任务' : '发布任务'" width="650px">
       <el-form :model="taskForm" label-width="80px">
-        <el-form-item label="类型"><el-select v-model="taskForm.taskType" @change="onTaskTypeChange"><el-option label="编程作业" value="编程作业" /><el-option label="实验报告" value="实验报告" /><el-option label="在线测验" :value="ONLINE_QUIZ_TYPE" /><el-option label="其他" value="other" /></el-select></el-form-item>
-        <el-form-item :label="isQuizType(taskForm.taskType)?'测验名称':'任务说明'"><el-input v-model="taskForm.description" /></el-form-item>
+        <el-form-item label="类型" required :error="taskErrors.taskType"><el-select v-model="taskForm.taskType" @change="onTaskTypeChange"><el-option label="编程作业" value="编程作业" /><el-option label="实验报告" value="实验报告" /><el-option label="在线测验" :value="ONLINE_QUIZ_TYPE" /><el-option label="其他" value="other" /></el-select></el-form-item>
+        <el-form-item :label="isQuizType(taskForm.taskType)?'测验名称':'任务说明'" required :error="taskErrors.description"><el-input v-model="taskForm.description" /></el-form-item>
         <el-form-item label="截止时间"><el-date-picker v-model="taskForm.deadline" type="datetime" placeholder="选择截止时间" format="YYYY-MM-DD HH:mm:ss" value-format="YYYY-MM-DD HH:mm:ss" style="width:100%" /></el-form-item>
-        <el-form-item v-if="!isQuizType(taskForm.taskType)" label="提交方式"><el-input v-model="taskForm.submitMethod" /></el-form-item>
-        <el-form-item label="分值"><el-input-number v-model="taskForm.score" :min="0" :max="100" /></el-form-item>
+        <el-form-item v-if="!isQuizType(taskForm.taskType)" label="提交方式" required :error="taskErrors.submitMethod"><el-input v-model="taskForm.submitMethod" /></el-form-item>
+        <el-form-item label="分值" required :error="taskErrors.score"><el-input-number v-model="taskForm.score" :min="0" :max="100" /></el-form-item>
         <el-form-item v-if="!isQuizType(taskForm.taskType)" label="附件"><el-upload :auto-upload="false" :limit="1" :on-change="handleTaskFile" accept="*"><el-button type="primary">选择文件</el-button></el-upload></el-form-item>
         <!-- 测验选题 -->
         <div v-if="isQuizType(taskForm.taskType)" style="margin-bottom:16px">
@@ -153,7 +153,7 @@
       </el-form>
       <template #footer>
         <el-button @click="taskDialog=false">取消</el-button>
-        <el-button type="primary" @click="saveTask">{{ isTaskEdit ? '保存修改' : '发布' }}</el-button>
+        <el-button type="primary" :loading="taskSaving" :disabled="taskSaving" @click="saveTask">{{ isTaskEdit ? '保存修改' : '发布' }}</el-button>
       </template>
     </el-dialog>
 
@@ -187,6 +187,7 @@ import { getCurrentUser } from '../utils/authContext'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { validateTaskForm } from '../utils/taskFormValidation'
 import {
   getCourseLessons,
   searchCourse,
@@ -225,6 +226,8 @@ const configLoading = ref(false)
 const taskDialog = ref(false)
 const isTaskEdit = ref(false)
 const taskForm = reactive({ taskNo: '', taskType: '', description: '', deadline: '', submitMethod: '', score: 0 })
+const taskSaving = ref(false)
+const taskErrors = reactive({})
 
 // 课时弹窗
 const lessonDialog = ref(false)
@@ -457,6 +460,7 @@ const reloadTasks = async () => {
 const openTaskAdd = () => {
   isTaskEdit.value = false; taskFile.value = null; examVersionId.value = ''
   Object.assign(taskForm, { taskNo: '', taskType: '', description: '', deadline: '', submitMethod: '', score: 0 })
+  Object.keys(taskErrors).forEach(key => delete taskErrors[key])
   Object.assign(paperForm, {
     strategy: 'random',
     count: 10,
@@ -470,28 +474,53 @@ const openTaskAdd = () => {
   })
   taskDialog.value = true
 }
-const openTaskEdit = (row) => { isTaskEdit.value = true; Object.assign(taskForm, row); taskDialog.value = true }
+const openTaskEdit = (row) => {
+  isTaskEdit.value = true
+  Object.keys(taskErrors).forEach(key => delete taskErrors[key])
+  Object.assign(taskForm, row)
+  taskDialog.value = true
+}
 const saveTask = async () => {
-  if (isQuizType(taskForm.taskType) && !selectedQuestions.value.length) {
+  if (taskSaving.value) return
+  const validation = validateTaskForm(taskForm)
+  Object.keys(taskErrors).forEach(key => delete taskErrors[key])
+  Object.assign(taskErrors, validation.errors)
+  if (!validation.valid) {
+    ElMessage.warning('请修正标红的任务信息')
+    return
+  }
+  if (!isTaskEdit.value && isQuizType(taskForm.taskType) && !selectedQuestions.value.length) {
     ElMessage.error('请先选择题目或生成试卷')
     return
   }
+  const task = validation.normalized
+  taskSaving.value = true
   try {
-    const fd = new FormData()
-    fd.append('taskType', taskForm.taskType); fd.append('description', taskForm.description)
-    fd.append('deadline', taskForm.deadline || ''); fd.append('submitMethod', isQuizType(taskForm.taskType) ? '在线答题' : (taskForm.submitMethod || ''))
-    fd.append('score', String(taskForm.score))
-    if (taskFile.value) fd.append('file', taskFile.value)
-
     if (isTaskEdit.value) {
-      const res = await updateTask(code, taskForm.taskNo, fd)
+      const res = await updateTask(code, taskForm.taskNo, {
+        taskName: task.taskName,
+        taskType: task.taskType,
+        description: task.description,
+        deadline: task.deadline,
+        submitMethod: task.submitMethod,
+        score: task.score
+      })
       if (res.data.code !== 200) {
         ElMessage.error(res.data.msg || '任务更新失败')
         return
       }
       ElMessage.success('已更新')
     } else {
+      const fd = new FormData()
       fd.append('courseCode', code)
+      fd.append('taskName', task.taskName)
+      fd.append('taskType', task.taskType)
+      fd.append('description', task.description)
+      fd.append('deadline', task.deadline)
+      fd.append('submitMethod', task.submitMethod)
+      fd.append('score', String(task.score))
+      fd.append('maxAttempts', String(task.maxAttempts))
+      if (taskFile.value) fd.append('file', taskFile.value)
       const created = await addTask(fd)
       if (created.data.code !== 200 || !created.data.data) {
         ElMessage.error(created.data.msg || '任务发布失败')
@@ -501,13 +530,17 @@ const saveTask = async () => {
       if (isQuizType(taskForm.taskType) && selectedQuestions.value.length) {
         const bindRes = await addQuestionsToTask(created.data.data, selectedQuestions.value)
         if (bindRes.data.code !== 200) {
-          ElMessage.error(bindRes.data.msg || '试卷题目绑定失败')
+          ElMessage.error(`任务 ${created.data.data} 已创建，但题目绑定失败：${bindRes.data.msg || '请进入任务后重试'}`)
+          taskDialog.value = false
+          await reloadTasks()
           return
         }
         if (examVersionId.value) {
           const paperBindRes = await bindExamToTask(examVersionId.value, created.data.data)
           if (paperBindRes.data.code !== 200) {
-            ElMessage.error(paperBindRes.data.msg || '试卷版本绑定失败')
+            ElMessage.error(`任务 ${created.data.data} 已创建并绑定题目，但试卷版本绑定失败：${paperBindRes.data.msg || '请进入任务后重试'}`)
+            taskDialog.value = false
+            await reloadTasks()
             return
           }
         }
@@ -517,7 +550,7 @@ const saveTask = async () => {
     taskDialog.value = false; taskFile.value = null; selectedQuestions.value = []; examVersionId.value = ''; reloadTasks()
   } catch {
     ElMessage.error(isTaskEdit.value ? '任务更新失败，请稍后重试' : '任务发布失败，请稍后重试')
-  }
+  } finally { taskSaving.value = false }
 }
 const deleteTask = async (taskNo) => {
   try {

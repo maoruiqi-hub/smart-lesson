@@ -2,24 +2,24 @@
   <div class="register-container">
     <el-card class="register-card">
       <h2>用户注册</h2>
-      <el-tabs v-model="regType" class="reg-tabs">
+      <el-tabs v-model="regType" class="reg-tabs" @tab-change="clearErrors">
         <el-tab-pane label="学生注册" name="student" />
         <el-tab-pane label="教师注册" name="teacher" />
       </el-tabs>
-      <el-form :model="form" label-width="100px">
-        <el-form-item label="用户名" required>
+      <el-form :model="form" label-width="100px" @submit.prevent="handleRegister">
+        <el-form-item label="用户名" required :error="formErrors.username">
           <el-input v-model="form.username" placeholder="登录用户名" />
         </el-form-item>
-        <el-form-item label="密码" required>
+        <el-form-item label="密码" required :error="formErrors.password">
           <el-input v-model="form.password" type="password" placeholder="密码" show-password />
         </el-form-item>
-        <el-form-item v-if="regType==='student'" label="学号">
+        <el-form-item v-if="regType==='student'" label="学号" :error="formErrors.studentNo">
           <el-input v-model="form.studentNo" placeholder="学号（可选，留空自动生成）" />
         </el-form-item>
-        <el-form-item v-if="regType==='teacher'" label="教职工码">
+        <el-form-item v-if="regType==='teacher'" label="教职工码" :error="formErrors.teacherNo">
           <el-input v-model="form.teacherNo" placeholder="工号（可选，留空自动生成）" />
         </el-form-item>
-        <el-form-item label="姓名" required>
+        <el-form-item label="姓名" required :error="formErrors.name">
           <el-input v-model="form.name" placeholder="真实姓名" />
         </el-form-item>
         <el-form-item label="学院">
@@ -31,11 +31,11 @@
         <el-form-item v-if="regType==='teacher'" label="专业">
           <el-input v-model="form.major" placeholder="专业方向" />
         </el-form-item>
-        <el-form-item v-if="regType==='teacher'" label="联系电话">
+        <el-form-item label="联系电话" :error="formErrors.phone">
           <el-input v-model="form.phone" placeholder="手机号码" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="handleRegister" style="width:100%">注册</el-button>
+          <el-button type="primary" native-type="submit" :loading="registerPending" :disabled="registerPending" style="width:100%">注册</el-button>
         </el-form-item>
       </el-form>
       <div style="text-align:center">
@@ -50,10 +50,15 @@ import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { studentRegister, teacherRegister } from '../api'
+import { validateRegistrationForm } from '../utils/authFormValidation'
 
 const router = useRouter()
 const regType = ref('student')
 const form = reactive({ username: '', password: '', name: '', studentNo: '', teacherNo: '', college: '', className: '', major: '', phone: '' })
+const formErrors = reactive({})
+const registerPending = ref(false)
+
+const clearErrors = () => Object.keys(formErrors).forEach(key => delete formErrors[key])
 
 const compact = payload => Object.fromEntries(
   Object.entries(payload)
@@ -93,8 +98,15 @@ const getErrorMessage = error =>
   '注册失败'
 
 const handleRegister = async () => {
+  if (registerPending.value) return
+  const validation = validateRegistrationForm(form, regType.value)
+  clearErrors()
+  Object.assign(formErrors, validation.errors)
+  if (!validation.valid) return
+  registerPending.value = true
   try {
     const api = regType.value === 'student' ? studentRegister : teacherRegister
+    Object.assign(form, validation.normalized)
     const res = await api(buildPayload())
     if (res.data.code === 200) {
       ElMessage.success('注册成功，请登录')
@@ -104,6 +116,8 @@ const handleRegister = async () => {
     }
   } catch (error) {
     ElMessage.error(getErrorMessage(error))
+  } finally {
+    registerPending.value = false
   }
 }
 </script>

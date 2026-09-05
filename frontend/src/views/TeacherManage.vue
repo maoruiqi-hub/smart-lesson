@@ -24,10 +24,10 @@
     </el-table>
 
     <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑教师' : '新增教师'">
-      <el-form :model="form" label-width="80px">
-        <el-form-item v-if="!isEdit" label="用户名"><el-input v-model="form.username" /></el-form-item>
-        <el-form-item v-if="!isEdit" label="密码"><el-input v-model="form.password" /></el-form-item>
-        <el-form-item label="姓名"><el-input v-model="form.name" /></el-form-item>
+      <el-form ref="formRef" :model="form" :rules="formRules" label-width="80px">
+        <el-form-item v-if="!isEdit" label="用户名" prop="username"><el-input v-model="form.username" /></el-form-item>
+        <el-form-item v-if="!isEdit" label="密码" prop="password"><el-input v-model="form.password" show-password /></el-form-item>
+        <el-form-item label="姓名" prop="name"><el-input v-model="form.name" /></el-form-item>
         <el-form-item label="学院"><el-input v-model="form.college" /></el-form-item>
         <el-form-item label="专业"><el-input v-model="form.major" /></el-form-item>
         <el-form-item label="电话"><el-input v-model="form.phone" /></el-form-item>
@@ -50,7 +50,13 @@ const loading = ref(true)
 const keyword = ref('')
 const dialogVisible = ref(false)
 const isEdit = ref(false)
+const formRef = ref(null)
 const form = reactive({ teacherNo: '', username: '', password: '', name: '', college: '', major: '', phone: '' })
+const formRules = {
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  name: [{ required: true, message: '请输入姓名', trigger: 'blur' }]
+}
 
 const doSearch = async () => {
   loading.value = true
@@ -70,11 +76,29 @@ const openAdd = () => {
   Object.assign(form, { teacherNo: '', username: '', password: '', name: '', college: '', major: '', phone: '' })
   dialogVisible.value = true
 }
-const openEdit = (row) => { isEdit.value = true; Object.assign(form, row); dialogVisible.value = true }
+const openEdit = (row) => { isEdit.value = true; Object.assign(form, row); form.password = ''; dialogVisible.value = true }
 const save = async () => {
-  if (isEdit.value) { await updateTeacher(form.teacherNo, form); ElMessage.success('已更新') }
-  else { await teacherRegister(form); ElMessage.success('已新增') }
-  dialogVisible.value = false; doSearch()
+  if (!formRef.value) return
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+  try {
+    const updatePayload = {
+      name: form.name,
+      college: form.college,
+      major: form.major,
+      phone: form.phone
+    }
+    const res = isEdit.value ? await updateTeacher(form.teacherNo, updatePayload) : await teacherRegister(form)
+    if (res.data.code !== 200) {
+      ElMessage.error(res.data.msg || (isEdit.value ? '更新失败' : '新增失败'))
+      return
+    }
+    ElMessage.success(isEdit.value ? '已更新' : '已新增')
+    dialogVisible.value = false
+    await doSearch()
+  } catch {
+    ElMessage.error(isEdit.value ? '更新失败' : '新增失败')
+  }
 }
 const del = async (no) => { await deleteTeacher(no); ElMessage.success('已删除'); doSearch() }
 </script>

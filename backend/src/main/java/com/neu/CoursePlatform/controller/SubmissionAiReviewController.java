@@ -2,6 +2,7 @@ package com.neu.CoursePlatform.controller;
 
 import com.neu.CoursePlatform.common.Auth;
 import com.neu.CoursePlatform.common.Result;
+import com.neu.CoursePlatform.common.QuestionVersionConflictException;
 import com.neu.CoursePlatform.entity.LearningTask;
 import com.neu.CoursePlatform.entity.Student;
 import com.neu.CoursePlatform.entity.SubmissionAiReview;
@@ -47,6 +48,8 @@ public class SubmissionAiReviewController {
 
         try {
             return Result.ok(aiReviewService.generateReview(submissionId));
+        } catch (QuestionVersionConflictException e) {
+            return Result.conflict(e.getMessage());
         } catch (IllegalArgumentException e) {
             return Result.fail(e.getMessage());
         } catch (Exception e) {

@@ -6,7 +6,9 @@ const api = axios.create({
 })
 
 // ============ 学生 (/api/students) ============
-export const studentLogin = (data) => api.post('/api/students/login', data)
+const loginRequestConfig = { timeout: 10000 }
+
+export const studentLogin = (data) => api.post('/api/students/login', data, loginRequestConfig)
 export const studentRegister = (data) => api.post('/api/students/register', data)
 export const getStudentList = () => api.get('/api/students/list')
 export const getStudentRoster = (classId) => api.get('/api/students', { params: classId ? { class_id: classId } : {} })
@@ -54,7 +56,7 @@ export const getLeaderboard = (courseId, type = 'progress') =>
   api.get('/api/leaderboard', { params: { course_id: courseId, type } })
 
 // ============ 教师 (/api/teachers) ============
-export const teacherLogin = (data) => api.post('/api/teachers/login', data)
+export const teacherLogin = (data) => api.post('/api/teachers/login', data, loginRequestConfig)
 export const teacherRegister = (data) => api.post('/api/teachers/register', data)
 export const searchTeacher = (keyword) => api.get('/api/teachers/search', { params: { keyword } })
 export const getTeacherList = () => api.get('/api/teachers/list')
@@ -189,7 +191,10 @@ export const deleteKnowledgeRelation = (relationId) => api.delete(`/api/knowledg
 
 // ============ 能力图谱 (/api/ability-map) ============
 export const getAbilityMap = (courseCode) => api.get('/api/ability-map', { params: { courseCode } })
-export const generateAbilityMap = (courseCode) => api.post('/api/ability-map/generate', null, { params: { courseCode } })
+export const generateAbilityMap = (courseCode) => api.post('/api/ability-map/generate', null, {
+  params: { courseCode },
+  timeout: 120000
+})
 export const addAbilityPoint = (data) => api.post('/api/ability-map', data)
 export const updateAbilityPoint = (abilityPointId, data) => api.put(`/api/ability-map/${abilityPointId}`, data)
 export const deleteAbilityPoint = (abilityPointId) => api.delete(`/api/ability-map/${abilityPointId}`)

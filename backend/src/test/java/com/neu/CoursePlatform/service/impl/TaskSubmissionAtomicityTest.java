@@ -2,8 +2,12 @@ package com.neu.CoursePlatform.service.impl;
 
 import com.neu.CoursePlatform.entity.LearningTask;
 import com.neu.CoursePlatform.entity.TaskSubmission;
+import com.neu.CoursePlatform.entity.TaskQuestion;
 import com.neu.CoursePlatform.mapper.TaskSubmissionMapper;
+import com.neu.CoursePlatform.common.event.GameEventPublisher;
+import com.neu.CoursePlatform.service.LearningEvidenceService;
 import com.neu.CoursePlatform.service.LearningTaskService;
+import com.neu.CoursePlatform.service.SubmissionAnswerService;
 import com.neu.CoursePlatform.service.TaskQuestionService;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -17,6 +21,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class TaskSubmissionAtomicityTest {
@@ -37,6 +42,47 @@ class TaskSubmissionAtomicityTest {
 
         verify(mapper, never()).insert(any(TaskSubmission.class));
         verify(mapper, never()).markSupersededPrevious(any(), any(), any());
+    }
+
+    @Test
+    void allBlankQuizAnswersAreRejectedBeforeAnyWrite() {
+        LearningTask task = task("quiz");
+        LearningTaskService taskService = mock(LearningTaskService.class);
+        when(taskService.getById("task-1")).thenReturn(task);
+        when(taskService.isQuizTask(task)).thenReturn(true);
+        TaskQuestion relation = new TaskQuestion();
+        relation.setTaskNo("task-1");
+        relation.setQuestionId("q1");
+        TaskQuestionService taskQuestionService = mock(TaskQuestionService.class);
+        when(taskQuestionService.listByTaskNo("task-1")).thenReturn(List.of(relation));
+        TaskSubmissionMapper mapper = mock(TaskSubmissionMapper.class);
+        SubmissionAnswerService answers = mock(SubmissionAnswerService.class);
+        GameEventPublisher events = mock(GameEventPublisher.class);
+        LearningEvidenceService evidence = mock(LearningEvidenceService.class);
+        TaskSubmissionServiceImpl service = new TaskSubmissionServiceImpl(
+                taskService, null, null, answers, null, null, null, events, evidence, taskQuestionService);
+        ReflectionTestUtils.setField(service, "baseMapper", mapper);
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.submitWithGrading(submission("[{\"no\":\"q1\",\"response\":\"   \"}]")));
+
+        org.junit.jupiter.api.Assertions.assertEquals("请至少完成一道题后再提交", error.getMessage());
+        verify(mapper, never()).insert(any(TaskSubmission.class));
+        verify(mapper, never()).markSupersededPrevious(any(), any(), any());
+        verifyNoInteractions(answers, events, evidence);
+    }
+
+    @Test
+    void answerValidationAcceptsAtLeastOneNonBlankResponse() {
+        LearningTask task = task("quiz");
+        LearningTaskService taskService = mock(LearningTaskService.class);
+        when(taskService.getById("task-1")).thenReturn(task);
+        when(taskService.isQuizTask(task)).thenReturn(true);
+        TaskSubmissionServiceImpl service = service(
+                taskService, mock(TaskQuestionService.class), mock(TaskSubmissionMapper.class));
+
+        service.validateSubmissionContent("task-1",
+                "[{\"no\":\"q1\",\"response\":\"\"},{\"no\":\"q2\",\"response\":[\" \",\"B\"]}]");
     }
 
     @Test

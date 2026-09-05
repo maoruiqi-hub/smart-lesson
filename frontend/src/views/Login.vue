@@ -13,26 +13,32 @@
           <h2>{{ loginType === 'student' ? '学生端登录' : '教师端登录' }}</h2>
         </div>
 
-        <el-tabs v-model="loginType" class="login-tabs" stretch>
+        <el-tabs v-model="loginType" class="login-tabs" stretch @tab-change="clearErrors">
           <el-tab-pane label="学生登录" name="student" />
           <el-tab-pane label="教师登录" name="teacher" />
         </el-tabs>
 
-        <el-form :model="form" class="login-form" label-position="top">
-          <el-form-item label="用户名">
+        <el-form :model="form" class="login-form" label-position="top" @submit.prevent="handleLogin">
+          <el-form-item label="用户名" required :error="formErrors.username">
             <el-input v-model="form.username" placeholder="请输入用户名" size="large" />
           </el-form-item>
-          <el-form-item label="密码">
+          <el-form-item label="密码" required :error="formErrors.password">
             <el-input
               v-model="form.password"
               type="password"
               placeholder="请输入密码"
               show-password
               size="large"
-              @keyup.enter="handleLogin"
             />
           </el-form-item>
-          <el-button class="login-button" type="primary" size="large" @click="handleLogin">
+          <el-button
+            class="login-button"
+            type="primary"
+            size="large"
+            :loading="loginPending"
+            :disabled="loginPending"
+            native-type="submit"
+          >
             登录
           </el-button>
         </el-form>
@@ -51,22 +57,34 @@ import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { studentLogin, teacherLogin } from '../api'
+import { validateLoginForm } from '../utils/authFormValidation'
 
 const router = useRouter()
 const route = useRoute()
 const loginType = ref('student')
 const form = reactive({ username: '', password: '' })
+const loginPending = ref(false)
+const formErrors = reactive({})
+
+const clearErrors = () => Object.keys(formErrors).forEach(key => delete formErrors[key])
 
 const getErrorMessage = error =>
+  (error?.code === 'ECONNABORTED' ? '登录服务响应超时，请检查后端与数据库连接' : '') ||
   error?.response?.data?.msg ||
   error?.response?.data?.message ||
   error?.message ||
   '登录失败'
 
 const handleLogin = async () => {
+  if (loginPending.value) return
+  const validation = validateLoginForm(form)
+  clearErrors()
+  Object.assign(formErrors, validation.errors)
+  if (!validation.valid) return
+  loginPending.value = true
   try {
     const api = loginType.value === 'student' ? studentLogin : teacherLogin
-    const res = await api(form)
+    const res = await api(validation.normalized)
     if (res.data.code === 200) {
       const user = res.data.data
       user.role = loginType.value === 'student' ? 'student' : (res.data.data.role || 'teacher')
@@ -80,6 +98,8 @@ const handleLogin = async () => {
     }
   } catch (error) {
     ElMessage.error(getErrorMessage(error))
+  } finally {
+    loginPending.value = false
   }
 }
 </script>

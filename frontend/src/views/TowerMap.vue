@@ -1024,28 +1024,41 @@ h2 {
 @media (max-width: 760px) {
   .tower-shell {
     width: 100%;
-  }
-  .map-stage {
-    min-height: 680px;
-    padding: 16px;
-  }
-  .act-header {
+    display: flex;
     flex-direction: column;
   }
+  .map-stage {
+    display: contents;
+  }
+  .act-header {
+    position: static;
+    order: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 16px 0;
+    pointer-events: auto;
+    text-shadow: 0 4px 18px rgba(0, 0, 0, .78);
+  }
+  .act-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
   .route-map {
+    order: 3;
     width: min(100%, 520px);
-    margin-top: 118px;
+    margin: 14px auto 0;
     padding-inline: 10px;
   }
   .route-node {
     width: 74px;
   }
   .activity-challenge {
-    top: 104px;
-    left: 16px;
-    right: auto;
+    position: static;
+    order: 2;
+    align-self: center;
     width: 104px;
     transform: none;
+    margin: 18px auto 0;
   }
   .activity-challenge:hover,
   .activity-challenge:focus-visible {
@@ -1064,9 +1077,11 @@ h2 {
     height: 56px;
   }
   .node-panel {
-    position: static;
-    grid-template-columns: 1fr;
-    width: min(100% - 24px, 520px);
+    display: contents;
+  }
+  .node-panel .panel-card {
+    order: 4;
+    width: min(calc(100% - 24px), 520px);
     margin: 0 auto 24px;
   }
 }

@@ -3,8 +3,19 @@
     <div class="task-submit-shell">
     <el-button class="task-back" @click="$router.back()">← 返回活动挑战</el-button>
 
+    <el-skeleton v-if="taskState === 'loading'" :rows="6" animated />
+    <el-result v-else-if="taskState === 'not_found'" icon="warning" title="任务不存在" :sub-title="taskError || '请检查任务编号是否正确。'">
+      <template #extra><el-button type="primary" @click="$router.back()">返回任务列表</el-button></template>
+    </el-result>
+    <el-result v-else-if="taskState === 'forbidden'" icon="warning" title="无权访问该任务" :sub-title="taskError || '该任务未分配给当前学生。'">
+      <template #extra><el-button type="primary" @click="$router.back()">返回任务列表</el-button></template>
+    </el-result>
+    <el-result v-else-if="taskState === 'error'" icon="error" title="任务加载失败" :sub-title="taskError || '请稍后重试。'">
+      <template #extra><el-button type="primary" @click="loadTask">重新加载</el-button></template>
+    </el-result>
+
     <!-- 任务信息卡片 -->
-    <el-card v-if="task" class="task-brief">
+    <el-card v-if="taskState === 'ready'" class="task-brief">
       <template #header>
         <div style="display:flex;justify-content:space-between;align-items:center">
           <span><b>{{ task.taskName || task.description }}</b></span>
@@ -32,7 +43,7 @@
     </el-card>
 
     <!-- 学生提交表单 -->
-    <template v-if="userRole==='student'">
+    <template v-if="taskState === 'ready' && userRole==='student'">
       <!-- 视频/阅读类：自动记录提示 -->
       <el-result v-if="isAutoType" icon="info" title="系统自动记录学习进度" sub-title="请前往课程资源进行学习，系统将自动记录您的学习时长和完成状态">
         <template #extra>
@@ -99,7 +110,7 @@
     </template>
 
     <!-- 教师查看提交列表 -->
-    <template v-else>
+    <template v-else-if="taskState === 'ready'">
       <h4>学生提交列表（共{{ submissions.length }}条）</h4>
       <el-table :data="submissions" style="width:100%" v-loading="subLoading" element-loading-text="正在加载..." empty-text="暂无提交记录">
         <el-table-column prop="studentName" label="学生" width="120" />
@@ -137,7 +148,17 @@
     </template>
 
     <!-- 系统评阅 / 教师复核弹窗 -->
-    <el-dialog v-model="dialogVisible" title="提交详情" width="720px" v-loading="gradeLoading">
+    <el-dialog v-model="dialogVisible" title="提交详情" width="720px">
+      <div v-loading="gradeLoading" element-loading-text="正在加载评阅详情...">
+      <el-alert
+        v-if="gradeError"
+        type="error"
+        show-icon
+        :closable="false"
+        title="提交数据暂不能评阅"
+        :description="gradeError"
+        style="margin-bottom:16px"
+      />
       <el-descriptions :column="1" border>
         <el-descriptions-item label="学生">{{ grading.studentName }}</el-descriptions-item>
         <el-descriptions-item label="提交次数">第{{ grading.attemptNumber || 1 }}次</el-descriptions-item>
@@ -148,7 +169,7 @@
         <el-descriptions-item label="系统评阅">{{ systemScoreText }}</el-descriptions-item>
         <el-descriptions-item label="状态">{{ grading.status === 'graded' ? '已完成' : '待教师复核' }}</el-descriptions-item>
       </el-descriptions>
-      <div v-if="gradeDetails.length" style="margin-top:16px">
+      <div v-if="!gradeError && gradeDetails.length" style="margin-top:16px">
         <div v-for="(d,i) in gradeDetails" :key="i" class="grade-question">
           <div><b>{{ i + 1 }}.</b> {{ d.stem }} <el-tag size="small" style="margin-left:6px">{{ typeLabel(d.type) }}</el-tag> <span class="question-score">{{ d.score }}分</span></div>
           <div class="student-answer">学生答案：<span :class="{ correct: d.autoGradable && d.correct, incorrect: d.autoGradable && !d.correct }">{{ d.studentAnswer || '(空)' }}</span></div>
@@ -161,8 +182,8 @@
           </div>
         </div>
       </div>
-      <div v-else-if="!gradeLoading" class="non-quiz-note">非在线测验提交：{{ grading.content || '附件提交' }}</div>
-      <div v-if="showAiReviewPanel" class="ai-review-panel">
+      <div v-else-if="!gradeError && !gradeLoading" class="non-quiz-note">非在线测验提交：{{ grading.content || '附件提交' }}</div>
+      <div v-if="!gradeError && showAiReviewPanel" class="ai-review-panel">
         <div class="ai-review-head">
           <h4>AI 智能评价</h4>
           <div>
@@ -185,13 +206,14 @@
         </template>
         <el-empty v-else description="暂无智能评价" :image-size="48" />
       </div>
-      <el-form label-width="80px" style="margin-top:20px" v-if="grading.status !== 'graded' || gradeDetails.some(d => !d.autoGradable)">
+      <el-form label-width="80px" style="margin-top:20px" v-if="!gradeError && (grading.status !== 'graded' || gradeDetails.some(d => !d.autoGradable))">
         <el-form-item label="最终得分"><el-input-number v-model="grading.score" :min="0" :max="100" /></el-form-item>
         <el-form-item label="反馈"><el-input v-model="grading.feedback" type="textarea" :rows="2" /></el-form-item>
       </el-form>
+      </div>
       <template #footer>
         <el-button @click="dialogVisible=false">取消</el-button>
-        <el-button v-if="grading.status !== 'graded' || gradeDetails.some(d => !d.autoGradable)" type="primary" @click="doGrade">确认复核</el-button>
+        <el-button v-if="!gradeError && (grading.status !== 'graded' || gradeDetails.some(d => !d.autoGradable))" type="primary" @click="doGrade">确认复核</el-button>
       </template>
     </el-dialog>
     </div>
@@ -201,12 +223,13 @@
 <script setup>
 import { getCurrentUser, getStudentId } from '../utils/authContext'
 import { ref, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { submitTask, getSubmissionsByTask, getGradeDetail, gradeSubmission, getTaskDetail, getMySubmissions, generateAiReview, getAiReview } from '../api'
 import { gameBackgrounds } from '../data/gameAssetManifest'
 
 const route = useRoute()
+const router = useRouter()
 const taskNo = route.params.taskNo
 const user = getCurrentUser()
 const userRole = user.role
@@ -214,6 +237,8 @@ const taskPageStyle = computed(() => ({
   backgroundImage: `linear-gradient(180deg, rgba(6, 8, 12, .2), rgba(6, 8, 12, .82)), url(${gameBackgrounds.mapAct1})`
 }))
 const task = ref(null)
+const taskState = ref('loading')
+const taskError = ref('')
 const content = ref('')
 const file = ref(null)
 const submitting = ref(false)
@@ -225,9 +250,11 @@ const dialogVisible = ref(false)
 const grading = ref({ submissionId: '', studentName: '', content: '', score: null, feedback: '' })
 const gradeLoading = ref(false)
 const gradeDetails = ref([])
+const gradeError = ref('')
 const aiReview = ref(null)
 const aiReviewLoading = ref(false)
 const typeLabel = t => ({single:'单选',multi:'多选',fill:'填空',essay:'简答',program:'编程'}[t]||t)
+const isQuizType = t => ['quiz', '课堂测验', '在线测验', '测验套题'].includes(t)
 
 const isOverdue = computed(() => {
   if (!task.value?.deadline) return false
@@ -259,12 +286,12 @@ const canSubmit = computed(() => {
 })
 
 const taskStatusTag = computed(() => {
-  if (!task.value) return { type: '', text: '' }
+  if (!task.value) return { type: 'info', text: '加载中' }
   if (task.value.status === 'closed') return { type: 'info', text: '已关闭' }
   if (isOverdue.value) return { type: 'danger', text: '已截止' }
   if (lastSubmission.value?.status === 'graded') return { type: 'success', text: '已完成' }
   if (lastSubmission.value) return { type: 'warning', text: '已提交' }
-  return { type: '', text: '进行中' }
+  return { type: 'primary', text: '进行中' }
 })
 
 const statusText = (s) => ({ submitted: '待批改', graded: '已完成', returned: '已打回' }[s] || s)
@@ -295,10 +322,24 @@ const submit = async () => {
 }
 
 const loadTask = async () => {
+  taskState.value = 'loading'
+  taskError.value = ''
   try {
     const res = await getTaskDetail(taskNo)
-    if (res.data.code === 200) task.value = res.data.data
-  } catch { /* ignore */ }
+    if (res.data.code === 200 && res.data.data) {
+      task.value = res.data.data
+      taskState.value = 'ready'
+      if (userRole === 'student' && isQuizType(task.value.taskType)) {
+        await router.replace(`/quiz/take/${taskNo}`)
+      }
+    } else {
+      taskError.value = res.data.msg || '任务不存在'
+      taskState.value = /未分配|无权限|禁止|权限/.test(taskError.value) ? 'forbidden' : 'not_found'
+    }
+  } catch (error) {
+    taskError.value = error?.response?.data?.msg || '任务加载失败，请稍后重试。'
+    taskState.value = error?.response?.status === 403 ? 'forbidden' : 'error'
+  }
 }
 
 const loadMySubmissions = async () => {
@@ -327,6 +368,7 @@ const loadMyAiReviews = async () => {
 const openGradeDialog = async (row) => {
   grading.value = { ...row, score: row.score ?? null, feedback: row.feedback || '' }
   gradeDetails.value = []
+  gradeError.value = ''
   aiReview.value = null
   dialogVisible.value = true
   gradeLoading.value = true
@@ -342,8 +384,11 @@ const openGradeDialog = async (row) => {
       grading.value.feedback = res.data.data.feedback || row.feedback || ''
       grading.value.status = res.data.data.status || row.status
       if (!gradeDetails.value.length) loadAiReview(row.submissionId, false)
+    } else if (res.data.code === 409) {
+      gradeError.value = res.data.msg || '提交使用了旧版题目，暂不能按当前测验评阅。'
     } else ElMessage.error(res.data.msg)
   } catch {
+    gradeError.value = '评阅详情加载失败，请稍后重试。'
     ElMessage.error('评阅详情加载失败')
   } finally { gradeLoading.value = false }
 }

@@ -35,6 +35,9 @@ public interface TaskSubmissionService extends IService<TaskSubmission> {
 
     void applyInitialGrading(TaskSubmission sub);
 
+    /** 在任何文件、提交、答案、评价事件写入之前校验提交内容。 */
+    void validateSubmissionContent(String taskNo, String content);
+
     void submitWithGrading(TaskSubmission sub);
 
     void publishAssessmentResultEvents(TaskSubmission sub);

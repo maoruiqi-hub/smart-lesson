@@ -170,7 +170,7 @@
 import { ref, onMounted, nextTick, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { searchCourse, getStudentProgress, getCourseProgress, getStudentCourseStats } from '../api'
-import * as echarts from 'echarts'
+import { echarts } from '../utils/echarts'
 import { getCurrentUser, getStudentId } from '../utils/authContext'
 
 const user = getCurrentUser()
@@ -204,7 +204,7 @@ const actionLabel = (a) => ({
 const actionColor = (a) => {
   if (a?.includes('video') || a?.includes('complete')) return 'success'
   if (a?.includes('submit') || a?.includes('download')) return 'primary'
-  return ''
+  return 'info'
 }
 
 const cellStatusText = (cell) => {

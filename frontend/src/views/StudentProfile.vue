@@ -127,7 +127,7 @@
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import * as echarts from 'echarts'
+import { echarts } from '../utils/echarts'
 import StudentAbilityMapPanel from '../components/StudentAbilityMapPanel.vue'
 import { getProfileSummary, getCompetency, getRecommendations, generateRecommendations,
          feedbackRecommendation, getAchievements, getTitle, getLeaderboard,
@@ -168,7 +168,7 @@ const statusType = computed(() => {
   if (s === '存在风险') return 'danger'
   if (s === '进度滞后') return 'warning'
   if (s === '能力提升') return 'success'
-  return ''
+  return 'info'
 })
 
 const levelName = computed(() => {
@@ -183,8 +183,8 @@ const badgeCount = computed(() =>
 
 const recTypeTag = (type) => {
   const map = { review_material: 'danger', practice: 'warning',
-                extended_material: 'success', knowledge_point: '' }
-  return map[type] || ''
+                extended_material: 'success', knowledge_point: 'info' }
+  return map[type] || 'info'
 }
 const recTypeLabel = (type) => {
   const map = { review_material: '复习', practice: '练习',

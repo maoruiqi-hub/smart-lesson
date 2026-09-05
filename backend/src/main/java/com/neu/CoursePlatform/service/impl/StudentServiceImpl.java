@@ -37,6 +37,10 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
         if (student == null || isBlank(student.getUsername()) || isBlank(student.getPassword()) || isBlank(student.getName())) {
             return false;
         }
+        student.setUsername(student.getUsername().trim());
+        student.setPassword(student.getPassword().trim());
+        student.setName(student.getName().trim());
+        if (isBlank(student.getStudentNo())) student.setStudentNo(null);
         if (baseMapper.selectByUsername(student.getUsername()) != null) {
             return false;
         }
@@ -46,6 +50,11 @@ public class StudentServiceImpl extends ServiceImpl<StudentMapper, Student> impl
         } catch (DuplicateKeyException e) {
             return false;
         }
+    }
+
+    @Override
+    public Student findByUsername(String username) {
+        return isBlank(username) ? null : baseMapper.selectByUsername(username.trim());
     }
 
     @Override

@@ -131,8 +131,18 @@
     </section>
 
     <!-- 系统评阅 / 教师复核弹窗 -->
-    <el-dialog v-model="gradeDialog" title="系统评阅 / 教师复核" width="650px" v-loading="gradeLoading">
-      <div v-if="gradeDetails.length">
+    <el-dialog v-model="gradeDialog" title="系统评阅 / 教师复核" width="650px">
+      <div v-loading="gradeLoading" element-loading-text="正在加载评阅详情...">
+      <el-alert
+        v-if="gradeError"
+        type="error"
+        show-icon
+        :closable="false"
+        title="提交数据暂不能评阅"
+        :description="gradeError"
+        style="margin-bottom:16px"
+      />
+      <div v-if="!gradeError && gradeDetails.length">
         <div v-for="(d,i) in gradeDetails" :key="i" style="margin-bottom:12px;padding:10px;background:#f9f9f9;border-radius:6px;text-align:left">
           <div><b>{{ i+1 }}.</b> {{ d.stem }} <el-tag size="small" style="margin-left:6px">{{ d.type }}</el-tag> <span style="color:#999;font-size:12px">{{ d.score }}分</span></div>
           <div style="margin-top:4px">📝 学生答案：<span :style="{ color: answerColor(d) }">{{ d.studentAnswer || '(空)' }}</span></div>
@@ -146,8 +156,8 @@
           </div>
         </div>
       </div>
-      <div v-if="!gradeDetails.length && !gradeLoading" style="text-align:center;color:#999;padding:20px">非测验提交</div>
-      <div v-if="showAiReviewPanel" class="ai-review-panel">
+      <div v-if="!gradeError && !gradeDetails.length && !gradeLoading" style="text-align:center;color:#999;padding:20px">非测验提交</div>
+      <div v-if="!gradeError && showAiReviewPanel" class="ai-review-panel">
         <div class="ai-review-head">
           <h4>智能辅助评价</h4>
           <el-button size="small" type="primary" :loading="aiReviewLoading" @click="requestAiReview">请求智能评价</el-button>
@@ -173,11 +183,12 @@
         </template>
         <el-empty v-else-if="!aiReviewLoading" description="暂无智能评价" :image-size="48" />
       </div>
-      <el-form label-width="60px" style="margin-top:16px">
+      <el-form v-if="!gradeError" label-width="60px" style="margin-top:16px">
         <el-form-item label="总分"><el-input-number v-model="gradeForm.score" :min="0" :max="100" /></el-form-item>
         <el-form-item label="评语"><el-input v-model="gradeForm.feedback" type="textarea" :rows="2" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="gradeDialog=false">取消</el-button><el-button type="primary" @click="doGrade">确认复核</el-button></template>
+      </div>
+      <template #footer><el-button @click="gradeDialog=false">关闭</el-button><el-button v-if="!gradeError" type="primary" @click="doGrade">确认复核</el-button></template>
     </el-dialog>
 
     <!-- 学生：今日学习建议 (R7.4) -->
@@ -191,7 +202,7 @@
       <div v-if="suggestion">
         <el-row :gutter="16">
           <el-col :span="12">
-            <div class="stat-item">状态: <el-tag :type="suggestion.status==='正常学习'?'':'warning'">{{ suggestion.status }}</el-tag></div>
+            <div class="stat-item">状态: <el-tag :type="suggestion.status==='正常学习'?'info':'warning'">{{ suggestion.status }}</el-tag></div>
             <div class="stat-item">HP: {{ suggestion.hp }} | ATK: {{ suggestion.atk }} | DEF: {{ suggestion.def }}</div>
           </el-col>
           <el-col :span="12">
@@ -260,6 +271,7 @@ const pendingLoading = ref(false)
 const gradeDialog = ref(false)
 const gradeLoading = ref(false)
 const gradeDetails = ref([])
+const gradeError = ref('')
 const gradeForm = reactive({ submissionId:'', studentName:'', content:'', score:null, feedback:'' })
 const aiReview = ref(null)
 const aiReviewLoading = ref(false)
@@ -509,6 +521,7 @@ const loadSuggestion = async () => {
 const openGrade = async (row) => {
   Object.assign(gradeForm, row); gradeDialog.value = true; gradeLoading.value = true
   gradeDetails.value = []
+  gradeError.value = ''
   aiReview.value = null
   try {
     const res = await getGradeDetail(row.submissionId)
@@ -521,10 +534,12 @@ const openGrade = async (row) => {
       gradeForm.score = res.data.data.score ?? row.score ?? null
       gradeForm.feedback = res.data.data.feedback || row.feedback || ''
       if (!gradeDetails.value.length || hasAiReviewableQuestions.value) loadAiReview(row.submissionId, false)
-    }
-    else ElMessage.error(res.data.msg)
+    } else if (res.data.code === 409) {
+      gradeError.value = res.data.msg || '提交使用了旧版题目，暂不能按当前测验评阅。'
+    } else ElMessage.error(res.data.msg)
   } catch {
     gradeDetails.value = []
+    gradeError.value = '评阅详情加载失败，请稍后重试。'
     ElMessage.error('评阅详情加载失败')
   } finally { gradeLoading.value = false }
 }

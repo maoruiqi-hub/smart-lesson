@@ -1,5 +1,10 @@
 <template>
-  <router-view v-if="isStudent" />
+  <main v-if="isStudent" :class="['student-page-shell', `student-${visualMode}-shell`]">
+    <div v-if="visualMode === VISUAL_MODE.LEARNING" class="student-learning-content">
+      <router-view />
+    </div>
+    <router-view v-else />
+  </main>
 
   <el-container v-else>
     <el-header class="header">
@@ -47,12 +52,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { DataAnalysis, DocumentChecked, HomeFilled, Reading, Setting, TrendCharts, User } from '@element-plus/icons-vue'
 import { getCurrentUser } from '../utils/authContext'
+import { resolveVisualMode, VISUAL_MODE } from '../utils/visualMode'
 
 const route = useRoute()
 const router = useRouter()
 const user = getCurrentUser()
 const isAdmin = computed(() => user.role === 'admin')
 const isStudent = computed(() => user.role === 'student')
+const visualMode = computed(() => resolveVisualMode(route.meta.visualMode))
 const userRoleLabel = computed(() => isAdmin.value ? '管理员' : user.role === 'student' ? '学生' : '教师')
 
 const logout = () => {
@@ -76,4 +83,51 @@ const logout = () => {
 .user-info { display:flex; align-items:center; }
 .aside { background:#fff; border-right:1px solid #e6e6e6; min-height:calc(100vh - 60px); }
 .main-view { background:#f5f7fb; min-height:calc(100vh - 60px); }
+
+.student-page-shell {
+  min-height: 100vh;
+}
+
+.student-learning-shell {
+  padding: 24px;
+  color: var(--app-text-primary);
+  background: var(--app-page-background);
+}
+
+.student-learning-content {
+  width: min(100%, 1320px);
+  min-height: calc(100vh - 48px);
+  margin: 0 auto;
+  padding: 24px;
+  border: 1px solid var(--app-border-color);
+  border-radius: var(--app-surface-radius);
+  background: var(--app-content-surface);
+  box-shadow: var(--app-surface-shadow);
+}
+
+.student-game-shell {
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: #f8edcf;
+  background: var(--game-page-background);
+}
+
+.student-game-shell :deep(.challenge-page),
+.student-game-shell :deep(.task-detail-page),
+.student-game-shell :deep(.task-submit-page),
+.student-game-shell :deep(.data-center) {
+  margin: 0;
+}
+
+@media (max-width: 767px) {
+  .student-learning-shell {
+    padding: 14px;
+  }
+
+  .student-learning-content {
+    min-height: calc(100vh - 28px);
+    padding: 16px;
+    border-radius: 10px;
+  }
+}
 </style>

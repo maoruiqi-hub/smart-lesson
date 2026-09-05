@@ -33,7 +33,8 @@ export const referenceTokenIcons = {
 }
 
 export const characterSprites = {
-  playerKnightIdle: require('@/assets/game/characters/player-knight-idle.png'),
+  playerKnightAvatar: require('@/assets/game/characters/player-knight-avatar.png'),
+  playerKnightSword: require('@/assets/game/characters/player-knight-idle.png'),
   playerKnightGuard: require('@/assets/game/characters/player-knight-guard.png'),
   playerKnightCasting: require('@/assets/game/characters/player-knight-casting.png')
 }

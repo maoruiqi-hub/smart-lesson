@@ -10,11 +10,24 @@ html,
 body,
 #app {
   min-height: 100%;
-  background: #050609;
+  background: var(--app-page-background);
+}
+
+:root {
+  --app-page-background: #eef3f8;
+  --app-content-surface: #ffffff;
+  --app-secondary-surface: #f7f9fc;
+  --app-border-color: #dfe7f0;
+  --app-text-primary: #1f2937;
+  --app-text-secondary: #64748b;
+  --app-surface-radius: 12px;
+  --app-surface-shadow: 0 10px 30px rgba(31, 50, 73, 0.07);
+  --game-page-background: #050609;
 }
 
 body {
   margin: 0;
+  color: var(--app-text-primary);
   font-family: 'Microsoft YaHei', sans-serif;
 }
 

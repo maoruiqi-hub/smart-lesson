@@ -105,7 +105,7 @@
           <el-tag v-else-if="row.studentStatus==='completed'" type="success">已完成</el-tag>
           <el-tag v-else-if="row.studentStatus==='submitted'" type="warning">待批改</el-tag>
           <el-tag v-else-if="row.studentStatus==='overdue'" type="danger">已逾期</el-tag>
-          <el-tag v-else type="">待完成</el-tag>
+          <el-tag v-else type="info">待完成</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="操作" width="120" fixed="right">
@@ -168,10 +168,10 @@
       <el-form :model="newTask" label-width="100px">
         <el-row :gutter="16">
           <el-col :span="12">
-            <el-form-item label="任务名称" required><el-input v-model="newTask.taskName" placeholder="如：第一章Python基础作业" /></el-form-item>
+            <el-form-item label="任务名称" required :error="taskErrors.taskName"><el-input v-model="newTask.taskName" placeholder="如：第一章Python基础作业" /></el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="任务类型" required>
+            <el-form-item label="任务类型" required :error="taskErrors.taskType">
               <el-select v-model="newTask.taskType" style="width:100%">
                 <el-option label="章节作业" value="章节作业" />
                 <el-option label="编程作业" value="编程作业" />
@@ -186,16 +186,16 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <el-form-item label="任务说明" required><el-input v-model="newTask.description" type="textarea" :rows="2" /></el-form-item>
+        <el-form-item label="任务说明" required :error="taskErrors.description"><el-input v-model="newTask.description" type="textarea" :rows="2" /></el-form-item>
         <el-row :gutter="16">
           <el-col :span="8">
             <el-form-item label="截止时间"><el-date-picker v-model="newTask.deadline" type="datetime" placeholder="选择截止时间" format="YYYY-MM-DD HH:mm:ss" value-format="YYYY-MM-DD HH:mm:ss" style="width:100%" /></el-form-item>
           </el-col>
           <el-col :span="8">
-            <el-form-item label="提交方式" required><el-input v-model="newTask.submitMethod" placeholder="在线提交/文档上传/在线答题" /></el-form-item>
+            <el-form-item label="提交方式" required :error="taskErrors.submitMethod"><el-input v-model="newTask.submitMethod" placeholder="在线提交/文档上传/在线答题" /></el-form-item>
           </el-col>
           <el-col :span="8">
-            <el-form-item label="分值" required><el-input-number v-model="newTask.score" :min="0" :max="100" /></el-form-item>
+            <el-form-item label="分值" required :error="taskErrors.score"><el-input-number v-model="newTask.score" :min="0" :max="100" /></el-form-item>
           </el-col>
         </el-row>
         <el-row :gutter="16">
@@ -203,7 +203,7 @@
             <el-form-item label="允许逾期"><el-switch v-model="newTask.allowLateBool" /></el-form-item>
           </el-col>
           <el-col :span="8">
-            <el-form-item label="最大提交次数"><el-input-number v-model="newTask.maxAttempts" :min="1" :max="10" /></el-form-item>
+            <el-form-item label="最大提交次数" :error="taskErrors.maxAttempts"><el-input-number v-model="newTask.maxAttempts" :min="1" :max="10" /></el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item label="附件格式"><el-input v-model="newTask.attachmentFormats" placeholder=".pdf,.doc,.zip" /></el-form-item>
@@ -235,7 +235,7 @@
             </el-upload></el-form-item>
           </el-col>
         </el-row>
-        <el-form-item><el-button type="primary" @click="publishTask" size="large">发布任务</el-button></el-form-item>
+        <el-form-item><el-button type="primary" :loading="publishing" :disabled="publishing" @click="publishTask" size="large">发布任务</el-button></el-form-item>
       </el-form>
     </el-card>
 
@@ -274,6 +274,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getTaskList, addTask, updateTask, deleteTask as apiDeleteTask, toggleTaskStatus } from '../api'
 import { gameBackgrounds, referenceTokenIcons } from '../data/gameAssetManifest'
+import { validateTaskForm } from '../utils/taskFormValidation'
 
 const route = useRoute()
 const router = useRouter()
@@ -283,6 +284,8 @@ const tasks = ref([])
 const loading = ref(true)
 const filters = reactive({ taskType: '', status: '' })
 const file = ref(null)
+const publishing = ref(false)
+const taskErrors = reactive({})
 
 const newTask = reactive({
   taskName: '', taskType: '', description: '', deadline: '', submitMethod: '', score: 0,
@@ -373,39 +376,46 @@ const loadTasks = async () => {
 onMounted(loadTasks)
 
 const publishTask = async () => {
-  if (!newTask.taskName || !newTask.taskType || !newTask.submitMethod) {
-    ElMessage.warning('请填写任务名称、类型和提交方式')
+  if (publishing.value) return
+  const validation = validateTaskForm(newTask, { requireTaskName: true })
+  Object.keys(taskErrors).forEach(key => delete taskErrors[key])
+  Object.assign(taskErrors, validation.errors)
+  if (!validation.valid) {
+    ElMessage.warning('请修正标红的任务信息')
     return
   }
+  const task = validation.normalized
   const fd = new FormData()
   fd.append('courseCode', route.params.courseCode)
-  fd.append('taskName', newTask.taskName)
-  fd.append('taskType', newTask.taskType)
-  fd.append('description', newTask.description)
-  fd.append('deadline', newTask.deadline)
-  fd.append('submitMethod', newTask.submitMethod)
-  fd.append('score', newTask.score)
-  fd.append('lessonNo', newTask.lessonNo || '')
-  fd.append('knowledgePoints', newTask.knowledgePoints || '')
-  fd.append('gradingRule', newTask.gradingRule || '')
-  fd.append('status', newTask.status)
-  fd.append('allowLate', newTask.allowLateBool ? '1' : '0')
-  fd.append('maxAttempts', newTask.maxAttempts)
-  fd.append('attachmentFormats', newTask.attachmentFormats || '')
+  fd.append('taskName', task.taskName)
+  fd.append('taskType', task.taskType)
+  fd.append('description', task.description)
+  fd.append('deadline', task.deadline)
+  fd.append('submitMethod', task.submitMethod)
+  fd.append('score', String(task.score))
+  fd.append('lessonNo', task.lessonNo || '')
+  fd.append('knowledgePoints', task.knowledgePoints || '')
+  fd.append('gradingRule', task.gradingRule || '')
+  fd.append('status', task.status)
+  fd.append('allowLate', task.allowLateBool ? '1' : '0')
+  fd.append('maxAttempts', String(task.maxAttempts))
+  fd.append('attachmentFormats', task.attachmentFormats || '')
   if (file.value) fd.append('file', file.value)
 
+  publishing.value = true
   try {
     const res = await addTask(fd)
-    if (res.data.code === 200) { ElMessage.success('发布成功'); loadTasks(); resetForm() }
+    if (res.data.code === 200 && res.data.data) { ElMessage.success('发布成功'); await loadTasks(); resetForm() }
     else ElMessage.error(res.data.msg)
   } catch {
     ElMessage.error('发布失败')
-  }
+  } finally { publishing.value = false }
 }
 
 const resetForm = () => {
   Object.assign(newTask, { taskName: '', taskType: '', description: '', deadline: '', submitMethod: '', score: 0,
     lessonNo: '', knowledgePoints: '', gradingRule: '', status: 'published', allowLateBool: false, maxAttempts: 1, attachmentFormats: '' })
+  Object.keys(taskErrors).forEach(key => delete taskErrors[key])
   file.value = null
 }
 

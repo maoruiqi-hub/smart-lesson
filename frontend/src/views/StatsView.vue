@@ -74,7 +74,7 @@ import { getCurrentUser } from '../utils/authContext'
 import { ref, onMounted, nextTick } from 'vue'
 import { getStudentStats, getCourseStats, searchCourse } from '../api'
 import { ElMessage } from 'element-plus'
-import * as echarts from 'echarts'
+import { echarts } from '../utils/echarts'
 
 const user = getCurrentUser()
 const userRole = user.role

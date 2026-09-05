@@ -15,6 +15,7 @@ import com.neu.CoursePlatform.entity.Student;
 import com.neu.CoursePlatform.entity.SubmissionAnswer;
 import com.neu.CoursePlatform.entity.TaskSubmission;
 import com.neu.CoursePlatform.entity.TaskQuestion;
+import com.neu.CoursePlatform.common.QuestionVersionConflictException;
 import com.neu.CoursePlatform.mapper.TaskSubmissionMapper;
 import com.neu.CoursePlatform.service.KnowledgePointService;
 import com.neu.CoursePlatform.service.CourseGameConfigService;
@@ -256,14 +257,48 @@ public class TaskSubmissionServiceImpl extends ServiceImpl<TaskSubmissionMapper,
     @Override
     @Transactional
     public void submitWithGrading(TaskSubmission sub) {
+        validateSubmissionContent(sub.getTaskNo(), sub.getContent());
         applyInitialGrading(sub);
-        save(sub);
+        if (!save(sub)) {
+            throw new IllegalStateException("提交记录保存失败");
+        }
         saveAnswerDetails(sub);
         if (sub.getSubmissionId() == null || sub.getSubmissionId().isBlank()) {
             throw new IllegalStateException("提交记录未生成有效编号");
         }
         baseMapper.markSupersededPrevious(sub.getTaskNo(), sub.getStudentNo(), sub.getSubmissionId());
         publishAssessmentResultEvents(sub);
+    }
+
+    @Override
+    public void validateSubmissionContent(String taskNo, String content) {
+        LearningTask task = taskService.getById(taskNo);
+        if (!taskService.isQuizTask(task)) return;
+        if (content == null || content.isBlank()) {
+            throw new IllegalArgumentException("请至少完成一道题后再提交");
+        }
+        try {
+            List<?> answers = objectMapper.readValue(content, List.class);
+            boolean hasAnswer = answers.stream()
+                    .filter(Map.class::isInstance)
+                    .map(Map.class::cast)
+                    .map(answer -> answer.get("response"))
+                    .anyMatch(this::hasMeaningfulResponse);
+            if (!hasAnswer) {
+                throw new IllegalArgumentException("请至少完成一道题后再提交");
+            }
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("在线测验答题格式错误");
+        }
+    }
+
+    private boolean hasMeaningfulResponse(Object response) {
+        if (response == null) return false;
+        if (response instanceof CharSequence text) return !text.toString().trim().isEmpty();
+        if (response instanceof Collection<?> values) return values.stream().anyMatch(this::hasMeaningfulResponse);
+        return false;
     }
 
     @Override
@@ -603,7 +638,7 @@ public class TaskSubmissionServiceImpl extends ServiceImpl<TaskSubmissionMapper,
         for (Map<String, Object> answer : parseQuizAnswers(sub)) {
             String questionId = String.valueOf(answer.get("no"));
             if (!expectedIds.contains(questionId)) {
-                throw new IllegalArgumentException("答案包含不属于当前测验的题目：" + questionId);
+                throw new QuestionVersionConflictException(sub.getTaskNo(), sub.getSubmissionId(), questionId);
             }
             if (submitted.putIfAbsent(questionId, answer) != null) {
                 throw new IllegalArgumentException("答案包含重复题目：" + questionId);

@@ -7,6 +7,7 @@ import com.neu.CoursePlatform.entity.Student;
 import com.neu.CoursePlatform.entity.SubmissionAiReview;
 import com.neu.CoursePlatform.entity.TaskSubmission;
 import com.neu.CoursePlatform.entity.Teacher;
+import com.neu.CoursePlatform.common.QuestionVersionConflictException;
 import com.neu.CoursePlatform.service.LearningTaskService;
 import com.neu.CoursePlatform.service.SubmissionAiReviewService;
 import com.neu.CoursePlatform.service.TaskSubmissionService;
@@ -185,6 +186,24 @@ class SubmissionAiReviewControllerTest {
 
         assertEquals(500, result.getCode());
         assertEquals("在线测验请使用系统评阅和教师复核", result.getMsg());
+    }
+
+    @Test
+    void generate_QuestionVersionConflict_ReturnsConflict() {
+        Student student = new Student();
+        student.setStudentNo("S1001");
+        TaskSubmission submission = submissionWith("S1001", "task01");
+
+        when(auth.isLoggedIn(session)).thenReturn(true);
+        when(submissionService.getById("sub001")).thenReturn(submission);
+        when(auth.getStudent(session)).thenReturn(student);
+        when(aiReviewService.generateReview("sub001"))
+                .thenThrow(new QuestionVersionConflictException("task01", "sub001", "q-old"));
+
+        Result<SubmissionAiReview> result = controller.generate("sub001", session);
+
+        assertEquals(409, result.getCode());
+        assertEquals("答案包含不属于当前测验的题目：q-old", result.getMsg());
     }
 
     @Test

@@ -30,7 +30,7 @@
       <div class="scene-actor player-actor" :class="{ damaged: hurtFlash }" aria-label="学习者">
         <div class="actor-aura"></div>
         <div class="player-sprite">
-          <img :src="characterSprites.playerKnightGuard" alt="" />
+          <img :src="playerSprite" alt="" />
         </div>
         <div class="actor-nameplate">
           <strong>学习者</strong>
@@ -166,6 +166,7 @@ const finished = ref(false)
 const feedback = ref(null)
 const hurtFlash = ref(false)
 const hitFlash = ref(false)
+const playerPose = ref('guard')
 const selectedMulti = ref([])
 const freeAnswer = ref('')
 const packId = ref('')
@@ -185,6 +186,13 @@ const typeLabel = type => ({ single: '单选', multi: '多选', fill: '填空', 
 const roomQuestionLimit = computed(() => props.bossMode ? 8 : props.roomType === 'elite' ? 6 : 5)
 const playerHpPercent = computed(() => Math.round((playerHp.value / playerMaxHp.value) * 100))
 const enemyHpPercent = computed(() => Math.round((enemyHp.value / Math.max(1, enemyMaxHp.value)) * 100))
+const playerSprite = computed(() =>
+  ({
+    guard: characterSprites.playerKnightGuard,
+    casting: characterSprites.playerKnightCasting,
+    sword: characterSprites.playerKnightSword
+  })[playerPose.value] || characterSprites.playerKnightGuard
+)
 
 const enemyIntent = computed(() => {
   const question = activeQuestion.value
@@ -219,6 +227,7 @@ const setupBattleState = () => {
   choiceLocked.value = false
   finished.value = false
   feedback.value = null
+  playerPose.value = randomPlayerPose()
 }
 
 const loadQuestions = async () => {
@@ -344,6 +353,7 @@ const resolveCurrentAnswer = async ({ skipped = false } = {}) => {
       return
     }
     activeIndex.value += 1
+    playerPose.value = randomPlayerPose()
     feedback.value = null
     choiceLocked.value = false
   }, 760)
@@ -358,6 +368,11 @@ const applyDamage = () => {
   hurtFlash.value = true
   setTimeout(() => { hurtFlash.value = false }, 420)
   return damage
+}
+
+const randomPlayerPose = () => {
+  const poses = ['guard', 'casting', 'sword']
+  return poses[Math.floor(Math.random() * poses.length)]
 }
 
 const currentCorrectRate = () => {
@@ -881,18 +896,28 @@ onMounted(loadQuestions)
 
 @media (max-width: 980px) {
   .dialogue-combat {
-    min-height: 760px;
+    /*
+     * 窄屏时答题区会由双栏改为单栏。为角色预留独立舞台，不能让
+     * 选项列表从底部向上覆盖学习者和敌人。
+     */
+    min-height: 1080px;
+  }
+  .scene-actor {
+    top: 104px;
+    bottom: auto;
   }
   .dialogue-layer {
+    top: 388px;
+    bottom: 28px;
     grid-template-columns: 1fr;
+    align-content: start;
   }
   .choice-stack {
     grid-column: 1;
     grid-row: auto;
   }
   .enemy-actor {
-    right: 8vw;
-    bottom: 160px;
+    right: clamp(20px, 8vw, 92px);
   }
   .enemy-overhead-hp {
     width: min(300px, 46vw);
@@ -903,11 +928,14 @@ onMounted(loadQuestions)
     right: 22px;
   }
   .player-actor {
-    left: 8vw;
+    left: clamp(20px, 8vw, 92px);
   }
 }
 
 @media (max-width: 680px) {
+  .dialogue-combat {
+    min-height: 1100px;
+  }
   .combat-mini-hud {
     flex-direction: column;
     right: auto;
@@ -916,13 +944,14 @@ onMounted(loadQuestions)
     width: min(330px, calc(100vw - 48px));
   }
   .scene-actor {
+    top: 82px;
     transform: scale(.72);
   }
   .player-actor {
-    left: -10px;
+    left: -24px;
   }
   .enemy-actor {
-    right: -10px;
+    right: -36px;
   }
   .enemy-overhead-hp {
     width: 260px;
@@ -934,8 +963,16 @@ onMounted(loadQuestions)
     min-width: 146px;
   }
   .dialogue-layer {
+    top: 338px;
     left: 14px;
     right: 14px;
+  }
+  .dialogue-box {
+    min-height: 0;
+    padding: 18px;
+  }
+  .dialogue-box p {
+    font-size: 18px;
   }
 }
 </style>

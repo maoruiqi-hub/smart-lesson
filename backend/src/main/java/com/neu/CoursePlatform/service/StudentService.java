@@ -14,6 +14,8 @@ public interface StudentService extends IService<Student> {
 
     boolean register(Student student);
 
+    Student findByUsername(String username);
+
     List<Student> searchByKeyword(String keyword);
 
     List<Student> listByClassId(String classId);

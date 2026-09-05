@@ -19,7 +19,7 @@
       </el-table-column>
       <el-table-column label="来源" width="110">
         <template #default="{ row }">
-          <el-tag size="small" :type="row.sourceType === 'lesson' ? '' : 'warning'">
+          <el-tag size="small" :type="row.sourceType === 'lesson' ? 'info' : 'warning'">
             {{ row.sourceType === 'lesson' ? '课时资源' : '上传资源' }}
           </el-tag>
         </template>

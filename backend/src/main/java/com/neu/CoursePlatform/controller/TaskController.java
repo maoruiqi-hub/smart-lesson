@@ -117,23 +117,27 @@ public class TaskController {
                               @RequestParam(required = false) String attachmentFormats,
                               @RequestParam(required = false) MultipartFile file,
                               HttpSession session) {
+        if (courseCode == null || courseCode.isBlank()) return Result.fail("课程编号不能为空");
+        courseCode = courseCode.trim();
         if (!auth.canModifyCourse(session, courseCode)) return Result.fail("无权限");
         LearningTask task = new LearningTask();
         task.setCourseCode(courseCode);
-        task.setTaskName(taskName != null && !taskName.isBlank() ? taskName : description);
-        task.setLessonNo(lessonNo);
-        task.setKnowledgePoints(knowledgePoints);
-        task.setTaskType(taskType);
-        task.setDescription(description);
-        task.setSubmitMethod(submitMethod);
+        task.setTaskName(trimToNull(taskName) != null ? taskName.trim() : trimToNull(description));
+        task.setLessonNo(trimToNull(lessonNo));
+        task.setKnowledgePoints(trimToNull(knowledgePoints));
+        task.setTaskType(trimToNull(taskType));
+        task.setDescription(trimToNull(description));
+        task.setSubmitMethod(trimToNull(submitMethod));
         task.setScore(score);
-        task.setGradingRule(gradingRule);
-        task.setStatus(status);
+        task.setGradingRule(trimToNull(gradingRule));
+        task.setStatus(trimToNull(status));
         task.setAllowLate(allowLate);
         task.setMaxAttempts(maxAttempts);
-        task.setAttachmentFormats(attachmentFormats);
+        task.setAttachmentFormats(trimToNull(attachmentFormats));
+        String validationError = validateTask(task);
+        if (validationError != null) return Result.fail(validationError);
         try {
-            taskService.applyDeadline(task, deadline);
+            taskService.applyDeadline(task, deadline == null ? null : deadline.trim());
         } catch (IllegalArgumentException e) {
             return Result.fail(e.getMessage());
         }
@@ -144,7 +148,9 @@ public class TaskController {
                 return Result.fail("附件上传失败");
             }
         }
-        taskService.save(task);
+        if (!taskService.save(task) || task.getTaskNo() == null || task.getTaskNo().isBlank()) {
+            return Result.fail("任务保存失败，请稍后重试");
+        }
         return Result.ok(task.getTaskNo());
     }
 
@@ -168,13 +174,17 @@ public class TaskController {
         if (req.getAllowLate() != null) task.setAllowLate(req.getAllowLate());
         if (req.getMaxAttempts() != null) task.setMaxAttempts(req.getMaxAttempts());
         if (req.getAttachmentFormats() != null) task.setAttachmentFormats(req.getAttachmentFormats());
+        normalizeTask(task);
+        String validationError = validateTask(task);
+        if (validationError != null) return Result.fail(validationError);
         try {
             taskService.applyDeadline(task, req.getDeadline());
         } catch (IllegalArgumentException e) {
             return Result.fail(e.getMessage());
         }
-        taskService.updateById(task);
-        return Result.ok("任务更新成功");
+        return taskService.updateById(task)
+                ? Result.ok("任务更新成功")
+                : Result.fail("任务更新失败，请稍后重试");
     }
 
     /** 修改任务（契约路由）| admin/授课教师
@@ -328,6 +338,44 @@ public class TaskController {
             if (value != null && !value.isBlank()) return value;
         }
         return null;
+    }
+
+    private void normalizeTask(LearningTask task) {
+        task.setCourseCode(trimToNull(task.getCourseCode()));
+        task.setTaskName(trimToNull(task.getTaskName()));
+        task.setTaskType(trimToNull(task.getTaskType()));
+        task.setDescription(trimToNull(task.getDescription()));
+        task.setSubmitMethod(trimToNull(task.getSubmitMethod()));
+        task.setLessonNo(trimToNull(task.getLessonNo()));
+        task.setKnowledgePoints(trimToNull(task.getKnowledgePoints()));
+        task.setGradingRule(trimToNull(task.getGradingRule()));
+        task.setStatus(trimToNull(task.getStatus()));
+        task.setAttachmentFormats(trimToNull(task.getAttachmentFormats()));
+    }
+
+    private String validateTask(LearningTask task) {
+        normalizeTask(task);
+        if (task.getCourseCode() == null) return "课程编号不能为空";
+        if (task.getTaskName() == null) return "任务名称不能为空";
+        if (task.getTaskType() == null) return "任务类型不能为空";
+        if (task.getDescription() == null) return "任务说明不能为空";
+        if (task.getSubmitMethod() == null) return "提交方式不能为空";
+        if (task.getScore() == null || task.getScore() < 1 || task.getScore() > 100) return "分值必须为 1–100";
+        if (task.getMaxAttempts() == null || task.getMaxAttempts() < 1) {
+            return "最大提交次数必须为正整数";
+        }
+        if (task.getAllowLate() == null || (task.getAllowLate() != 0 && task.getAllowLate() != 1)) {
+            return "允许逾期参数只能为 0 或 1";
+        }
+        if (task.getStatus() == null || !task.getStatus().matches("draft|published|closed")) {
+            return "任务状态无效，支持：draft / published / closed";
+        }
+        return null;
+    }
+
+    private String trimToNull(String value) {
+        if (value == null || value.isBlank()) return null;
+        return value.trim();
     }
 
     private Map<String, Object> aggregateTaskStatsFallback(String taskNo) {

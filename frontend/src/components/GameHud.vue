@@ -2,7 +2,7 @@
   <section class="game-hud" :class="{ compact }" aria-label="学生游戏状态">
     <div class="hud-brand">
       <button class="avatar-mark" type="button" aria-label="打开数据统计中心" @click="openDataCenter">
-        <img class="avatar-image" :src="characterSprites.playerKnightIdle" alt="" />
+        <img class="avatar-image" :src="characterSprites.playerKnightAvatar" alt="" />
       </button>
       <div class="brand-copy">
         <p class="eyebrow">登塔试炼</p>
@@ -139,9 +139,7 @@ const openDataCenter = () => {
   border: 2px solid #e2ad57;
   border-radius: 12px 12px 7px 7px;
   padding: 0;
-  background:
-    radial-gradient(circle at 50% 22%, rgba(255, 230, 150, .92) 0 7px, transparent 8px),
-    linear-gradient(180deg, #6d2f1f, #1c1210);
+  background: linear-gradient(180deg, #6d2f1f, #1c1210);
   box-shadow: inset 0 0 0 4px rgba(255, 236, 187, .08), 0 0 24px rgba(208, 88, 33, .22);
   cursor: pointer;
   transition: transform .18s ease, filter .18s ease;

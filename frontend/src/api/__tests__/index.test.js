@@ -60,12 +60,12 @@ describe('API 方法调用 — 学生模块', () => {
 
   it('studentLogin 调用 POST /api/students/login', async () => {
     await studentLogin({ username: 'S1', password: 'pw' })
-    expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/students/login', { username: 'S1', password: 'pw' })
+    expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/students/login', { username: 'S1', password: 'pw' }, { timeout: 10000 })
   })
 
   it('teacherLogin 调用 POST /api/teachers/login', async () => {
     await teacherLogin({ username: 'T1', password: 'pw' })
-    expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/teachers/login', { username: 'T1', password: 'pw' })
+    expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/teachers/login', { username: 'T1', password: 'pw' }, { timeout: 10000 })
   })
 
   it('getStudentByNo 构造含学号的路径', async () => {
@@ -626,7 +626,7 @@ describe('补充覆盖 — 能力图谱', () => {
 
   it('generateAbilityMap 生成能力图谱', async () => {
     await generateAbilityMap('C001')
-    expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/ability-map/generate', null, { params: { courseCode: 'C001' } })
+    expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/ability-map/generate', null, { params: { courseCode: 'C001' }, timeout: 120000 })
   })
 
   it('addAbilityPoint 新增能力点', async () => {

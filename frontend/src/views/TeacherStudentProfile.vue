@@ -262,7 +262,7 @@
 import { getCurrentUser } from '../utils/authContext'
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import * as echarts from 'echarts'
+import { echarts } from '../utils/echarts'
 import { assignTask, generateStudentIntervention, getTaskList, searchCourse } from '../api'
 import {
   getCourseStudentProfiles, getProfileSummary, getCompetency,
@@ -328,17 +328,17 @@ const detailStatusType = computed(() => {
   if (s === '存在风险') return 'danger'
   if (s === '进度滞后') return 'warning'
   if (s === '能力提升') return 'success'
-  return ''
+  return 'info'
 })
 
 const statusTagType = (s) => {
   if (s === '存在风险') return 'danger'
   if (s === '进度滞后') return 'warning'
   if (s === '能力提升') return 'success'
-  if (s === '正常学习') return ''
+  if (s === '正常学习') return 'info'
   return 'info'
 }
-const recTypeTag = (t) => ({ review_material: 'danger', practice: 'warning', extended_material: 'success', knowledge_point: '' }[t] || '')
+const recTypeTag = (t) => ({ review_material: 'danger', practice: 'warning', extended_material: 'success', knowledge_point: 'info' }[t] || 'info')
 const recTypeLabel = (t) => ({ review_material: '复习', practice: '练习', extended_material: '拓展', knowledge_point: '学习' }[t] || t)
 const urgencyTag = (value) => ({ high: 'danger', medium: 'warning', low: 'info', 高: 'danger', 中: 'warning', 低: 'info' }[value] || 'info')
 const urgencyLabel = (value) => ({ high: '高优先级', medium: '中优先级', low: '低优先级' }[value] || value || '普通')
@@ -430,7 +430,7 @@ const growthTagType = (row) => {
   const label = growthLabel(row)
   if (label === '上升') return 'success'
   if (label === '需关注') return 'danger'
-  if (label === '平稳') return ''
+  if (label === '平稳') return 'info'
   return 'info'
 }
 

@@ -30,16 +30,16 @@
     <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑学生' : '新增学生'">
       <el-form :model="form" label-width="80px">
         <el-form-item v-if="!isEdit" label="学号"><el-input v-model="form.studentNo" placeholder="留空自动生成" /></el-form-item>
-        <el-form-item v-if="!isEdit" label="用户名"><el-input v-model="form.username" /></el-form-item>
-        <el-form-item v-if="!isEdit" label="密码"><el-input v-model="form.password" /></el-form-item>
-        <el-form-item label="姓名"><el-input v-model="form.name" /></el-form-item>
+        <el-form-item v-if="!isEdit" label="用户名" required :error="formErrors.username"><el-input v-model="form.username" /></el-form-item>
+        <el-form-item v-if="!isEdit" label="密码" required :error="formErrors.password"><el-input v-model="form.password" type="password" show-password /></el-form-item>
+        <el-form-item label="姓名" required :error="formErrors.name"><el-input v-model="form.name" /></el-form-item>
         <el-form-item label="学院"><el-input v-model="form.college" /></el-form-item>
         <el-form-item label="班级"><el-input v-model="form.className" /></el-form-item>
         <el-form-item label="联系方式"><el-input v-model="form.phone" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible=false">取消</el-button>
-        <el-button type="primary" @click="save">保存</el-button>
+        <el-button type="primary" :loading="saving" :disabled="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -50,12 +50,15 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getStudentList, searchStudent, updateStudent, deleteStudent, studentRegister } from '../api'
 import { importStudents, exportStudents } from '@/api/profile'
+import { validateStudentForm } from '../utils/studentFormValidation'
 
 const students = ref([])
 const loading = ref(true)
 const keyword = ref('')
 const dialogVisible = ref(false)
 const isEdit = ref(false)
+const saving = ref(false)
+const formErrors = reactive({})
 const form = reactive({ studentNo: '', username: '', password: '', name: '', college: '', className: '', phone: '' })
 
 const doSearch = async () => {
@@ -73,14 +76,40 @@ onMounted(doSearch)
 
 const openAdd = () => {
   isEdit.value = false
+  Object.keys(formErrors).forEach(key => delete formErrors[key])
   Object.assign(form, { studentNo: '', username: '', password: '', name: '', college: '', className: '', phone: '' })
   dialogVisible.value = true
 }
-const openEdit = (row) => { isEdit.value = true; Object.assign(form, row); dialogVisible.value = true }
+const openEdit = (row) => {
+  isEdit.value = true
+  Object.keys(formErrors).forEach(key => delete formErrors[key])
+  Object.assign(form, { studentNo: '', username: '', password: '', name: '', college: '', className: '', phone: '' }, row)
+  dialogVisible.value = true
+}
 const save = async () => {
-  if (isEdit.value) { await updateStudent(form.studentNo, form); ElMessage.success('已更新') }
-  else { await studentRegister(form); ElMessage.success('已新增') }
-  dialogVisible.value = false; doSearch()
+  if (saving.value) return
+  const validation = validateStudentForm(form, { editing: isEdit.value })
+  Object.keys(formErrors).forEach(key => delete formErrors[key])
+  Object.assign(formErrors, validation.errors)
+  if (!validation.valid) {
+    ElMessage.warning('请修正标红的学生信息')
+    return
+  }
+  saving.value = true
+  try {
+    const res = isEdit.value
+      ? await updateStudent(form.studentNo, validation.normalized)
+      : await studentRegister(validation.normalized)
+    if (res.data.code !== 200) {
+      ElMessage.error(res.data.msg || (isEdit.value ? '更新失败' : '新增失败'))
+      return
+    }
+    ElMessage.success(isEdit.value ? '已更新' : '已新增')
+    dialogVisible.value = false
+    await doSearch()
+  } catch {
+    ElMessage.error(isEdit.value ? '更新失败，请稍后重试' : '新增失败，请稍后重试')
+  } finally { saving.value = false }
 }
 const del = async (no) => { await deleteStudent(no); ElMessage.success('已删除'); doSearch() }
 

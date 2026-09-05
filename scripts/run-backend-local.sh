@@ -57,8 +57,13 @@ ssh -N \
   -L "127.0.0.1:${TUNNEL_LOCAL_PORT}:${TUNNEL_REMOTE_HOST}:${TUNNEL_REMOTE_PORT}" \
   "$TUNNEL_HOST" &
 TUNNEL_PID=$!
+BACKEND_PID=""
 
 cleanup() {
+  if [[ -n "$BACKEND_PID" ]] && kill -0 "$BACKEND_PID" >/dev/null 2>&1; then
+    kill "$BACKEND_PID" >/dev/null 2>&1 || true
+    wait "$BACKEND_PID" 2>/dev/null || true
+  fi
   if kill -0 "$TUNNEL_PID" >/dev/null 2>&1; then
     kill "$TUNNEL_PID" >/dev/null 2>&1 || true
     wait "$TUNNEL_PID" 2>/dev/null || true
@@ -85,4 +90,24 @@ fi
 echo "[数据库] SSH 隧道已建立，正在启动 Kingbase 后端。"
 cd "$BACKEND_DIR"
 JAVA_HOME="$JAVA_17_HOME" PATH="$JAVA_17_HOME/bin:$PATH" \
-  mvn -Dkingbase-local spring-boot:run
+  mvn -Dkingbase-local spring-boot:run &
+BACKEND_PID=$!
+
+# 不能只看 8081 是否监听：隧道断开后 Spring Boot 仍可能继续运行，
+# 但所有依赖数据库的请求会一直等待连接。持续联动两个进程，任一退出就
+# 结束另一个，避免留下“端口存活、业务不可用”的假健康后端。
+while kill -0 "$BACKEND_PID" >/dev/null 2>&1 && kill -0 "$TUNNEL_PID" >/dev/null 2>&1; do
+  sleep 2
+done
+
+if ! kill -0 "$TUNNEL_PID" >/dev/null 2>&1 && kill -0 "$BACKEND_PID" >/dev/null 2>&1; then
+  echo "[数据库] SSH 隧道已断开，正在停止后端，避免业务请求持续挂起。" >&2
+  kill "$BACKEND_PID" >/dev/null 2>&1 || true
+fi
+
+set +e
+wait "$BACKEND_PID"
+BACKEND_STATUS=$?
+set -e
+BACKEND_PID=""
+exit "$BACKEND_STATUS"

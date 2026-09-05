@@ -29,13 +29,20 @@ public class StudentController {
     /** 注册 | 公开 */
     @PostMapping("/register")
     public Result<Void> register(@RequestBody Student student) {
+        String validationError = validateNewStudent(student);
+        if (validationError != null) return Result.fail(validationError);
+        normalizeStudent(student);
+        if (studentService.findByUsername(student.getUsername()) != null) {
+            return Result.fail("用户名已存在");
+        }
         if (studentService.register(student)) return Result.ok();
-        return Result.fail("注册失败");
+        return Result.fail("新增学生失败，请稍后重试");
     }
 
     /** 登录 | 公开 */
     @PostMapping("/login")
     public Result<LoginResponse> login(@RequestBody Student req, HttpSession session) {
+        if (req == null) return Result.fail("账号或密码错误");
         Student student = studentService.login(req.getUsername(), req.getPassword());
         if (student == null) return Result.fail("账号或密码错误");
         session.setAttribute("student", sessionStudent(student));
@@ -76,9 +83,19 @@ public class StudentController {
     @PutMapping("/{studentNo}")
     public Result<Void> update(@PathVariable String studentNo, @RequestBody Student student, HttpSession session) {
         if (!auth.isAdmin(session)) return Result.fail("无权限");
+        Student existing = studentService.getById(studentNo);
+        if (existing == null) return Result.fail("学生不存在");
+        if (student == null) return Result.fail("学生信息不能为空");
+        if (student.getUsername() != null && student.getUsername().isBlank()) return Result.fail("用户名不能为空");
+        if (student.getName() != null && student.getName().isBlank()) return Result.fail("姓名不能为空");
+        student.setUsername(student.getUsername() == null ? existing.getUsername() : student.getUsername().trim());
+        student.setName(student.getName() == null ? existing.getName() : student.getName().trim());
+        Student sameUsername = studentService.findByUsername(student.getUsername());
+        if (sameUsername != null && !studentNo.equals(sameUsername.getStudentNo())) {
+            return Result.fail("用户名已存在");
+        }
         student.setStudentNo(studentNo);
-        studentService.updateById(student);
-        return Result.ok();
+        return studentService.updateById(student) ? Result.ok() : Result.fail("学生更新失败，请稍后重试");
     }
 
     /** 删除学生 | admin */
@@ -127,5 +144,20 @@ public class StudentController {
         student.setCollege(source.getCollege());
         student.setClassName(source.getClassName());
         return student;
+    }
+
+    private String validateNewStudent(Student student) {
+        if (student == null) return "学生信息不能为空";
+        if (student.getUsername() == null || student.getUsername().isBlank()) return "用户名不能为空";
+        if (student.getPassword() == null || student.getPassword().isBlank()) return "密码不能为空";
+        if (student.getName() == null || student.getName().isBlank()) return "姓名不能为空";
+        return null;
+    }
+
+    private void normalizeStudent(Student student) {
+        student.setUsername(student.getUsername().trim());
+        student.setPassword(student.getPassword().trim());
+        student.setName(student.getName().trim());
+        if (student.getStudentNo() != null && student.getStudentNo().isBlank()) student.setStudentNo(null);
     }
 }

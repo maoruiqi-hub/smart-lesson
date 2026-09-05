@@ -13,6 +13,7 @@
         <el-button type="primary" :loading="generating" @click="generateMap">AI生成</el-button>
         <el-button type="success" :disabled="abilityLimitReached" @click="openAbility()">新增能力点</el-button>
       </div>
+      <el-alert v-if="aiGenerateState !== 'idle'" :type="aiGenerateState === 'success' ? 'success' : aiGenerateState === 'loading' ? 'info' : aiGenerateState === 'empty' ? 'warning' : 'error'" :title="aiGenerateTitle" :description="aiGenerateMessage" :closable="false" show-icon style="margin-top:12px" />
     </div>
 
     <section class="map-board" v-loading="loading" element-loading-text="正在加载能力图谱...">
@@ -361,6 +362,8 @@ const loadError = ref('')
 const calibrating = ref(false)
 const publishing = ref(false)
 const generating = ref(false)
+const aiGenerateState = ref('idle')
+const aiGenerateMessage = ref('')
 const abilityPoints = ref([])
 const mappings = ref([])
 const knowledgePoints = ref([])
@@ -381,6 +384,7 @@ const matrixVersion = ref('v1')
 const calibrationReport = ref([])
 const candidateVersion = ref('')
 const MAX_ABILITY_POINTS = 20
+const aiGenerateTitle = computed(() => ({ loading: '正在生成能力图谱草稿', success: 'AI 草稿已生成', empty: 'AI 未返回可展示草稿', error: 'AI 生成失败' }[aiGenerateState.value] || ''))
 
 const currentCourse = computed(() => courses.value.find(course => String(course.courseCode) === String(selectedCourse.value)))
 const abilityLimitReached = computed(() => abilityPoints.value.length >= MAX_ABILITY_POINTS)
@@ -665,18 +669,36 @@ async function unbind(row) {
 
 async function generateMap() {
   if (!selectedCourse.value) return
+  aiGenerateState.value = 'loading'
+  aiGenerateMessage.value = '正在分析课程知识点，请稍候...'
   generating.value = true
   try {
-    const res = await generateAbilityMap(selectedCourse.value)
+    const res = await Promise.race([
+      generateAbilityMap(selectedCourse.value),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('生成请求超过 120 秒，请稍后重试。')), 120000))
+    ])
     if (res.data.code === 200) {
       const payload = res.data.data?.data || res.data.data || {}
       aiDraft.value = normalizeAbilityDraft(payload)
       aiDraftDialog.value = true
-      if (aiDraft.value.length) ElMessage.success('AI 草稿已生成')
-      else ElMessage.warning('AI 未返回可展示草稿')
-    } else ElMessage.error(res.data.msg || 'AI生成失败')
-  } catch {
-    ElMessage.error('AI生成失败')
+      if (aiDraft.value.length) {
+        aiGenerateState.value = 'success'
+        aiGenerateMessage.value = `共生成 ${aiDraft.value.length} 条能力点草稿，正式图谱不会自动修改。`
+        ElMessage.success('AI 草稿已生成')
+      } else {
+        aiGenerateState.value = 'empty'
+        aiGenerateMessage.value = '接口已返回，但没有可展示的能力点，请检查课程知识点或稍后重试。'
+        ElMessage.warning('AI 未返回可展示草稿')
+      }
+    } else {
+      aiGenerateState.value = 'error'
+      aiGenerateMessage.value = res.data.msg || '服务未生成草稿，请稍后重试。'
+      ElMessage.error(aiGenerateMessage.value)
+    }
+  } catch (error) {
+    aiGenerateState.value = 'error'
+    aiGenerateMessage.value = error.message || '生成请求失败，请稍后重试。'
+    ElMessage.error(aiGenerateMessage.value)
   } finally {
     generating.value = false
   }
@@ -779,7 +801,7 @@ function draftTagType(status) {
   if (status === 'partial') return 'warning'
   if (status === 'failed') return 'danger'
   if (status === 'saving') return 'info'
-  return ''
+  return 'info'
 }
 
 function draftStatusText(status) {
