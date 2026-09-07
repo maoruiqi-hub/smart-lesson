@@ -8,7 +8,8 @@ const gameRouteNames = new Set([
   'FloorView',
   'TaskDetail',
   'TaskSubmit',
-  'TaskList'
+  'TaskList',
+  'CourseList'
 ])
 
 describe('路由视觉模式映射', () => {

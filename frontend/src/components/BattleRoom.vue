@@ -27,7 +27,7 @@
         </div>
       </div>
 
-      <div class="scene-actor player-actor" :class="{ damaged: hurtFlash }" aria-label="学习者">
+      <div class="scene-actor player-actor" :class="{ damaged: hurtFlash, strike: playerAction === 'strike', recoil: playerAction === 'recoil' }" aria-label="学习者">
         <div class="actor-aura"></div>
         <div class="player-sprite">
           <img :src="playerSprite" alt="" />
@@ -129,7 +129,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getQuestionById, getQuestionsByKnowledgePoint, getTaskQuestions, getTowerQuestionPack, submitTask } from '../api'
+import { getQuestionById, getQuestionsByKnowledgePoint, getTaskQuestions, getTowerQuestionPack } from '../api'
 import { characterSprites, enemySprites } from '../data/gameAssetManifest'
 import { isQuestionAnswerCorrect, parseQuestionOptions } from '../utils/answerMatcher'
 
@@ -167,6 +167,7 @@ const feedback = ref(null)
 const hurtFlash = ref(false)
 const hitFlash = ref(false)
 const playerPose = ref('guard')
+const playerAction = ref('idle')
 const selectedMulti = ref([])
 const freeAnswer = ref('')
 const packId = ref('')
@@ -335,12 +336,15 @@ const resolveCurrentAnswer = async ({ skipped = false } = {}) => {
     enemyHp.value = Math.max(0, enemyHp.value - damage)
     hitFlash.value = true
     feedback.value = { type: 'correct', text: '回答正确，敌人受击' }
-    setTimeout(() => { hitFlash.value = false }, 420)
+    playerAction.value = 'strike'
+    setTimeout(() => { hitFlash.value = false; playerAction.value = 'idle' }, 420)
   } else if (skipped) {
     feedback.value = { type: 'wrong', text: '跳过本题，没有造成伤害' }
   } else {
     const damage = applyDamage()
     feedback.value = { type: 'wrong', text: `回答错误，HP -${damage}` }
+    playerAction.value = 'recoil'
+    setTimeout(() => { playerAction.value = 'idle' }, 420)
   }
 
   setTimeout(() => {
@@ -371,7 +375,7 @@ const applyDamage = () => {
 }
 
 const randomPlayerPose = () => {
-  const poses = ['guard', 'casting', 'sword']
+  const poses = ['guard', 'casting', 'sword'].filter(p => p !== playerPose.value)
   return poses[Math.floor(Math.random() * poses.length)]
 }
 
@@ -413,30 +417,15 @@ const submitBattle = async forcedCleared => {
   try {
     const correctRate = currentCorrectRate()
 
-    if (props.taskNo) {
-      const content = questions.value.map(question => ({
-        no: question.questionId,
-        response: Array.isArray(answers[question.questionId])
-          ? answers[question.questionId].join(',')
-          : (answers[question.questionId] || '')
-      }))
-      const formData = new FormData()
-      formData.append('taskNo', props.taskNo)
-      formData.append('content', JSON.stringify(content))
-      const res = await submitTask(formData)
-      if (res.data.code !== 200) {
-        ElMessage.error(res.data.msg || '挑战提交失败')
-        finished.value = false
-        choiceLocked.value = false
-        return
-      }
-    } else {
+    if (!props.runId || !props.nodeId) {
       ElMessage.error('当前挑战缺少真实节点信息，无法结算')
       finished.value = false
       choiceLocked.value = false
       return
     }
 
+    // 塔内证据由 FloorView 的 battle-end → completeTowerNode 统一记录，
+    // 不再重复向 findTask 选中的测验任务提交，避免“提交挑战失败”。
     emit('profile-refresh')
     emit('battle-end', {
       cleared: Boolean(forcedCleared) && playerHp.value > 0,
@@ -447,7 +436,7 @@ const submitBattle = async forcedCleared => {
       answerSummary: answerRecords.value
     })
   } catch {
-    ElMessage.error('挑战提交失败')
+    ElMessage.error('挑战结算失败')
     finished.value = false
     choiceLocked.value = false
   } finally {
@@ -688,6 +677,26 @@ onMounted(loadQuestions)
 .player-actor.damaged {
   transform: translateX(-10px);
   filter: brightness(1.25) saturate(1.2);
+}
+
+.player-actor.strike {
+  animation: playerStrike .42s ease;
+}
+
+.player-actor.recoil {
+  animation: playerRecoil .42s ease;
+}
+
+@keyframes playerStrike {
+  0% { transform: translateX(0) scale(1); }
+  40% { transform: translateX(34px) scale(1.08) rotate(-6deg); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes playerRecoil {
+  0% { transform: translateX(0); }
+  40% { transform: translateX(-26px) scale(.96); }
+  100% { transform: translateX(0); }
 }
 
 .intent-bubble {

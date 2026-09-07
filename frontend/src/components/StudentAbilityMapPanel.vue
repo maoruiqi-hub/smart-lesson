@@ -2,8 +2,8 @@
   <section class="student-ability-map" :class="{ compact }" v-loading="loading">
     <div v-if="!compact" class="summary-row">
       <div>
-        <strong>{{ abilityCards.length }}</strong>
-        <span>能力点</span>
+        <strong>{{ courseKeyPoints.length }}</strong>
+        <span>课程要点</span>
       </div>
       <div>
         <strong>{{ linkedKnowledgeCount }}</strong>
@@ -23,8 +23,8 @@
           <strong>课程要点</strong>
           <span>体现本课程各项学习内容的掌握情况</span>
         </div>
-        <div v-show="chartRadarDimensions.length" ref="radarRef" class="radar-chart" aria-label="课程要点雷达图"></div>
-        <el-empty v-if="!chartRadarDimensions.length" :image-size="72" description="暂无课程要点证据" />
+        <div v-show="courseKeyPoints.length" ref="radarRef" class="radar-chart" aria-label="课程要点雷达图"></div>
+        <el-empty v-if="!courseKeyPoints.length" :image-size="72" description="暂无课程要点证据" />
         <p>{{ radarSummary || '展示当前课程各项学习内容的掌握情况。' }}</p>
       </article>
 
@@ -173,7 +173,16 @@ const overallMastery = computed(() => {
   return Math.round(evidenced.reduce((sum, ability) => sum + ability.masteryRate, 0) / evidenced.length)
 })
 const radarDimensions = computed(() => abilityRadar.value?.dimensions || [])
-const chartRadarDimensions = computed(() => radarDimensions.value.filter(item => item.afterScore !== null && item.afterScore !== undefined))
+const courseKeyPoints = computed(() => {
+  if (radarDimensions.value.length) {
+    return radarDimensions.value.map(d => {
+      const card = abilityCards.value.find(a => String(a.abilityPointId) === String(d.abilityPointId))
+      const raw = d.afterScore ?? d.beforeScore ?? card?.masteryRate
+      return { name: d.name || d.abilityPointId, value: raw === null || raw === undefined ? 0 : clamp(raw) }
+    })
+  }
+  return abilityCards.value.map(a => ({ name: a.name, value: a.masteryRate ?? 0 }))
+})
 const chartTrueCompetencies = computed(() => trueCompetencies.value.filter(item => item.score !== null && item.score !== undefined))
 const radarSummary = computed(() => abilityRadar.value?.summary || '')
 const trueCompetencySummary = computed(() => {
@@ -252,16 +261,16 @@ const radarBase = indicators => ({
 })
 
 const renderOriginalRadar = () => {
-  if (!radarRef.value || !chartRadarDimensions.value.length) return
+  if (!radarRef.value || !courseKeyPoints.value.length) return
   if (!radarChart) radarChart = echarts.init(radarRef.value)
   radarChart.setOption({
     color: ['#2563eb'],
     tooltip: { trigger: 'item' },
-    radar: radarBase(chartRadarDimensions.value.map(item => ({ name: item.name || item.abilityPointId, max: 100 }))),
+    radar: radarBase(courseKeyPoints.value.map(item => ({ name: item.name, max: 100 }))),
     series: [{
       type: 'radar',
       data: [{
-        value: chartRadarDimensions.value.map(item => clamp(item.afterScore)),
+        value: courseKeyPoints.value.map(item => clamp(item.value)),
         name: '课程要点',
         areaStyle: { opacity: 0.2 }
       }]

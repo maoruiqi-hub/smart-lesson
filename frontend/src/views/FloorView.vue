@@ -28,6 +28,7 @@
       </header>
 
       <section class="room-frame" :class="{ 'scene-frame': scenePhase }" :style="roomFrameStyle">
+        <div v-if="loading" class="room-loading" role="status">正在进入房间</div>
         <div v-if="!scenePhase" class="room-progress" aria-label="Room progress">
           <span
             v-for="item in progressItems"
@@ -39,10 +40,9 @@
         </div>
 
         <DiagnosisRoom
-          v-if="phase === 'diagnosis'"
+          v-if="!loading && phase === 'diagnosis'"
           :kp-id="kpId"
           :course-id="courseId"
-          :task-no="taskNo"
           :student-id="studentId"
           :run-id="runId"
           :node-id="nodeId"
@@ -50,11 +50,10 @@
         />
 
         <BossRoom
-          v-else-if="phase === 'boss'"
+          v-else-if="!loading && phase === 'boss'"
           :kp-id="kpId"
           :course-id="courseId"
           :student-id="studentId"
-          :task-no="taskNo"
           :floor-name="activeFloorName"
           :initial-hp="playerInitialHp"
           :max-hp="playerMaxHp"
@@ -65,12 +64,11 @@
         />
 
         <BattleRoom
-          v-else-if="phase === 'battle'"
+          v-else-if="!loading && phase === 'battle'"
           :key="activeNodeId || nodeId"
           :kp-id="kpId"
           :course-id="courseId"
           :student-id="studentId"
-          :task-no="taskNo"
           :floor-name="activeFloorName"
           :room-type="activeRoomType"
           :initial-hp="playerInitialHp"
@@ -83,7 +81,7 @@
         />
 
         <RewardDraft
-          v-else-if="phase === 'reward'"
+          v-else-if="!loading && phase === 'reward'"
           :battle-result="battleResult"
           :floor-name="activeFloorName"
           :room-type="activeRoomType"
@@ -92,7 +90,7 @@
           @reward-picked="handleRewardPicked"
         />
 
-        <section v-else class="settlement-room">
+       <section v-else-if="!loading" class="settlement-room">
           <div class="settlement-panel">
             <p class="kicker">通关报告</p>
             <h2>{{ settlementTitle }}</h2>
@@ -118,7 +116,7 @@
           <div class="info-list">
             <span>知识点 <b>{{ kpId }}</b></span>
             <span>房间 <b>{{ roomLabel }}</b></span>
-            <span>任务 <b>{{ taskNo || '题包推荐' }}</b></span>
+            <span>题包 <b>塔内推荐</b></span>
           </div>
         </section>
 
@@ -198,19 +196,18 @@ import RewardDraft from '../components/RewardDraft.vue'
 import StudentAbilityMapPanel from '../components/StudentAbilityMapPanel.vue'
 import { gameBackgrounds } from '../data/gameAssetManifest'
 import { correctRateOr, correctRatePercent, firstCorrectRate } from '../utils/correctRate'
-import { chooseTowerNodeOption, completeTowerNode, diagnoseTowerNode, enterTowerNode, getStudentProfile, getTaskList, getTowerAttemptReport, getTowerMap, getTowerNode, getTowerNodeOptions } from '../api'
+import { chooseTowerNodeOption, completeTowerNode, diagnoseTowerNode, enterTowerNode, getStudentProfile, getTowerAttemptReport, getTowerMap, getTowerNode, getTowerNodeOptions } from '../api'
 
 const route = useRoute()
 const router = useRouter()
 const user = getCurrentUser()
 
-const loading = ref(false)
+const loading = ref(true)
 const profile = ref({})
 const floor = ref({})
 const run = ref(null)
 const node = ref(null)
 const activeCombatNode = ref(null)
-const taskNo = ref('')
 const diagnosisResult = ref(null)
 const diagnosisSyncing = ref(false)
 const diagnosisSyncError = ref('')
@@ -226,7 +223,7 @@ const aiResourceId = ref('')
 const kpId = computed(() => route.params.kpId)
 const runId = computed(() => route.query.runId || floor.value.runId || node.value?.runId || '')
 const nodeId = computed(() => route.query.nodeId || floor.value.nodeId || node.value?.nodeId || '')
-const roomType = computed(() => String(route.query.roomType || node.value?.roomType || (route.query.boss === '1' ? 'boss' : 'battle')))
+const roomType = computed(() => String(node.value?.roomType || route.query.roomType || (route.query.boss === '1' ? 'boss' : '')))
 const activeRunId = computed(() => activeCombatNode.value?.runId || runId.value)
 const activeNodeId = computed(() => activeCombatNode.value?.nodeId || nodeId.value)
 const evaluationId = ref(String(route.query.evaluationId || ''))
@@ -405,38 +402,6 @@ const loadFloor = async () => {
   }
 }
 
-const taskMatchesFloor = task => {
-  const haystack = [
-    task.taskName,
-    task.title,
-    task.description,
-    task.knowledgePoints,
-    task.knowledgePointName,
-    task.taskType,
-    task.type
-  ].filter(Boolean).join(' ').toLowerCase()
-  const name = String(floorName.value || '').toLowerCase()
-  return haystack.includes(String(kpId.value).toLowerCase()) || (name && haystack.includes(name))
-}
-
-const findTask = async () => {
-  try {
-    const res = await getTaskList(courseId.value)
-    if (res.data.code !== 200 || !Array.isArray(res.data.data)) return
-    const tasks = res.data.data
-    const quizTasks = tasks.filter(task => {
-      const type = String(task.taskType || task.type || task.description || '').toLowerCase()
-      return type.includes('quiz') || type.includes('测验') || type.includes('练习') || type.includes('作业')
-    })
-    const bossTasks = quizTasks.filter(task => String(task.description || task.taskName || '').includes('Boss') || String(task.description || '').includes('首领'))
-    const matched = quizTasks.find(taskMatchesFloor)
-    const target = matched || (isBossFloor.value ? bossTasks[0] : null) || quizTasks[0] || tasks[0]
-    taskNo.value = target?.taskNo || target?.task_no || target?.no || ''
-  } catch {
-    taskNo.value = ''
-  }
-}
-
 const loadData = async () => {
   loading.value = true
   try {
@@ -445,7 +410,6 @@ const loadData = async () => {
     if (phase.value === 'diagnosis') {
       profile.value = { ...profile.value, hp: playerMaxHp.value }
     }
-    await findTask()
   } finally {
     loading.value = false
   }
@@ -773,6 +737,7 @@ onMounted(loadData)
   background-size: cover;
   background-attachment: fixed;
 }
+.room-loading { display:grid; min-height:420px; place-items:center; color:#f8edcf; font-size:18px; }
 
 .floor-shell {
   position: relative;

@@ -20,10 +20,10 @@
         <strong>{{ Math.round(correctRate * 100) }}%</strong>
       </div>
 
-      <div class="analyst-actor" aria-label="学习者">
+      <div class="analyst-actor" :class="{ strike: playerAction === 'strike', recoil: playerAction === 'recoil' }" aria-label="学习者">
         <div class="analyst-aura"></div>
         <div class="analyst-core">
-          <img :src="characterSprites.playerKnightCasting" alt="" />
+          <img :src="playerSprite" alt="" />
         </div>
         <div class="analyst-name">
           <strong>学习者</strong>
@@ -135,10 +135,23 @@ const selectedMulti = ref([])
 const freeAnswer = ref('')
 const packId = ref('')
 const packError = ref('')
+const playerPose = ref('casting')
+const playerAction = ref('idle')
 
 const activeQuestion = computed(() => questions.value[activeIndex.value] || {})
 const displayOptions = computed(() => parseQuestionOptions(activeQuestion.value.options))
 const typeLabel = type => ({ single: '单选', multi: '多选', fill: '填空', essay: '简答', program: '编程' })[type] || type
+const playerSprite = computed(() =>
+  ({
+    casting: characterSprites.playerKnightCasting,
+    guard: characterSprites.playerKnightGuard,
+    sword: characterSprites.playerKnightSword
+  })[playerPose.value] || characterSprites.playerKnightCasting
+)
+const randomPlayerPose = () => {
+  const poses = ['casting', 'guard', 'sword'].filter(p => p !== playerPose.value)
+  return poses[Math.floor(Math.random() * poses.length)]
+}
 
 watch(activeIndex, () => {
   const question = activeQuestion.value
@@ -242,6 +255,8 @@ const resolveCurrentAnswer = () => {
   feedback.value = correct
     ? { type: 'correct', text: '侦察成功，概念稳定' }
     : { type: 'wrong', text: '侦察偏差，后续战斗风险上升' }
+  playerAction.value = correct ? 'strike' : 'recoil'
+  setTimeout(() => { playerAction.value = 'idle' }, 420)
 
   setTimeout(() => {
     if (activeIndex.value >= questions.value.length - 1) {
@@ -249,6 +264,7 @@ const resolveCurrentAnswer = () => {
       return
     }
     activeIndex.value += 1
+    playerPose.value = randomPlayerPose()
     feedback.value = null
     choiceLocked.value = false
   }, 760)
@@ -348,6 +364,26 @@ onMounted(loadQuestions)
   bottom: 130px;
   display: grid;
   place-items: center;
+}
+
+.analyst-actor.strike {
+  animation: analystStrike .42s ease;
+}
+
+.analyst-actor.recoil {
+  animation: analystRecoil .42s ease;
+}
+
+@keyframes analystStrike {
+  0% { transform: translateX(0) scale(1); }
+  40% { transform: translateX(28px) scale(1.06) rotate(-5deg); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes analystRecoil {
+  0% { transform: translateX(0); }
+  40% { transform: translateX(-22px) scale(.97); }
+  100% { transform: translateX(0); }
 }
 
 .analyst-aura {

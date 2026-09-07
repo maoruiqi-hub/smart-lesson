@@ -88,7 +88,7 @@ const pageStyle = computed(() => ({
   backgroundImage: `linear-gradient(180deg, rgba(6, 8, 12, .2), rgba(6, 8, 12, .84)), url(${gameBackgrounds.mapAct1})`
 }))
 
-const recentDetails = computed(() => (stats.value.details || []).slice(-6).reverse())
+const recentDetails = computed(() => (stats.value.details || []).slice(0, 6))
 const levelLabel = computed(() => `Lv.${profile.value.level || 1}`)
 const clamp = value => Math.max(0, Math.min(100, Math.round(Number(value) || 0)))
 const attributes = computed(() => [

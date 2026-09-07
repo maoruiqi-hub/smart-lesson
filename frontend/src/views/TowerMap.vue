@@ -73,9 +73,9 @@
           <p class="panel-copy">{{ previewCopy }}</p>
           <div v-if="selectedNode" class="intel-list">
             <span>知识点 <b>{{ selectedNode.kpName }}</b></span>
-            <span>掌握度 <b>{{ selectedNode.masteryRate }}%</b></span>
-            <span v-if="selectedNode.masterySource">来源 <b>{{ masterySourceLabel(selectedNode.masterySource) }}</b></span>
-            <span v-if="selectedNode.abilityPointName">关联能力 <b>{{ selectedNode.abilityPointName }}</b></span>
+            <span>掌握度 <b>{{ nodeMastery(selectedNode) }}%</b></span>
+            <span v-if="nodeMasterySource(selectedNode)">来源 <b>{{ masterySourceLabel(nodeMasterySource(selectedNode)) }}</b></span>
+            <span v-if="selectedNode.abilityPointName">课程要点 <b>{{ selectedNode.abilityPointName }}</b></span>
             <span>房间 <b>{{ roomLabel(selectedNode.roomType) }}</b></span>
             <span>风险 <b>{{ riskText(selectedNode.risk) }}</b></span>
             <span>奖励 <b>{{ rewardText(selectedNode) }}</b></span>
@@ -101,32 +101,53 @@
       :close-on-click-modal="!optionSubmitting"
     >
       <div v-loading="optionLoading" class="server-option-panel">
-        <p class="server-option-hint">选项和数值由服务端生成，选择后会同步更新库存、成长记录和路线状态。</p>
-        <div class="server-option-grid">
-          <button
-            v-for="option in nodeOptions"
-            :key="option.optionId"
-            type="button"
-            class="server-option-card"
-            :disabled="optionSubmitting || optionEnvelope.resolved"
-            @click="chooseOption(option)"
-          >
-            <strong>{{ option.title }}</strong>
-            <span>{{ option.description }}</span>
-            <small v-if="option.selected">已选择</small>
-          </button>
+        <div v-if="optionResult" class="option-result">
+          <div class="option-result-icon" aria-hidden="true">✓</div>
+          <div class="option-result-body">
+            <strong>{{ optionResult.title }}</strong>
+            <p>{{ optionResult.description }}</p>
+            <div v-if="optionResult.profile" class="option-result-stats">
+              <span v-if="optionResult.profile.coins != null">金币 {{ optionResult.profile.coins }}</span>
+              <span v-if="optionResult.profile.energy != null">能量 {{ optionResult.profile.energy }}</span>
+              <span v-if="optionResult.profile.hp != null">HP {{ optionResult.profile.hp }}</span>
+              <span v-if="optionResult.profile.exp != null">经验 {{ optionResult.profile.exp }}</span>
+              <span v-if="optionResult.profile.level != null">等级 {{ optionResult.profile.level }}</span>
+            </div>
+            <div v-if="optionResult.inventory?.length" class="inventory-strip">
+              <span v-for="item in optionResult.inventory" :key="item.itemCode">{{ item.name }} × {{ item.quantity }}</span>
+            </div>
+          </div>
+          <el-button class="option-result-done" @click="closeOptionResult">返回地图</el-button>
         </div>
-        <div v-if="nodeInventory.length" class="inventory-strip">
-          <span v-for="item in nodeInventory" :key="item.itemCode">
-            {{ item.name }} × {{ item.quantity }}
-            <el-button
-              v-if="item.itemCode === 'healing_supply'"
-              size="small"
-              :disabled="optionSubmitting"
-              @click="useSupply(item)"
-            >使用</el-button>
-          </span>
-        </div>
+
+        <template v-else>
+          <p class="server-option-hint">选项和数值由服务端生成，选择后会同步更新库存、成长记录和路线状态。</p>
+          <div class="server-option-grid">
+            <button
+              v-for="option in nodeOptions"
+              :key="option.optionId"
+              type="button"
+              class="server-option-card"
+              :disabled="optionSubmitting || optionEnvelope.resolved"
+              @click="chooseOption(option)"
+            >
+              <strong>{{ option.title }}</strong>
+              <span>{{ option.description }}</span>
+              <small v-if="option.selected">已选择</small>
+            </button>
+          </div>
+          <div v-if="nodeInventory.length" class="inventory-strip">
+            <span v-for="item in nodeInventory" :key="item.itemCode">
+              {{ item.name }} × {{ item.quantity }}
+              <el-button
+                v-if="item.itemCode === 'healing_supply'"
+                size="small"
+                :disabled="optionSubmitting"
+                @click="useSupply(item)"
+              >使用</el-button>
+            </span>
+          </div>
+        </template>
       </div>
     </el-dialog>
 
@@ -141,7 +162,7 @@ import { ElMessage } from 'element-plus'
 import { Aim, Refresh, SwitchButton } from '@element-plus/icons-vue'
 import GameHud from '../components/GameHud.vue'
 import { gameBackgrounds, mapLegendIcons, referenceTokenIcons } from '../data/gameAssetManifest'
-import { chooseTowerNodeOption, enterTowerNode, getLeaderboard, getStudentProfile, getTowerNodeOptions, getTowerRun, useTowerInventory } from '../api'
+import { chooseTowerNodeOption, enterTowerNode, getKnowledgeMastery, getLeaderboard, getStudentProfile, getTowerNodeOptions, getTowerRun, useTowerInventory } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -157,8 +178,11 @@ const selectedNode = ref(null)
 const optionDialogVisible = ref(false)
 const optionLoading = ref(false)
 const optionSubmitting = ref(false)
+const optionResult = ref(null)
+const enteringNode = ref(false)
 const optionEnvelope = ref({ options: [], inventory: [], resolved: false })
 const optionNode = ref(null)
+const masteryMap = ref({})
 
 const roomPattern = ['diagnosis', 'battle', 'treasure', 'battle', 'rest', 'elite', 'event', 'shop', 'battle', 'treasure', 'battle', 'rest', 'elite', 'boss']
 const normalizeCourseName = name => String(name || '').trim() === 'Python Program Design' ? 'Python 程序设计' : name
@@ -307,7 +331,8 @@ const actTitle = computed(() => ['基础路线', '数据城堡', '最终高塔']
 const allVisualNodes = computed(() => routeRows.value.flatMap(row => row.nodes))
 const backendReadyRoomTypes = new Set(['diagnosis', 'battle', 'elite', 'boss', 'treasure', 'rest', 'shop', 'event'])
 const canEnterSelected = computed(() => selectedNode.value && selectedNode.value.status !== 'locked'
-  && backendReadyRoomTypes.has(selectedNode.value.roomType))
+  && backendReadyRoomTypes.has(selectedNode.value.roomType)
+  && !enteringNode.value)
 const enterButtonText = computed(() => '进入房间')
 const nodeOptions = computed(() => optionEnvelope.value.options || [])
 const nodeInventory = computed(() => optionEnvelope.value.inventory || [])
@@ -405,6 +430,16 @@ const masterySourceLabel = source => ({
   none: '暂无掌握度'
 })[source] || source
 
+const nodeMastery = node => {
+  const score = masteryMap.value[node?.kpId]
+  return score === null || score === undefined ? Number(node?.masteryRate || 0) : score
+}
+
+const nodeMasterySource = node => {
+  const score = masteryMap.value[node?.kpId]
+  return score === null || score === undefined ? (node?.masterySource || '') : 'knowledge_mastery'
+}
+
 const rewardText = node => ({
   diagnosis: '初始状态',
   battle: '卡牌 / 金币',
@@ -436,14 +471,26 @@ const loadData = async () => {
   loading.value = true
   mapError.value = ''
   try {
-    const [profileRes, mapRes, rankRes] = await Promise.allSettled([
+    const [profileRes, mapRes, rankRes, masteryRes] = await Promise.allSettled([
       getStudentProfile(studentId.value, courseId.value),
       getTowerRun(studentId.value, courseId.value),
-      getLeaderboard(courseId.value, 'progress')
+      getLeaderboard(courseId.value, 'progress'),
+      getKnowledgeMastery(studentId.value, courseId.value)
     ])
 
     if (profileRes.status === 'fulfilled' && profileRes.value.data.code === 200) {
       profile.value = pickProfile(profileRes.value.data.data)
+    }
+    if (masteryRes.status === 'fulfilled' && masteryRes.value.data.code === 200) {
+      const map = {}
+      ;(masteryRes.value.data.data || []).forEach(item => {
+        const id = item.knowledgePointId || item.knowledge_point_id
+        const score = item.masteryScore ?? item.mastery_score ?? item.score
+        if (id && score !== null && score !== undefined) map[String(id)] = Math.round(Number(score))
+      })
+      masteryMap.value = map
+    } else {
+      masteryMap.value = {}
     }
     if (mapRes.status === 'fulfilled' && mapRes.value.data.code === 200) {
       towerRun.value = mapRes.value.data.data || null
@@ -496,46 +543,51 @@ const openActivityChallenges = () => {
 
 const enterSelected = async () => {
   const node = selectedNode.value
-  if (!node || node.status === 'locked') return
-  if (['diagnosis', 'battle', 'elite', 'boss'].includes(node.roomType)) {
-    let evaluationId = ''
-    if (node.runId && node.nodeId) {
-      try {
-        const enterRes = await enterTowerNode(studentId.value, node.runId, node.nodeId)
-        if (enterRes.data.code !== 200) throw new Error(enterRes.data.msg || '进入节点失败')
-        evaluationId = enterRes.data.data?.evaluationId || ''
-      } catch (error) {
-        ElMessage.error(error?.message || '进入节点失败')
-        return
-      }
+  if (!node || node.status === 'locked' || enteringNode.value) return
+  if (!['diagnosis', 'battle', 'elite', 'boss'].includes(node.roomType)) {
+    optionNode.value = node
+    optionDialogVisible.value = true
+    optionLoading.value = true
+    try {
+      const response = await getTowerNodeOptions(studentId.value, node.runId, node.nodeId)
+      if (response.data.code !== 200) throw new Error(response.data.msg || '节点选项加载失败')
+      optionEnvelope.value = response.data.data || { options: [], inventory: [] }
+    } catch (error) {
+      optionDialogVisible.value = false
+      ElMessage.error(error?.message || '节点选项加载失败')
+    } finally {
+      optionLoading.value = false
     }
+    return
+  }
+
+  enteringNode.value = true
+  try {
+    const enterRes = await enterTowerNode(studentId.value, node.runId, node.nodeId)
+    if (enterRes.data.code !== 200) throw new Error(enterRes.data.msg || '进入节点失败')
+    const payload = enterRes.data.data || {}
+    const enteredNode = payload.node || node
+    const enteredRun = payload.run || {}
+    const runId = enteredNode.runId || enteredRun.runId || node.runId
+    const nodeId = enteredNode.nodeId || node.nodeId
+    const roomType = enteredNode.roomType || node.roomType
     router.push({
-      path: `/floor/${node.kpId}`,
+      path: `/floor/${enteredNode.kpId || enteredNode.knowledgePointId || node.kpId}`,
       query: {
         courseId: courseId.value,
         courseName: courseName.value,
-        floorName: node.kpName,
-        runId: node.runId,
-        nodeId: node.nodeId,
-        evaluationId,
-        boss: node.roomType === 'boss' ? '1' : '0',
-        roomType: node.roomType
+        floorName: enteredNode.kpName || enteredNode.knowledgePointName || node.kpName,
+        runId,
+        nodeId,
+        evaluationId: payload.evaluationId || '',
+        boss: roomType === 'boss' ? '1' : '0',
+        roomType
       }
     })
-    return
-  }
-  optionNode.value = node
-  optionDialogVisible.value = true
-  optionLoading.value = true
-  try {
-    const response = await getTowerNodeOptions(studentId.value, node.runId, node.nodeId)
-    if (response.data.code !== 200) throw new Error(response.data.msg || '节点选项加载失败')
-    optionEnvelope.value = response.data.data || { options: [], inventory: [] }
   } catch (error) {
-    optionDialogVisible.value = false
-    ElMessage.error(error?.message || '节点选项加载失败')
+    ElMessage.error(error?.message || '进入节点失败')
   } finally {
-    optionLoading.value = false
+    enteringNode.value = false
   }
 }
 
@@ -548,14 +600,19 @@ const chooseOption = async option => {
   try {
     const response = await chooseTowerNodeOption(studentId.value, node.runId, node.nodeId, option.optionId, newActionId())
     if (response.data.code !== 200) throw new Error(response.data.msg || '节点结算失败')
-    ElMessage.success(response.data.data?.title || '节点结算完成')
-    optionDialogVisible.value = false
-    await loadData()
+    optionResult.value = response.data.data || { title: '节点结算完成', description: '', applied: true }
+    ElMessage.success(optionResult.value.title || '节点结算完成')
   } catch (error) {
     ElMessage.error(error?.message || '节点结算失败')
   } finally {
     optionSubmitting.value = false
   }
+}
+
+const closeOptionResult = async () => {
+  optionResult.value = null
+  optionDialogVisible.value = false
+  await loadData()
 }
 
 const useSupply = async item => {
@@ -565,9 +622,9 @@ const useSupply = async item => {
   try {
     const response = await useTowerInventory(studentId.value, node.runId, node.nodeId, item.itemCode, newActionId())
     if (response.data.code !== 200) throw new Error(response.data.msg || '补给使用失败')
-    optionEnvelope.value = { ...optionEnvelope.value, inventory: response.data.data?.inventory || [] }
+    optionResult.value = response.data.data || { title: '恢复补给已使用', description: '', applied: true }
     profile.value = response.data.data?.profile || profile.value
-    ElMessage.success('恢复补给已使用')
+    ElMessage.success(optionResult.value.title || '恢复补给已使用')
   } catch (error) {
     ElMessage.error(error?.message || '补给使用失败')
   } finally {
@@ -632,6 +689,70 @@ onMounted(async () => {
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid #ead8b3;
+}
+
+.option-result {
+  display: grid;
+  gap: 16px;
+  min-height: 200px;
+  place-items: center;
+  padding: 18px;
+  border: 1px solid #b7d98a;
+  border-radius: 12px;
+  text-align: center;
+  background: linear-gradient(160deg, #f3fbef, #e4f3d8);
+  animation: optionResultIn .3s ease both;
+}
+
+.option-result-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 28px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #6cc24a, #3f9b3f);
+  box-shadow: 0 8px 20px rgba(63, 155, 63, .36);
+}
+
+.option-result-body { display: grid; gap: 8px; justify-items: center; max-width: 420px; }
+.option-result-body strong { color: #1d3d16; font-size: 20px; }
+.option-result-body p { margin: 0; color: #3c5a33; line-height: 1.6; }
+
+.option-result-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.option-result-stats span {
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: #21431a;
+  font-size: 13px;
+  font-weight: 700;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #cfe6bd;
+}
+
+.option-result .inventory-strip { justify-content: center; border-color: #cfe6bd; }
+
+.option-result-done {
+  min-width: 160px;
+  color: #16310f;
+  border-color: #6cc24a;
+  background: linear-gradient(135deg, #a7dd8c, #6cc24a);
+  font-weight: 800;
+}
+
+.option-result-done:hover { color: #16310f; border-color: #5bb03f; background: linear-gradient(135deg, #b9e6a1, #7bcb5f); }
+
+@keyframes optionResultIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .inventory-strip > span {

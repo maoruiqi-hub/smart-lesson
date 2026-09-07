@@ -379,7 +379,10 @@ const saveCourseConfig = async (value) => {
 }
 
 onMounted(async () => {
-  if (code) localStorage.setItem('courseId', String(code))
+  if (code) {
+    localStorage.setItem('courseId', String(code))
+    if (userRole === 'student' && user.studentNo) localStorage.setItem('courseStudentNo', String(user.studentNo))
+  }
   try {
     const [lRes, cRes] = await Promise.all([getCourseLessons(code), searchCourse(code)])
     if (lRes.data.code === 200) lessons.value = lRes.data.data
