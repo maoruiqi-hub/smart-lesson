@@ -1,0 +1,793 @@
+{
+  "base": {
+    "study": {
+      "courseCode": "1",
+      "graphVersion": "g7",
+      "evidenceVersion": "e12",
+      "nodes": [
+        {
+          "kpId": "101",
+          "name": "索引",
+          "mastery": 90,
+          "importance": 3,
+          "canDrill": true
+        },
+        {
+          "kpId": "102",
+          "name": "列表切片",
+          "mastery": 55,
+          "importance": 3,
+          "canDrill": true
+        },
+        {
+          "kpId": "103",
+          "name": "列表推导式",
+          "mastery": null,
+          "importance": 2,
+          "canDrill": true
+        }
+      ],
+      "edges": [
+        {
+          "from": "101",
+          "to": "102",
+          "type": "prerequisite"
+        },
+        {
+          "from": "102",
+          "to": "103",
+          "type": "prerequisite"
+        }
+      ],
+      "abilities": [
+        {
+          "abilityId": "A1",
+          "name": "序列操作",
+          "kpIds": [
+            "101",
+            "102"
+          ]
+        }
+      ],
+      "resources": [
+        {
+          "kind": "upload",
+          "id": "701",
+          "title": "切片右边界",
+          "media": "video",
+          "kpIds": [
+            "102"
+          ],
+          "startSec": 120,
+          "endSec": 150,
+          "segments": [
+            {
+              "kpId": "102",
+              "startSec": 120,
+              "endSec": 150,
+              "title": "切片右边界"
+            }
+          ],
+          "canOpen": true
+        }
+      ],
+      "tasks": [
+        {
+          "taskNo": "501",
+          "kpIds": [
+            "101"
+          ],
+          "state": "graded",
+          "canSubmit": false,
+          "taskType": "quiz",
+          "taskName": "索引练习",
+          "status": "published"
+        },
+        {
+          "taskNo": "502",
+          "kpIds": [
+            "102"
+          ],
+          "state": "graded",
+          "canSubmit": false,
+          "taskType": "quiz",
+          "taskName": "切片测验",
+          "status": "published"
+        },
+        {
+          "taskNo": "503",
+          "kpIds": [
+            "102"
+          ],
+          "state": "pending",
+          "canSubmit": true,
+          "deadline": "2026-12-19T20:00:00+08:00",
+          "taskType": "quiz",
+          "taskName": "切片变式",
+          "status": "published"
+        }
+      ],
+      "behavior": [
+        {
+          "kpId": "102",
+          "kind": "upload",
+          "id": "701",
+          "startSec": 120,
+          "endSec": 150,
+          "passes": 3,
+          "replays": 2,
+          "uniqueSec": 30
+        }
+      ],
+      "recentDrills": []
+    },
+    "latestRun": {
+      "runId": "R7",
+      "courseCode": "1",
+      "status": "active",
+      "currentNodeId": "N4",
+      "nodes": [
+        {
+          "nodeId": "N4",
+          "kpId": "102",
+          "roomType": "elite",
+          "status": "available",
+          "requires": [],
+          "optional": false,
+          "kpName": "列表切片"
+        }
+      ],
+      "graphVersion": "g7",
+      "edges": [],
+      "pendingRewards": []
+    },
+    "assessment": {
+      "courseCode": "1",
+      "gradeVersion": "v9",
+      "results": [
+        {
+          "submissionId": "81",
+          "taskNo": "501",
+          "score": 16,
+          "maxScore": 20,
+          "gradedAt": "2026-12-15T16:00:00+08:00",
+          "status": "graded",
+          "published": true,
+          "attemptNo": 1,
+          "revision": 1
+        },
+        {
+          "submissionId": "82",
+          "taskNo": "502",
+          "score": 8,
+          "maxScore": 20,
+          "gradedAt": "2026-12-17T16:00:00+08:00",
+          "status": "graded",
+          "published": true,
+          "attemptNo": 1,
+          "revision": 1
+        }
+      ],
+      "kpScores": [
+        {
+          "kpId": "101",
+          "scorePct": 80,
+          "sampleCount": 5
+        },
+        {
+          "kpId": "102",
+          "scorePct": 40,
+          "sampleCount": 5
+        }
+      ]
+    },
+    "receipt": {
+      "attemptId": "D9",
+      "studentNo": "7701",
+      "courseCode": "1",
+      "kpId": "102",
+      "runId": "R7",
+      "nodeId": "N4",
+      "correctCount": 2,
+      "total": 3,
+      "finishedAt": "2026-12-18T12:06:00+08:00"
+    }
+  },
+  "at": "2026-12-18T12:00:00+08:00",
+  "scenarios": [
+    {
+      "name": "待提交的薄弱点",
+      "studentNo": "7701",
+      "input": "base",
+      "expected": {
+        "focus": "102",
+        "priority": 57.5,
+        "resourceId": "701",
+        "startSec": 120,
+        "mastered": 1,
+        "done": 2,
+        "totalTasks": 3,
+        "trend": [
+          80,
+          40
+        ]
+      }
+    },
+    {
+      "name": "同人任务刚提交",
+      "studentNo": "7701",
+      "input": {
+        "study": {
+          "courseCode": "1",
+          "graphVersion": "g7",
+          "evidenceVersion": "e13",
+          "nodes": [
+            {
+              "kpId": "101",
+              "name": "索引",
+              "mastery": 90,
+              "importance": 3,
+              "canDrill": true
+            },
+            {
+              "kpId": "102",
+              "name": "列表切片",
+              "mastery": 55,
+              "importance": 3,
+              "canDrill": true
+            },
+            {
+              "kpId": "103",
+              "name": "列表推导式",
+              "mastery": null,
+              "importance": 2,
+              "canDrill": true
+            }
+          ],
+          "edges": [
+            {
+              "from": "101",
+              "to": "102",
+              "type": "prerequisite"
+            },
+            {
+              "from": "102",
+              "to": "103",
+              "type": "prerequisite"
+            }
+          ],
+          "abilities": [
+            {
+              "abilityId": "A1",
+              "name": "序列操作",
+              "kpIds": [
+                "101",
+                "102"
+              ]
+            }
+          ],
+          "resources": [
+            {
+              "kind": "upload",
+              "id": "701",
+              "title": "切片右边界",
+              "media": "video",
+              "kpIds": [
+                "102"
+              ],
+              "startSec": 120,
+              "endSec": 150,
+              "segments": [
+                {
+                  "kpId": "102",
+                  "startSec": 120,
+                  "endSec": 150,
+                  "title": "切片右边界"
+                }
+              ],
+              "canOpen": true
+            }
+          ],
+          "tasks": [
+            {
+              "taskNo": "501",
+              "kpIds": [
+                "101"
+              ],
+              "state": "graded",
+              "canSubmit": false,
+              "taskType": "quiz",
+              "taskName": "索引练习",
+              "status": "published"
+            },
+            {
+              "taskNo": "502",
+              "kpIds": [
+                "102"
+              ],
+              "state": "graded",
+              "canSubmit": false,
+              "taskType": "quiz",
+              "taskName": "切片测验",
+              "status": "published"
+            },
+            {
+              "taskNo": "503",
+              "kpIds": [
+                "102"
+              ],
+              "state": "submitted",
+              "canSubmit": false,
+              "deadline": "2026-12-19T20:00:00+08:00",
+              "taskType": "quiz",
+              "taskName": "切片变式",
+              "status": "published"
+            }
+          ],
+          "behavior": [
+            {
+              "kpId": "102",
+              "kind": "upload",
+              "id": "701",
+              "startSec": 120,
+              "endSec": 150,
+              "passes": 3,
+              "replays": 2,
+              "uniqueSec": 30
+            }
+          ],
+          "recentDrills": []
+        },
+        "latestRun": {
+          "runId": "R7",
+          "courseCode": "1",
+          "status": "active",
+          "currentNodeId": "N4",
+          "nodes": [
+            {
+              "nodeId": "N4",
+              "kpId": "102",
+              "roomType": "elite",
+              "status": "available",
+              "requires": [],
+              "optional": false,
+              "kpName": "列表切片"
+            }
+          ],
+          "graphVersion": "g7",
+          "edges": [],
+          "pendingRewards": []
+        },
+        "assessment": {
+          "courseCode": "1",
+          "gradeVersion": "v9",
+          "results": [
+            {
+              "submissionId": "81",
+              "taskNo": "501",
+              "score": 16,
+              "maxScore": 20,
+              "gradedAt": "2026-12-15T16:00:00+08:00",
+              "status": "graded",
+              "published": true,
+              "attemptNo": 1,
+              "revision": 1
+            },
+            {
+              "submissionId": "82",
+              "taskNo": "502",
+              "score": 8,
+              "maxScore": 20,
+              "gradedAt": "2026-12-17T16:00:00+08:00",
+              "status": "graded",
+              "published": true,
+              "attemptNo": 1,
+              "revision": 1
+            }
+          ],
+          "kpScores": [
+            {
+              "kpId": "101",
+              "scorePct": 80,
+              "sampleCount": 5
+            },
+            {
+              "kpId": "102",
+              "scorePct": 40,
+              "sampleCount": 5
+            }
+          ]
+        }
+      },
+      "expected": {
+        "focus": "102",
+        "priority": 47.5,
+        "done": 3,
+        "totalTasks": 3,
+        "trend": [
+          80,
+          40
+        ]
+      }
+    },
+    {
+      "name": "同课第二人",
+      "studentNo": "7702",
+      "input": {
+        "study": {
+          "courseCode": "1",
+          "graphVersion": "g7",
+          "evidenceVersion": "e18",
+          "nodes": [
+            {
+              "kpId": "101",
+              "name": "索引",
+              "mastery": 90,
+              "importance": 3,
+              "canDrill": true
+            },
+            {
+              "kpId": "102",
+              "name": "列表切片",
+              "mastery": 90,
+              "importance": 3,
+              "canDrill": true
+            },
+            {
+              "kpId": "103",
+              "name": "列表推导式",
+              "mastery": null,
+              "importance": 2,
+              "canDrill": true
+            }
+          ],
+          "edges": [
+            {
+              "from": "101",
+              "to": "102",
+              "type": "prerequisite"
+            },
+            {
+              "from": "102",
+              "to": "103",
+              "type": "prerequisite"
+            }
+          ],
+          "abilities": [
+            {
+              "abilityId": "A1",
+              "name": "序列操作",
+              "kpIds": [
+                "101",
+                "102"
+              ]
+            }
+          ],
+          "resources": [
+            {
+              "kind": "upload",
+              "id": "701",
+              "title": "切片右边界",
+              "media": "video",
+              "kpIds": [
+                "102"
+              ],
+              "startSec": 120,
+              "endSec": 150,
+              "segments": [
+                {
+                  "kpId": "102",
+                  "startSec": 120,
+                  "endSec": 150,
+                  "title": "切片右边界"
+                }
+              ],
+              "canOpen": true
+            }
+          ],
+          "tasks": [
+            {
+              "taskNo": "501",
+              "kpIds": [
+                "101"
+              ],
+              "state": "graded",
+              "canSubmit": false,
+              "taskType": "quiz",
+              "taskName": "索引练习",
+              "status": "published"
+            },
+            {
+              "taskNo": "502",
+              "kpIds": [
+                "102"
+              ],
+              "state": "graded",
+              "canSubmit": false,
+              "taskType": "quiz",
+              "taskName": "切片测验",
+              "status": "published"
+            },
+            {
+              "taskNo": "503",
+              "kpIds": [
+                "102"
+              ],
+              "state": "submitted",
+              "canSubmit": false,
+              "deadline": "2026-12-19T20:00:00+08:00",
+              "taskType": "quiz",
+              "taskName": "切片变式",
+              "status": "published"
+            }
+          ],
+          "behavior": [],
+          "recentDrills": []
+        },
+        "latestRun": null,
+        "assessment": {
+          "courseCode": "1",
+          "gradeVersion": "v10",
+          "results": [
+            {
+              "submissionId": "81",
+              "taskNo": "501",
+              "score": 16,
+              "maxScore": 20,
+              "gradedAt": "2026-12-15T16:00:00+08:00",
+              "status": "graded",
+              "published": true,
+              "attemptNo": 1,
+              "revision": 1
+            },
+            {
+              "submissionId": "82",
+              "taskNo": "502",
+              "score": 19,
+              "maxScore": 20,
+              "gradedAt": "2026-12-17T16:00:00+08:00",
+              "status": "graded",
+              "published": true,
+              "attemptNo": 1,
+              "revision": 1
+            }
+          ],
+          "kpScores": [
+            {
+              "kpId": "101",
+              "scorePct": 80,
+              "sampleCount": 5
+            },
+            {
+              "kpId": "102",
+              "scorePct": 95,
+              "sampleCount": 5
+            }
+          ]
+        }
+      },
+      "expected": {
+        "focus": "103",
+        "mastered": 2,
+        "trend": [
+          80,
+          95
+        ]
+      }
+    },
+    {
+      "name": "新同学",
+      "studentNo": "7703",
+      "input": {
+        "study": {
+          "courseCode": "1",
+          "graphVersion": "g7",
+          "evidenceVersion": "e0",
+          "nodes": [
+            {
+              "kpId": "101",
+              "name": "索引",
+              "mastery": null,
+              "importance": 3,
+              "canDrill": true
+            },
+            {
+              "kpId": "102",
+              "name": "列表切片",
+              "mastery": null,
+              "importance": 3,
+              "canDrill": true
+            },
+            {
+              "kpId": "103",
+              "name": "列表推导式",
+              "mastery": null,
+              "importance": 2,
+              "canDrill": true
+            }
+          ],
+          "edges": [
+            {
+              "from": "101",
+              "to": "102",
+              "type": "prerequisite"
+            },
+            {
+              "from": "102",
+              "to": "103",
+              "type": "prerequisite"
+            }
+          ],
+          "abilities": [
+            {
+              "abilityId": "A1",
+              "name": "序列操作",
+              "kpIds": [
+                "101",
+                "102"
+              ]
+            }
+          ],
+          "resources": [
+            {
+              "kind": "upload",
+              "id": "701",
+              "title": "切片右边界",
+              "media": "video",
+              "kpIds": [
+                "102"
+              ],
+              "startSec": 120,
+              "endSec": 150,
+              "segments": [
+                {
+                  "kpId": "102",
+                  "startSec": 120,
+                  "endSec": 150,
+                  "title": "切片右边界"
+                }
+              ],
+              "canOpen": true
+            }
+          ],
+          "tasks": [],
+          "behavior": [],
+          "recentDrills": []
+        },
+        "latestRun": null,
+        "assessment": {
+          "courseCode": "1",
+          "gradeVersion": "v0",
+          "results": [],
+          "kpScores": []
+        }
+      },
+      "expected": {
+        "focus": "101",
+        "mastered": 0,
+        "trend": []
+      }
+    }
+  ],
+  "receiptTests": [
+    {
+      "name": "练完三题",
+      "at": "2026-12-18T12:07:00+08:00",
+      "receipt": {
+        "attemptId": "D9",
+        "studentNo": "7701",
+        "courseCode": "1",
+        "kpId": "102",
+        "runId": "R7",
+        "nodeId": "N4",
+        "correctCount": 2,
+        "total": 3,
+        "finishedAt": "2026-12-18T12:06:00+08:00"
+      },
+      "eligible": true
+    },
+    {
+      "name": "只对一题",
+      "receipt": {
+        "attemptId": "D10",
+        "studentNo": "7701",
+        "courseCode": "1",
+        "kpId": "102",
+        "runId": "R7",
+        "nodeId": "N4",
+        "correctCount": 1,
+        "total": 3,
+        "finishedAt": "2026-12-18T12:06:00+08:00"
+      },
+      "eligible": false
+    },
+    {
+      "name": "他人",
+      "receipt": {
+        "attemptId": "D9",
+        "studentNo": "7702",
+        "courseCode": "1",
+        "kpId": "102",
+        "runId": "R7",
+        "nodeId": "N4",
+        "correctCount": 2,
+        "total": 3,
+        "finishedAt": "2026-12-18T12:06:00+08:00"
+      },
+      "eligible": false
+    },
+    {
+      "name": "节点不同",
+      "receipt": {
+        "attemptId": "D9",
+        "studentNo": "7701",
+        "courseCode": "1",
+        "kpId": "102",
+        "runId": "R7",
+        "nodeId": "N5",
+        "correctCount": 2,
+        "total": 3,
+        "finishedAt": "2026-12-18T12:06:00+08:00"
+      },
+      "eligible": false
+    },
+    {
+      "name": "已使用过",
+      "receipt": {
+        "attemptId": "D9",
+        "studentNo": "7701",
+        "courseCode": "1",
+        "kpId": "102",
+        "runId": "R7",
+        "nodeId": "N4",
+        "correctCount": 2,
+        "total": 3,
+        "finishedAt": "2026-12-18T12:06:00+08:00"
+      },
+      "consumed": true,
+      "eligible": false
+    },
+    {
+      "name": "找不到结果",
+      "receipt": null,
+      "eligible": false
+    }
+  ],
+  "graphCase": {
+    "courseCode": "1",
+    "nodes": [
+      "101",
+      "102",
+      "104",
+      "105"
+    ],
+    "edges": [
+      [
+        "101",
+        "102"
+      ],
+      [
+        "101",
+        "104"
+      ],
+      [
+        "102",
+        "105"
+      ],
+      [
+        "104",
+        "105"
+      ]
+    ],
+    "cleared": [
+      "101",
+      "104"
+    ],
+    "expectedLocked": [
+      "105"
+    ],
+    "expectedOpen": [
+      "102"
+    ]
+  }
+}

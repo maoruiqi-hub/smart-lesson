@@ -1,0 +1,1075 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>学习向导 · Web 学生端三人并行开发计划</title><style>
+*{box-sizing:border-box}html{scroll-padding-top:24px;--ink:#192f36;--jade:#0f6659;--thin:#dce5e3}body{margin:0;background:#f9faf7;color:var(--ink);font:16px/1.83 'Microsoft YaHei UI','PingFang SC',sans-serif}#page{max-width:1400px;display:grid;grid-template-columns:218px minmax(0,1fr);gap:38px;margin:0 auto;padding:32px 4% 96px}nav{position:sticky;top:20px;height:fit-content;max-height:95vh;overflow:auto;padding:8px 0}nav strong{display:block;font-size:18px;letter-spacing:1px;color:var(--jade);margin:0 0 8px;padding-left:12px}nav a{display:block;padding:6px 12px;color:#465a60;font-size:14px;text-decoration:none;border-left:2px solid var(--thin)}nav a:is(:hover,:focus,.active){color:var(--jade);background:#e2eeea;border-color:var(--jade)}nav a:nth-child(n+6):nth-child(-n+8){font-weight:bold}nav a:nth-child(6),nav a:nth-child(9){margin-top:16px}main{min-width:0}header{border-bottom:3px solid var(--jade);padding:2px 0 21px}header small{font:600 13px/1.8 Consolas,monospace;color:var(--jade);letter-spacing:1px}h1{font-size:clamp(27px,3vw,42px);line-height:1.32;margin:9px 0 4px;letter-spacing:-1px}header p{font-size:14px;color:#4d6865;margin:10px 0 0}p,ol,ul{margin:12px 0}b,strong{color:#133e37}blockquote{margin:18px 0 22px;font-size:15px;padding:1px 22px;background:#edf3ef;border-left:3px solid #9f6a2a}h2,h3{line-height:1.4;text-wrap:pretty}h2{color:var(--jade);font-size:27px;margin:52px 0 16px;padding:18px 0 8px;border-top:3px solid var(--jade)}h3{font-size:21px;margin:36px 0 16px;color:#143a40}.mark{display:block;margin-top:25px}ol,ul{padding-left:1.4rem}li{margin:8px 0}li::marker{color:var(--jade);font-weight:bold}p,li,td,th{overflow-wrap:anywhere}.tbl{overflow-x:auto;margin:12px 0 22px}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.65;background:white}td,th{padding:11px 12px;vertical-align:top;text-align:left;border:1px solid var(--thin);min-width:112px}th{background:#e5eeeb;color:#204b44;font-weight:700}td:first-child{min-width:126px}tr:nth-child(even) td{background:#f5f8f6}code{font:0.92em/1.6 Consolas,'Microsoft YaHei',monospace;color:#275967;background:#edf1f1;padding:.1em .25em;border-radius:3px;overflow-wrap:anywhere}pre{white-space:pre-wrap;word-break:break-word;background:#172f38;color:#edf4f4;padding:14px 20px;font-size:14px}pre code{background:none;color:inherit}details{border:1px solid var(--thin);padding:10px 16px;background:white}summary{cursor:pointer;font-weight:bold;color:var(--jade)}.check{list-style:none;margin-left:-1.35rem}.check label{display:flex;align-items:flex-start;gap:11px;cursor:pointer}.check input{width:17px;height:17px;flex-shrink:0;margin:6px 0;accent-color:#0d705f}.check input:checked+span{opacity:.58}.progress{margin-top:15px;padding-left:12px;font-size:13px;color:#59706f}.progress strong{font-size:15px;letter-spacing:0;padding:0}progress{width:78%;accent-color:var(--jade)}
+@media(max-width:950px){#page{display:block;padding:12px 5% 50px}nav{position:static;padding-bottom:24px}nav strong,nav a{display:inline-block}nav a{margin:0!important;padding:6px 10px}.progress{display:none}td,th{min-width:148px}header{margin-top:4px}h2{font-size:24px}h3{font-size:19px}}@media(max-width:720px){.tbl{overflow:visible}thead{display:none}table,tbody,tr,td{display:block;width:100%;min-width:0!important}table{background:transparent}tr{margin:0 0 16px;border-top:2px solid #317865}td{padding:8px 11px;border-top:0;background:white}td:before{content:attr(data-title);display:block;color:#477268;font-weight:600;font-size:12px;margin-bottom:2px}td:first-child{background:#eaf2ef;font-weight:bold}}@media print{nav{display:none}#page{display:block;padding:0}body{font-size:10pt;background:white}table{font-size:9pt}tr{break-inside:avoid}h2{break-before:page}h3{break-after:avoid}.tbl{overflow:visible}td,th{min-width:0!important;padding:4pt}.check input:checked+span{opacity:1}pre{font-size:8pt;background:white;color:black}summary{display:none}}
+</style></head><body><div id="page"><nav><strong>学习向导</strong><a href="#top">项目概览</a><a href="#h并行">工作安排</a><a href="#h先看">一局怎么玩</a><a href="#h老师">老师的要求</a><a href="#a">A　塔图与战斗</a><a href="#b">B　知识与学习</a><a href="#c">C　首页与推荐</a><a href="#fixtures">文件边界和接口</a><a href="#h固定">联调样例</a><a href="#h旧系">旧系统问题</a><a href="#h构建">构建与测试</a><a href="#acceptance">联合验收与交付</a><div class="progress"><strong id="count"></strong><progress value="0" max="17"></progress><br>勾选记录仅保存在本机</div></nav><main id="top"><header><small>T6-2　 /　 SMART-LESSON　 /　 c90a0d7</small><h1>Web 学生端三人并行开发计划</h1><p>个性化学习导航与自适应学习引擎　·　2026 年 12 月 18 日</p></header>
+<blockquote>
+<p><strong>共同目标</strong>　学生进来能回答三个问题。今天该学什么？为什么推荐我走这条路？学完后，我能在下一场战斗里做出什么不同的选择？</p>
+<p>只做 Web 学生端及其需要的 Spring Boot 接口。教师管理页面维持现状，保留既有课程、任务、题库及批改入口。鸿蒙端不在本次分工内。文中标为“拟增”的接口、数值和排期是本轮设计，外组协议待联调确认。</p>
+</blockquote>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>负责人</th>
+<th>完整交付线</th>
+<th>今天先开哪几个文件</th>
+<th>第一次独立演示</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A　爬塔与战斗</strong></td>
+<td>登录选课、共用导航、真实路线、诊断、回合抉择、奖励和续局</td>
+<td><code>router/index.js</code>、<code>TowerMap.vue</code>、<code>TowerRunServiceImpl.java</code></td>
+<td>同一节点选备战或直攻，刷新后选择保留，通关只结算一次</td>
+</tr>
+<tr>
+<td><strong>B　知识与学习</strong></td>
+<td>对接子项目一、知识地图、任务、资源、视频行为、错题和专项练习</td>
+<td><code>KnowledgeGraph.vue</code>、<code>TaskList.vue</code>、<code>CourseResourcePreview.vue</code></td>
+<td>从薄弱点跳到指定视频片段，练三题，回到原节点。作业有独立提交记录</td>
+</tr>
+<tr>
+<td><strong>C　首页与推荐</strong></td>
+<td>对接子项目三、首页驾驶舱、成绩反馈、能力雷达、规则与 LLM、效果验证</td>
+<td><code>DataCenter.vue</code>、<code>StudentAbilityMapPanel.vue</code>、<code>RecommendationServiceImpl.java</code></td>
+<td>同课两名学生看到不同路线。点开理由有依据，完成后建议会变</td>
+</tr>
+</tbody>
+</table></div>
+
+<h3 id="h三个">三个人现在各自怎么开工</h3>
+<p><strong>三人先拉取包含本计划的 <code>main</code>，再从同一版本各自建分支，直接完成各自的前端、后端、数据、测试和演示。</strong> 开发期无需拉取另两人的分支。每个人都使用仓库现有入口和下文样例。各分支以可以独立构建为验收标准，分支间只约定页面地址、输入和输出。下文的 A、B、C 是三名成员，子项目一、三是另外两组。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>人员</th>
+<th>自己打开的现有入口</th>
+<th>自己完成的全过程</th>
+<th>其他功能尚未合入时怎么测</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A</strong></td>
+<td><code>/tower-map?courseId=1</code></td>
+<td>读档、生成路径、备战或直攻、作答、结算、奖励、恢复</td>
+<td>用样例 <code>study</code> 建图，注入 <code>receipt</code> 及不合格变体。自己验证带盾、无盾、过期与重放。首页只验登录后的目标地址</td>
+</tr>
+<tr>
+<td><strong>B</strong></td>
+<td><code>/course/1/knowledge-graph?kpId=102</code></td>
+<td>取图、状态、资源定位、采集、三题练习、任务提交与错题</td>
+<td>用一组样例和本地题目，直接给页面传 <code>R7/N4</code>。自己核验数据库记录与返回网址，不依赖真实塔局、首页或模型</td>
+</tr>
+<tr>
+<td><strong>C</strong></td>
+<td><code>/data-center?courseId=1</code></td>
+<td>成绩接入、学习指标、雷达、推荐、反馈、刷新和降级</td>
+<td>自备 <code>study</code>、<code>assessment</code> 和 <code>latestRun</code> 响应，改变任务、成绩和回看内容重算。验证行动目标，不依赖塔图或播放器实现</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>判断能否并行的标准</strong>　把另外两个分支都拿掉，自己的构建、接口测试、页面主要流程和异常演示仍能完成。每人写一份本模块的验收记录即可独立交付。最终把三份成果放在一起时，只核验真实数据在三者之间流动是否正确。</p>
+<h3 id="h并行">并行排期与最后一次集成</h3>
+<p>按三人各自负责一条完整功能线、每天一个工作日估算，有效开发 8 天，另留 2 天联调与提交。没有串行的准备期。若某条线提前完成，直接按自己的清单补异常测试和录制片段。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>时间</th>
+<th>A　塔局</th>
+<th>B　学习</th>
+<th>C　向导</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D1</td>
+<td>用样例载入 R7/N4，验证带盾、无盾两种状态，查现有守卫</td>
+<td>直接打开知识点详情，跑三点图、两种资源、任务列表，确认一组字段</td>
+<td>直接打开数据中心，用样例算出 57.5、1/3、2/3，确认三组字段</td>
+</tr>
+<tr>
+<td>D2</td>
+<td>完成登录选课分流、读档、恢复旧局</td>
+<td>完成地图状态、前置和任务状态合并</td>
+<td>完成成绩适配、首屏指标、趋势及空数据</td>
+</tr>
+<tr>
+<td>D3–D4</td>
+<td>做服务端路线、诊断、回合判题，验证地图和可走边一致</td>
+<td>做视频定位、有效区间采集、正式作业和专项提交</td>
+<td>做候选排序、行动选择、能力雷达下钻</td>
+</tr>
+<tr>
+<td>D5 独立演示</td>
+<td>注入训练记录，做一次真实备战、战斗和领奖</td>
+<td>真实播放、真实练习、查询训练结果，验证回塔参数</td>
+<td>同课两人、同人前后各跑一次，验证推荐变化与目标地址</td>
+</tr>
+<tr>
+<td>D6–D7</td>
+<td>打法组合、幂等、旧局兼容、断网恢复</td>
+<td>双播放器去重、错题、退回、附件，联调一组</td>
+<td>模型、反馈、异常降级，联调三组</td>
+</tr>
+<tr>
+<td>D8 分支验收</td>
+<td>只用 A 分支做完整回归，留塔局接口与战斗演示</td>
+<td>只用 B 分支做完整回归，留课程接口与学习演示</td>
+<td>只用 C 分支做完整回归，留算法案例、成绩接口与首页演示</td>
+</tr>
+<tr>
+<td>D9 合并验证</td>
+<td>在集成分支合并三个已自测分支，查存档和奖励</td>
+<td>验证真实资源、专项记录和正式任务</td>
+<td>验证真实数据、推荐与反馈变化</td>
+</tr>
+<tr>
+<td>D10 交付</td>
+<td>源码打包、重建和启动说明</td>
+<td>录制并压缩完整演示</td>
+<td>汇编 API 文档，核对验收证据</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="h先看">先看一局怎么发生</h3>
+<p>以仓库已有的 Python 课程方向举例。以下知识点、成绩、视频时间和编号是<strong>联调样例</strong>，用来统一三人的测试预期。</p>
+<ol>
+<li><strong>出发前选目标</strong>。小林打开“远征营地”，看见本课已掌握 1/3 个知识点，最近两次正式得分率 80% 和 40%，已交 2/3 项。右侧向导写着“列表切片测验得分率 40%，你又看了两次右边界的例子。先看 02:00–02:30，再做三道切片题。”同时保留“继续上次战斗”和“明天到期的作业”。</li>
+<li><strong>读图选路</strong>。点“为什么先学这个”，地图亮起“索引 → 切片 → 列表推导式”。索引已掌握，切片薄弱，推导式尚无证据。本局切片精英战已开放。怪物意图显示“下一题为多选，失误损失 12 HP”。小林只剩 11 HP，可以走两条路。</li>
+<li><strong>绕去备战</strong>。点“拆解例题”，播放器直接跳到 02:00，展示另一组输入，让学生预测 <code>a[1:4]</code> 取到哪些下标。三道新题答对两道，拿到本场一张“演算护盾”。无需刷完整视频，已经会做的同学可直接练。回到原关，选择在高风险多选题前用盾，失误抵消 12 HP，错题依然如实记录。</li>
+<li><strong>或者直接进攻</strong>。熟练的小安可以保留额外金币的机会，直接挑战同一精英。首战全对才多得 10 枚金币，能在下一家商店多买一件补给。小安若已掌握切片，向导优先引导他挑战推导式，两人的必交任务仍然全都可见。</li>
+<li><strong>战后决定下一步</strong>。战报先给出真实题数、失分点和能力变化。若本次仍错在负步长，向导换成“反向切片”的例题，若掌握度达标，就点亮下一知识点。学生可以回看错题，也能拿着新选的战术继续爬塔。已交作业、正式分数和塔内胜负分开显示。</li>
+</ol>
+<p>这一局里，推荐改变去哪儿，资源改变怎么打，判题改变下一次推荐。课程学习入口始终可用，临近截止时学生能从任一非战斗页直接交作业。</p>
+<h3 id="h老师">老师的要求如何落在屏幕和操作上</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>任务书验收项</th>
+<th>游戏内位置与操作</th>
+<th>数据依据和验收证据</th>
+<th>主责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>首页学习进度、成绩趋势、任务完成</td>
+<td>营地首屏有掌握进度、成绩折线、委托进度。点任一项进入明细</td>
+<td>换课程后分母、趋势、待办一起更新。展示无成绩、真实零分和重交三种情况</td>
+<td>C，A 接入口</td>
+</tr>
+<tr>
+<td>调子项目一获取知识图谱</td>
+<td>“知识地图”看全课关系，“本局路线”看本次能走的房间。知识点可双向定位</td>
+<td>改一条前置关系后，全课图刷新，新局路线随之改变。已开局保存原进度</td>
+<td>B 供图，A 生成路线</td>
+</tr>
+<tr>
+<td>已掌握、学习中、薄弱点</td>
+<td>节点外圈显示状态，中心图标表示房间类型，锁单独表示准入</td>
+<td>色彩、图标、文字共同编码。能查看锁定知识点的前置与资源</td>
+<td>B，A 复用</td>
+</tr>
+<tr>
+<td>课程任务列表</td>
+<td>委托板按未交、退回、已交、已批改分组，独立标注截止情况</td>
+<td>从任意路线直达正式测验、文本或附件作业。提交后首页同步</td>
+<td>B</td>
+</tr>
+<tr>
+<td>资源中心</td>
+<td>补给站按当前知识点筛选，视频可定位片段，文档能预览或下载</td>
+<td>两种播放器都能采集重看，跳进度、切后台、重复上报不算额外观看</td>
+<td>B</td>
+</tr>
+<tr>
+<td>使用子项目三的成绩与反馈</td>
+<td>战绩页查看发布的正式成绩、评语、知识点表现，跳转对应补弱行动</td>
+<td>演示真实接口请求、课程过滤、同一任务重批改和待批改状态</td>
+<td>C</td>
+</tr>
+<tr>
+<td>成绩、任务、行为联合分析，LLM 动态推荐</td>
+<td>向导给一个首选行动和一个备选，展示依据，直达资源、专项练习或委托</td>
+<td>同课两人结果不同，同人学习前后结果变化，保留模型成功和降级两条记录</td>
+<td>C 算法，B 采集，A 落地</td>
+</tr>
+<tr>
+<td>能力点关联知识点并可视化</td>
+<td>营地和战报共用雷达。点能力维度看支撑知识点，再定位可练关卡</td>
+<td>同一维度能追溯到知识点和答题证据。装备、等级不提高课程能力</td>
+<td>C</td>
+</tr>
+<tr>
+<td>接口文档、源码和演示</td>
+<td>每人维护自己的一节接口和测试记录，最后汇编</td>
+<td>源码.rar、明确的 API 接口文档、演示.mp4，时长严格小于 5 分钟且大小严格小于 50 MB</td>
+<td>A 打包，B 录制，C 汇编</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="h开工">开工前统一的数据与接口</h3>
+<p>路径简写 <code>F = frontend/src</code>，<code>J = backend/src/main/java/com/neu/CoursePlatform</code>，<code>R = backend/src/main/resources</code>。沿用 Vue 3、Vue Router、Element Plus、Axios 和 <code>F/utils/echarts.js</code> 已注册的折线图、关系图和雷达图。后端沿用 Java 17、Spring Boot、MyBatis-Plus、现有 HttpSession 和数据库。开发先跑隔离测试，集成时使用独立的 PostgreSQL 或校方兼容库，保留现有数据。</p>
+<span class="mark" id="a"></span>
+<h2>A · 塔图、战斗与奖励</h2>
+<h3 id="hA ">A 的独立开工卡</h3>
+<ul>
+<li>拉取 <code>main</code> 后，从该分支新建 <code>feat/web-tower</code>。第一项测试把 <code>study</code>、<code>latestRun</code> 输入 A 自己的读档与建图函数。浏览器从 <code>/tower-map?courseId=1</code> 进入，选择 R7/N4。</li>
+<li>测试中让 <code>t62DrillV1</code> 的本地替身依次返回 D9、1/3、其他学生、其他节点、空值。A 自己保存装备、出牌和奖励状态。只在自己模块校验返回地址，测试中直接把查询串传给塔图。</li>
+<li>单独演示“选打法 → 进入关卡 → 用盾 → 暂停恢复 → 战斗结算 → 领取奖励”。即使拿掉 B、C 两份代码，也能用本地题包跑完。最终联合验收才把 D9 换成真实专项结果。</li>
+</ul>
+<p><strong>交付目标</strong>　学生能读懂路线、选打法、带着复习成果进入战斗，断网重进后接着上次选择继续。主线通关、课程掌握、正式成绩三者可以分别查询。</p>
+<h3 id="hA1">A1　接通首页和老入口　D1–D2</h3>
+<ul>
+<li>独占 <code>F/router/index.js</code>、<code>F/router/__tests__/</code>、<code>F/utils/authContext.js</code>、<code>F/utils/visualMode.js</code>、<code>F/views/{Login,Register,CourseList,MainLayout,TowerMap,FloorView}.vue</code>、<code>F/components/{GameHud,BattleRoom,BossRoom,DiagnosisRoom,RewardDraft}.vue</code>。新增组件放 <code>F/student/tower/</code>。导航工具放本模块 <code>F/student/tower/</code>，B、C 不依赖它。各个页面的教师分支保持原样。</li>
+<li>后端独占 <code>J/profile/controller/ProfileApiController.java</code> 的塔局方法、<code>J/service/impl/{TowerRunServiceImpl,TowerQuestionPackServiceImpl,TowerGrowthServiceImpl,TowerDiagnosisAsyncService}.java</code>、对应接口和塔局测试。新增类放 <code>J/student/tower/</code>。A 独立维护会话退出和塔局权限。A、B 写入答题证据时均调用基线的 <code>LearningEvidenceService</code>，保留其原有签名。C 只读证据。</li>
+<li>在 <code>MainLayout</code> 的学生分支加一行固定入口“营地、塔图、知识地图、委托、资源、错题”。战斗时收成“暂停并离开”，待保存完成后允许跳出。HUD 显示课程、血量、金币，点头像进入成长档案。读题区域和资源正文保留清晰底色，游戏图标旁保留中文功能名。</li>
+<li>本模块 <code>destination(action, context)</code> 根据行动类型生成 Vue Router 的命名路由。<code>masteryState(score)</code> 统一状态。<code>returnToOrigin(context)</code> 校验当前账号和课程。只改 <code>router/index.js</code> 中学生分流，不让学生跳转规则覆盖教师首页。</li>
+</ul>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>点击或旧入口</th>
+<th>唯一目标</th>
+<th>维护人与细节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>登录完成、选择课程、<code>/dashboard</code>、旧 <code>room=start</code></td>
+<td><code>/data-center?courseId=1</code></td>
+<td>C 的营地。没有可用课程先去 <code>/courses</code>。有授权的明确深链优先恢复</td>
+</tr>
+<tr>
+<td><code>/profile</code>、旧 <code>room=rest</code></td>
+<td><code>/data-center?tab=ability&amp;courseId=1</code></td>
+<td>C 整合画像、成就、雷达。真实休息房用 <code>nodeId</code>，不借用画像地址</td>
+</tr>
+<tr>
+<td><code>/stats</code>、<code>/learning-analysis</code>、旧 <code>room=event</code></td>
+<td><code>/data-center?tab=grades&amp;courseId=1</code></td>
+<td>C 只展示本人数据。带 <code>taskNo</code> 时展开对应已发布反馈</td>
+</tr>
+<tr>
+<td><code>/progress</code>、旧 <code>room=progress</code></td>
+<td><code>/data-center?tab=progress&amp;courseId=1</code></td>
+<td>C 展示学习进度和任务分母，保留跳转</td>
+</tr>
+<tr>
+<td><code>/wrong-book</code>、旧 <code>room=shop</code></td>
+<td><code>/task/1?tab=mistakes&amp;courseId=1</code></td>
+<td>B 真实错题页。将旧链接直接重定向到任务页的错题标签，商店用具体房间</td>
+</tr>
+<tr>
+<td><code>graph / map</code></td>
+<td><code>/course/1/knowledge-graph?kpId=102</code> 或 <code>/tower-map?courseId=1&amp;kpId=102</code></td>
+<td>B 和 A 分别响应 <code>kpId</code>。同课程同一个点可能有多个房间，优先当前可进入的战斗，其次展示最近前置</td>
+</tr>
+<tr>
+<td><code>resource / task / drill</code></td>
+<td><code>/course-resource/701/preview</code> 或 <code>/lesson/8</code>、<code>/task/detail/503</code>、<code>/knowledge-point/102?courseId=1&amp;mode=drill</code></td>
+<td>B 接管详情与下一步。统一携带合法上下文，不能把 <code>lesson-8</code> 当上传资源编号</td>
+</tr>
+<tr>
+<td>战斗继续、未领奖励</td>
+<td><code>/tower-map</code> 定位对应节点，再经服务端恢复到 <code>/floor/:kpId</code> 或奖励面板</td>
+<td>A 从服务端读取 <code>runId/nodeId/evaluationId</code>，直接拼地址不能开锁或新发奖励</td>
+</tr>
+</tbody>
+</table></div>
+<p>更换账号时清理旧 <code>courseStudentNo</code>、课程、缓存和未提交动作。退出同时清理服务端会话。覆盖注册失败、登录超时、会话过期、选课、切课、失效深链。路由测试直接调用真实守卫或真实 Router，替换测试文件内复制一套守卫的做法。</p>
+<h3 id="hA2">A2　让地图上画出的线都能走　D2–D4</h3>
+<ol>
+<li><strong>先读档</strong>。新增只读 <code>latest</code> 查询，按学生和课程取活跃局，若无则取最近完结局。营地访问不调用旧 <code>getOrCreateActiveRun</code>。仅在学生主动开始新局时生成。重开活跃局须展示将归档的局次并确认。旧存档可继续到结算，已发金币、道具、正式提交和掌握记录原值保留。</li>
+<li><strong>选择目标</strong>。从本模块的 <code>TowerStudyReader</code> 取 <code>study.nodes/edges</code>。URL 的 <code>kpId</code> 或学生手动点选的目标放在首位。缺省按已知薄弱点、尚未评估的入门点、能继续的学习中节点排序，同级按重要度降序、ID 升序。生成时记录 <code>graphVersion</code> 及规则版本。换建议只移动推荐标识，不重新生成当前局。</li>
+<li><strong>按依赖构造一局</strong>。只用 <code>prerequisite</code> 边做拓扑排序，<code>from</code> 是先修，<code>to</code> 是后继。先取目标的未掌握前置闭包，再取目标和可学后继。每局最多 8 个知识点，超过时切成连续小段，显示本段终点与后续目标。多个互无依赖的点可同时开放，先后顺序由玩家决定。环内节点合并为可任选顺序的复习组，保留异常记录。去掉自环、未知端点和重复边。</li>
+<li><strong>知识点变成房间</strong>。未评估或薄弱点放三题诊断与指定精英，学习中进入普通战，掌握点可从全图复习。每段终点放综合 Boss。普通战或精英通关后，可插入一座休息点或商店。两条独立支线汇合时，节点列出所有必需前置节点，逐个满足才开放。地图上的补给支路永远不作为必需前置。</li>
+<li><strong>渲染</strong>。服务端 <code>nodes[]</code> 增加 <code>requires[]</code>、<code>optional</code>、<code>boundEliteId</code>、<code>reason</code>，<code>edges[]</code> 给 <code>fromNodeId,toNodeId,kind</code>。<code>kind</code> 为 <code>requires</code> 或 <code>optional</code>。拓扑层决定纵坐标，同层分列，SVG 路径只连接返回的边。旧局优先读 <code>unlockAfterNodeId</code>，辅助房可用 <code>parentNodeId</code> 补一条边。诊断的 <code>parentNodeId</code> 是被绑定战斗，不能用来反向解锁诊断。新版替换 <code>unlockChildren</code> 的任一父节点命中逻辑。</li>
+<li><strong>处理例外</strong>。缺题时在点上标“暂缺练习”，提供资源和反馈入口。生成前筛掉不可打的房间，标明其未测状态，不能把缺题算已掌握。已开局题目被撤时回到该节点，允许只重排未完成部分，无法生成则保留存档和营地入口。无图时允许查任务、资源、战绩。打完本段所有必经战与 Boss 即显示段落结算，未逛商店不阻塞。</li>
+</ol>
+<p><strong>分叉样例</strong>　<code>索引</code> 通关后同时开放 <code>切片</code> 和 <code>字典查询</code>，两点都在本局目标集合内且没有相互依赖时，玩家先打擅长的字典攒钱或先学切片都成立。综合 Boss 依赖两者。切片旁另挂休息房。只打字典，Boss 仍锁定。打完切片，Boss 开放。跳过休息，仍可结算。只含一条前置链的课程，照样能在每场战斗前选择备战或直攻。</p>
+<h3 id="hA3">A3　把学习变成战术选择　D4–D7</h3>
+<p>战前先看怪物意图、影响的知识点、当前生命、奖励和预计练习题量。玩家点击地图先选中再确认进入，避免误点开战。以下是首轮调试参数，统一由服务端配置。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>选择</th>
+<th>触发及代价</th>
+<th>本局真实效果</th>
+<th>约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>备战</td>
+<td>可看推荐片段、读例题或直接做 三题专项。至少答对 2 题，点“装备护盾”</td>
+<td>本节点下一次挑战可用一张演算护盾，答题前选用，抵消本题最多 12 HP 损失。答对也消耗</td>
+<td>选择装备后放弃直攻奖金。本节点每次尝试限一张，重试须用上次战斗结束后取得的新回执。看视频本身不发牌</td>
+</tr>
+<tr>
+<td>直攻</td>
+<td>放弃本关护盾，马上开战</td>
+<td>首次尝试全对且通关额外得 10 金币。普通通关仍可领奖</td>
+<td>失败可练后再战，首战奖金不再开放。预览资源不锁选择</td>
+</tr>
+<tr>
+<td>普通挑战</td>
+<td>无专项、无配套资源或只想快速学习时可直接挑战</td>
+<td>采用原始伤害与通关奖励</td>
+<td>学习与作业入口无需游戏货币或生命值</td>
+</tr>
+<tr>
+<td>战后选一</td>
+<td>战胜后从现有 <code>RewardDraft</code> 选金币、补给或一个本局战术</td>
+<td>金币用于后续商店，补给可恢复生命，战术影响接下来的答题回合</td>
+<td>旧局仍按已生成的选项快照兑现。新局战术替换原第三项，仅对后续有效战斗开放</td>
+</tr>
+<tr>
+<td>休息、商店</td>
+<td>休息选恢复或复盘，商店用 20 金币买恢复补给或免费离开</td>
+<td>恢复按上限结算，复盘可跳 B 的错题，回来仍在原房间</td>
+<td>资料、提示和答案解析均可免费查看。补给不能换正式分或跳必交任务</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>做出可组合的打法</strong>　每次战后按 <code>runId + nodeId</code> 固定抽出一个尚可升级的战术作为第三项，最多装备两种。槽满时确认替换。重复选择升级一次。战前能看到当前组合与下一场意图。结算后本局战术清空，历史战报仍可看。</p>
+<ul>
+<li><strong>连击</strong>。连续独立答对两题获得 6 点格挡，升级后 8 点。错题清空连击，格挡留到下一次受击，本场结束清零。连对四题可触发两次，格挡上限 16。</li>
+<li><strong>反思</strong>。本场首次误答会标记该题知识点，后续首个同知识点独立答对时回 6 HP，升级后回 9 HP。题包没有同点后续题时不投放此战术。</li>
+<li><strong>蓄力</strong>。前两题未受伤，第三题前获得 5 点格挡，升级后 8 点。可配合护盾保护开局。首轮先把连击和蓄力做通，再接反思。</li>
+</ul>
+<p>结算顺序统一为“回合开始触发 → 出牌 → 提交 → 服务端判题 → 护盾吸收 → 格挡吸收 → 扣血或触发连击与反思 → 下一回合”。怪物意图沿用题型显示。敌方血条随正确题数变化，达到门槛显示“已破防”，剩余题继续答完。生命耗尽可结束本次挑战，未作答位置保留为未答，战报提示原因。再战给最低可玩的起始血量，避免无补给死循环。任何战术都不能替换学生答案、修改正确率、直接加掌握度或减少分母。</p>
+<h3 id="hA4">A4　把判题、存档、报告分开　D3–D7</h3>
+<p>复用 <code>ProfileApiController</code> 的塔局路径。下表 <code>T</code> 表示 <code>/api/students/{studentNo}/tower-run</code>，<code>N</code> 表示 <code>T/{runId}/nodes/{nodeId}</code>。前端调用方只从 A 的 <code>tower/api.js</code> 进入，既有 API 包装可直接复用。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>接口和性质</th>
+<th>请求和返回约定</th>
+<th>实现要点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>拟增 <code>GET T/latest?course_id=1</code></td>
+<td>有档返回 <code>runId,status,currentNodeId,nodes,edges,pendingRewards,graphVersion</code>，无档 <code>data=null</code></td>
+<td>无写入。已完结局保留战报与未领取奖励，首页和图谱均可调用</td>
+</tr>
+<tr>
+<td>扩展 <code>POST T/generate?course_id=1&amp;force=false</code></td>
+<td>可选 <code>focusKpId</code>、<code>actionId</code>，返回完整局</td>
+<td>锁定学生与课程，重复点击只拿到同一局。保留已有活跃局唯一约束</td>
+</tr>
+<tr>
+<td>扩展 <code>POST N/enter</code> 和 <code>GET N</code></td>
+<td>进入时交 <code>actionId,approach,attemptId?</code>，<code>approach=study/rush/normal</code>。回 <code>evaluationId,packId,turnIndex,hp,block,tactics</code> 和当前题</td>
+<td>关联题包与评价。一节点只能有一次进行中的尝试。进入刷新优先恢复。已通关返回战报，复习跳专项</td>
+</tr>
+<tr>
+<td>复用 <code>GET N/question-pack?mode=elite</code></td>
+<td>诊断、普通、精英、Boss 目标题量分别 3、5、6、8。只发题干、选项、类型、题号及必要字段</td>
+<td>只选可自动判定的题。优先目标点，其次同能力相关题，标明实际知识点。至少 3 道，题包固定到本次结算。禁止把标准答案放进浏览器</td>
+</tr>
+<tr>
+<td>拟增 <code>POST N/turns</code></td>
+<td>交 <code>evaluationId,packId,turnIndex,questionId,studentAnswer,cardCode?,actionId</code>。回 <code>correct,damage,hp,block,nextIntent,finished</code></td>
+<td><code>QuestionAnswerEvaluator</code> 判定，保存回合和效果。每个序号只能回答一次，此处不写掌握度。重复请求返回原结果</td>
+</tr>
+<tr>
+<td>复用 <code>POST N/diagnose</code>、<code>POST N/complete</code></td>
+<td>由服务端按评价取整份已保存答案。回 <code>cleared,correctCount,gradedCount,correctRate,answerResults,abilityRadar,aiReportStatus</code>，诊断另回 <code>eliteBypassed,nextNodeId</code></td>
+<td>校验会话、局、节点、题包及评价一致。在事务内一次调用 <code>recordVerifiedAnswers</code>、写结算、更新解锁、发布事件。客户端的分数、正确与否、剩余血量不能作为权威数据</td>
+</tr>
+<tr>
+<td>复用 <code>GET N/options</code>、<code>POST N/options/{optionId}/choose</code>、库存 use</td>
+<td>选择携带 <code>actionId</code>，回结算和库存。新战术选项包含 <code>tacticCode,level,effect</code></td>
+<td>使用 <code>TowerGrowthServiceImpl</code> 的行锁和动作回放机制。待领奖励能在营地继续处理，不再入场答题</td>
+</tr>
+<tr>
+<td>复用 <code>GET T/attempts/{evaluationId}/report</code></td>
+<td>立即显示判题和能力变化，报告状态单列“生成中、已完成、暂不可用”</td>
+<td>离开页面停止轮询，超时可稍后查。领奖失败只重试领奖，报告失败只重查报告</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>战斗里再次遇见错题</strong>　题库充足时，精英与 Boss 各保留一个位置给最近出错知识点的同类新题。例如刚才错在切片结束位置，下一战把原列表换成字符串或负步长。出题前只标“曾失误的知识点”，答完给出两题的区别。独立答对点亮一枚复盘标记，答错则保留在错题本。这个标记只用于复盘，不改变课程分数。选题复用 <code>TowerQuestionPackServiceImpl</code> 的近期错误、去重和同能力候选逻辑。</p>
+<p><strong>判定细节</strong>　诊断三题全对才跳过绑定的同知识点精英，不跳 Boss，不生成第二份答题证据。非满分开放该精英，并显式给出“复习后再战”和“继续挑战”。普通、精英正确率至少 70%，Boss 至少 75%，均要求存活。以未四舍五入的分数判断，普通 4/5、精英 5/6、Boss 6/8 可过。题量不足目标值时明示实际分母。回合未完成时退出记暂停，主动放弃二次确认。若剩余 HP 为 0，再战初始 HP 恢复到上限的一半向上取整，不能领取失败奖励。</p>
+<p><strong>存储</strong>　沿用 <code>student_tower_run</code>、<code>student_tower_node.payload_json</code>、<code>student_tower_attempt</code>、<code>tower_action_log</code>、<code>tower_node_option</code> 和库存。拟新增 <code>t62_encounter</code>，键为 <code>evaluation_id</code>，保存学生、课程、局、节点、题包、路线选择、所用专项凭证、当前回合、HP、格挡、状态、版本和回合快照。每次作答锁对应行并检查 <code>turnIndex</code>。<code>attemptId</code> 只能兑换一次，由 A 的 <code>DrillReceiptReader</code> 按 <code>t62DrillV1</code> 约定读取结果，核对本人、课程、知识点、局、节点、实际正确题数和提交时间。仅接受本次开局后、开战前完成的同节点三题专项，至少答对两题。对凭证与发放记录加唯一约束，防止重复兑换。新局物品及战术限定在 <code>runId</code> 内，旧档无新字段时填空集合。新增规则只对新局生效，判题与重复结算修复同时覆盖旧局。活动中的旧题包在安全校验后恢复，无法还原则从该关重新开题，保留之前已结算记录。</p>
+<p><strong>验收清单 A</strong></p>
+<ul>
+<li class="check"><label><input type="checkbox" name="A01"/><span><b>A01</b>　学生带课程登录进营地，无课先选课。旧画像与错题书签各到对应内容。教师登录仍到教师首页。</span></label></li>
+<li class="check"><label><input type="checkbox" name="A02"/><span><b>A02</b>　一个知识点可对应多间房。两个先修缺一个时 Boss 不能进入。无知识点、环、缺题、旧局、跨课程都可退出到有用页面。</span></label></li>
+<li class="check"><label><input type="checkbox" name="A03"/><span><b>A03</b>　3/3 仅跳对应精英。2/3 不跳。普通 3/5 失败、4/5 成功，Boss 5/8 失败、6/8 成功。诊断不重复记证据。</span></label></li>
+<li class="check"><label><input type="checkbox" name="A04"/><span><b>A04</b>　HP 11、伤害 12、无其他格挡，同一道题答错，不用盾归零，用盾剩 11。两次均记错误。重复发送同一回合不扣第二次。</span></label></li>
+<li class="check"><label><input type="checkbox" name="A05"/><span><b>A05</b>　在入场、第三题、刚通关、领奖、报告待生成五处分别刷新。返回同一阶段。重复提交和同时点两项奖励只结算一次。</span></label></li>
+<li class="check"><label><input type="checkbox" name="A06"/><span><b>A06</b>　拿到两种战术后能在后续战斗触发组合。用完补给再刷新不回滚，已通关节点重练不重发金币。新局不会把旧局战术带入。</span></label></li>
+</ul>
+<p>测试扩展 <code>TowerRunAnswerValidationTest</code>、<code>TowerQuestionPackServiceImplTest</code>、<code>TowerGrowthChainIntegrationTest</code>。另补塔图真边、路由守卫、战斗状态机和报告异步失败测试。保留一条从旧局升级至新开局的录屏作为集成证据。</p>
+<span class="mark" id="b"></span>
+<h2>B · 知识地图、课程任务、资源与专项练习</h2>
+<h3 id="hB ">B 的独立开工卡</h3>
+<ul>
+<li>拉取 <code>main</code> 后，从该分支新建 <code>feat/web-study</code>，先打开 <code>/course/1/knowledge-graph?kpId=102</code>。用本地一组接口样例对照 <code>study</code> 验证归一化。视频和三道练习题由自己准备，在自己的测试库验证采集和判题。</li>
+<li>把 <code>DrillPanel.vue</code> 放在 <code>F/student/study/</code>，在 <code>KnowledgePointDetail.vue</code> 通过 <code>mode=drill</code> 展示。<code>TaskList.vue</code> 的学生分支用 <code>tab=mistakes</code> 挂载原有 <code>WrongBook.vue</code>。从手工输入的学习地址携带 <code>R7/N4</code>，不要求有真实塔局，正式发盾一律由塔局服务校验。</li>
+<li>单独演示“图上选点 → 播放 → 三题专项 → 查到带上下文的结果 → 命中回塔路由”。自己检查 <code>t62StudyV1</code> 和 <code>t62DrillV1</code> 的输出，另测正式任务与错题。B 不负责护盾兑换、模型生成或首页渲染。</li>
+</ul>
+<p><strong>交付目标</strong>　任何知识点都能找到对应的学习入口，学生从战斗中途离开补课后可以回到原场景。实际作业、专项训练和视频进度各有可信的记录。A 和 C 通过同一套数据查询，不各自拼任务和资源。</p>
+<p><strong>文件边界</strong>　独占 <code>F/views/{CourseDetail,KnowledgeGraph,KnowledgePointDetail,TaskList,TaskDetail,TaskSubmit,QuizTake,CourseResourceList,CourseResourcePreview,LessonDetail,WrongBook}.vue</code> 的学生路径、<code>F/components/{KnowledgeContextPanel,AiTutorPanel}.vue</code> 和 <code>F/student/study/</code>。后端新增 <code>J/student/study/</code>。旧接口确需修补时由 B 改 <code>TaskController</code>、<code>TaskAssignmentController</code>、<code>TaskSubmissionController</code>、<code>QuestionController</code>、<code>BehaviorLogController</code>、<code>CourseResourceController</code> 和对应任务、资源服务。教师管理表格不动。不要改 A 的战斗组件或 C 的能力面板。</p>
+<h3 id="hB1">B1　先把子项目一的数据接成可用导航　D1–D3</h3>
+<p><strong>子项目一的对接清单</strong>　以下路径以本仓现有接口为联调起点。请一组确认实际服务地址、鉴权方式、边方向、课程 ID 对照、变更标记、可访问资源和测试课程。现有响应缺的字段单独列为补充请求，不假定对方已经提供。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>数据与首选 GET 路径</th>
+<th>需要一组提供的字段</th>
+<th>本组用法和缺失处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/api/knowledge-graph?courseCode=1</code></td>
+<td><code>nodes[].knowledgePointId,name,chapter,importance,description</code>，<code>edges[].fromKnowledgePointId,toKnowledgePointId,relationType</code>，期望附 <code>graphVersion</code></td>
+<td><code>prerequisite</code> 从先修指向后继，<code>hierarchy</code> 只分组，<code>related</code> 只扩展阅读。无版本时用排序后节点和边的摘要</td>
+</tr>
+<tr>
+<td><code>/api/knowledge-points/{kpId}</code> 和 <code>/prerequisites</code></td>
+<td>知识点归属课程、说明、前置列表。有课时或资源映射一并返回</td>
+<td>详情缺内容显示名称与可用行动。前置接口缺失时遍历图，维护 visited 集合</td>
+</tr>
+<tr>
+<td><code>/api/resources?courseCode=1&amp;knowledgePointId=102</code> 和 <code>/api/courses/1/lessons</code></td>
+<td>资源原 ID、标题、种类、章节、知识点 ID 集合、预览状态、课时号、有效期。补充 <code>segments[{kpId,startSec,endSec,title}]</code> 或文档页码</td>
+<td>映射为 <code>{kind:upload或lesson,id,title,media,kpIds,segments}</code>。没有分段标签时只承诺资源级跳转，有有效回看区间时可定位该区间。无关联资源不硬配</td>
+</tr>
+<tr>
+<td><code>/api/ability-map?courseCode=1</code></td>
+<td><code>abilityPoints[].abilityPointId,name</code> 与 <code>mappings[].abilityPointId,knowledgePointId</code>，可选权重</td>
+<td>B 转换能力到知识点的多对多映射交 C。若一组只提供图，沿用本仓已发布映射，按稳定 ID 关联</td>
+</tr>
+<tr>
+<td><code>/api/tasks?course_id=1</code> 的任务元数据</td>
+<td><code>taskNo,courseCode,taskType,taskName,knowledgePoints,lessonNo,deadline,status,allowLate,maxAttempts,score</code></td>
+<td>需要一组确认每项任务关联哪些知识点。当前 <code>knowledgePoints</code> 可能是 JSON 数组字符串。解析后去重，只留本课 ID。未标注任务仍可提交，暂不归因到某知识点</td>
+</tr>
+</tbody>
+</table></div>
+<p>B 在 <code>CurriculumGateway</code> 内集中做字段转换。分开部署时用 Spring HTTP 客户端读取一组确认的接口，服务端保存凭据。合并部署时把同一版接口接到对应服务上，Web 实际请求可见，保留一组的接口集成测试记录。只在开发环境使用固定样例。接口失败时展示有时间戳的上次可用图，首次失败时提供重试和任务、资源入口。过期缓存不能决定权限。若外部 ID 和本地题库编号不同，维护按课程隔离的显式 ID 对照表，找不到映射时标为待关联，禁止按标题猜。</p>
+<p><strong>知识图谱页面</strong></p>
+<ol>
+<li>继续用 <code>KnowledgeGraph.vue</code> 的 ECharts <code>graph</code>、缩放、拖动和 <code>ResizeObserver</code>。加“全课 / 当前章节 / 只看薄弱”切换，保留前置路径。数据量大时先展开当前章节和目标前后各一跳，另给全文搜索与可键盘操作的列表。</li>
+<li>合并本人 <code>/api/knowledge-mastery/student/{studentNo}?courseCode=1</code> 的 <code>masteryScore</code>。绿色对勾代表已掌握，蓝色半环代表学习中，橙色叹号代表薄弱，灰色空心代表未评估。每个点均提供文字标签和来源，颜色只作辅助。进入详情显示“什么还不会、哪些题体现、现在能做什么”。</li>
+<li>点某个知识点时，高亮直接先修和目标，抽屉依次展示“推荐资源、三题练习、相关委托、定位本局”。在局内有对应节点就定位，锁定时定位最近缺口，局外知识点可单独练或选为下一局目标。无数据的按钮给出实际原因或隐藏。AI 答疑沿用现有问答上下文，失败回退到知识点说明和已关联材料。</li>
+<li>B 在自己的 Spring 配置类注册 <code>t62StudyV1</code>，用本模块测试断言节点、关系、本人掌握、任务、资源、专项摘要、行为和版本。拟增 <code>GET /api/student/study?courseCode=1</code> 为同一快照的 Web 入口，默认只返回当前学生可见数据。分开加载大型视频和附件，JSON 不携带资源文件本体。</li>
+</ol>
+<h3 id="hB2">B2　把委托板里的任务做实　D2–D5</h3>
+<p>复用 <code>GET /api/students/{studentNo}/assigned-tasks?courseCode=1</code> 和 <code>GET /api/students/{studentNo}/submissions?courseCode=1</code> 对应服务，一次按任务编号合并。当前登录学生只能看本人的任务，<code>studentId</code> 查询值不能越过会话。对每项按 <code>attemptNumber</code>、提交时间、提交编号倒序取最新一次。任务发布状态、个人处理状态、是否允许提交分别计算。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>判断顺序</th>
+<th>状态与按钮</th>
+<th>在首页如何计数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>已撤销分配、草稿或不属本课程</td>
+<td>不展示，旧深链提示已失效</td>
+<td>不进分母</td>
+</tr>
+<tr>
+<td>有效分配且最新提交被退回</td>
+<td><code>returned</code>，可改时显示“按反馈修改”，保留退回意见</td>
+<td>计待处理，保留以往成绩记录，不能当新零分</td>
+</tr>
+<tr>
+<td>最新提交已批改</td>
+<td><code>graded</code>，查看记录和已发布反馈。允许再交时提供次按钮</td>
+<td>计已交和已批改，重交按一项统计</td>
+</tr>
+<tr>
+<td>最新提交等待评阅</td>
+<td><code>submitted</code>，查看我的提交</td>
+<td>计已交，正式趋势不新增待批改点</td>
+</tr>
+<tr>
+<td>视频或阅读任务已满足自动完成条件</td>
+<td><code>completed</code>，回看资料</td>
+<td>计已完成，不生成虚构成绩或手交记录</td>
+</tr>
+<tr>
+<td>其余有效任务</td>
+<td><code>pending</code>，按任务类型进入答题、上传、阅读或观看</td>
+<td>计未完成。关闭、逾期另标，已关闭未做列“已错过”，不催交</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><code>canSubmit</code> 由服务端核对任务发布、本人分配、截止时间、是否允许迟交、提交次数和类型后给出。未配置有效上限时沿用后端默认 3 次。关闭后仍可查看已交记录。课程分值写“满分 20 分”，只有真实发放的经验值才能写 XP。</li>
+<li><code>TaskDetail.vue</code> 补“开始 / 继续 / 查看记录”。测验走 <code>/quiz/take/:taskNo</code>，作业走 <code>/task/:courseCode/submit/:taskNo</code>，统一识别 <code>quiz</code>、课堂测验和在线测验。题目尽量一次取齐，复用 <code>quizAnswers.js</code> 的空答拦截与部分未答确认。学生答题数据剔除标准答案和未发布解析。文本、文件均沿用 <code>POST /api/tasks/{taskNo}/submit</code> 的 <code>multipart/form-data</code>，字段 <code>taskNo,content,file</code> 按需传。</li>
+<li>提交加客户端唯一 <code>submissionKey</code>，超时先按键查回执。服务端校验同一学生、任务和内容摘要，重复提交回已生成结果。双击、网络重试和切页不得多耗次数。服务器确认后再清空草稿，按学生和任务隔离草稿，文件需重新选择时给提示。</li>
+<li>现有提交接口明确拒绝 <code>video/reading</code> 手交。B 先核对课程是否已有自动完成规则。没有时建议视频按有效区间覆盖至少 90%，阅读按打开指定文档后主动点“完成阅读”并记录时间。将规则放入课程配置并展示给学生。资源与任务必须有明确绑定，按 <code>(studentNo,courseCode,taskNo)</code> 只完成一次，写独立完成记录。无绑定时显示“待关联学习材料”。</li>
+<li><code>WrongBook.vue</code> 区分正式测验错题与塔内、专项错题。前者复用 <code>/api/students/{studentNo}/mistakes</code>，后者按 <code>learning_answer_evidence</code> 的实际来源读取。按题号、来源、作答事件去重，过滤当前课程。点击跳到知识点、讲解或同点变式题。正式考试未发布的解析继续隐藏。</li>
+</ul>
+<h3 id="hB3">B3　让资源中心记住学生在哪儿遇到了困难　D3–D6</h3>
+<p><strong>播放器</strong>　<code>CourseResourceList.vue</code> 增加知识点、资源类型、最近看过、继续学习筛选。<code>LessonDetail.vue</code> 和 <code>CourseResourcePreview.vue</code> 共用 <code>useStudyPlayback</code>。进入视频等 <code>loadedmetadata</code> 后再校验并设置 <code>currentTime</code>。高亮推荐区间，播到结尾提示“去练三题 / 继续观看”。同一 URL 切换资源时清理监听。PDF 和 PPT 优先已有预览，不支持时显示下载及关联练习。预览、访问事件、学习行为各自捕获异常。</p>
+<p><strong>拟增 <code>POST /api/student/study/events/batch</code></strong>　B 保存带播放位置的明细，旧 <code>/api/learning-logs</code> 与 <code>/api/resources/{resourceId}/view-events</code> 保留兼容。推荐只读取新聚合，避免把旧心跳和结束时长再加一次。下面是一次有效播放产生的两个连续片段。</p>
+<details><summary>展开 JSON 样例</summary><pre><code>{
+  &quot;courseCode&quot;:&quot;1&quot;,&quot;kind&quot;:&quot;upload&quot;,&quot;id&quot;:&quot;701&quot;,&quot;sessionId&quot;:&quot;play-7&quot;,&quot;recId&quot;:&quot;rec-9&quot;,
+  &quot;events&quot;:[
+    {&quot;eventId&quot;:&quot;p7-1&quot;,&quot;type&quot;:&quot;play_span&quot;,&quot;fromSec&quot;:120,&quot;toSec&quot;:135,&quot;activeMs&quot;:15000,&quot;rate&quot;:1,&quot;at&quot;:&quot;2026-12-18T10:00:15+08:00&quot;},
+    {&quot;eventId&quot;:&quot;p7-2&quot;,&quot;type&quot;:&quot;play_span&quot;,&quot;fromSec&quot;:135,&quot;toSec&quot;:150,&quot;activeMs&quot;:15000,&quot;rate&quot;:1,&quot;at&quot;:&quot;2026-12-18T10:00:30+08:00&quot;}
+  ]
+}
+</code></pre></details>
+<ol>
+<li>可见且实际播放时每 15 秒批量提交。在暂停、拖动开始、倍速改变、切后台、结束、离页时封闭旧区间。<code>seeked</code> 从新位置另起，不把拖过的部分算播放。后台与缓冲不累计。失败批次短时保存在按账号和课程隔离的本地队列，复网重发原 <code>eventId</code>，退出清理。</li>
+<li>服务端按 <code>(studentNo,eventId)</code> 去重，验证课程、资源和时间范围。媒体进度与 <code>activeMs × rate</code> 的差超 2 秒则拆分或舍弃异常跨度。<code>uniqueSec</code> 是区间并集，<code>activeMs</code> 才是实际观看时长。视频等长分成 30 秒窗口，末窗按实际长度算。一次连续播放覆盖窗口至少 80% 算一次通过，心跳拼接后计数。跨过回退点或新会话才可新增一次。<code>replays = max(0, passes - 1)</code>。</li>
+<li><code>[120,150)</code> 连续看三遍再拖到 270 秒，应得到 <code>passes=3,replays=2,uniqueSec=30</code>。若原速看完第一遍，再用二倍速看一遍，媒体覆盖仍为 30 秒，有效用时合计 45 秒。下载仅记下载。文档记有效打开、可见停留和再次访问，不虚构翻页或理解程度。</li>
+<li>有 <code>segments</code> 优先按最大时间交集绑定知识点。没有片段映射时，资源只绑定一个知识点才可把回看作为该点的弱提示。多知识点材料仅说明资源被重看。B 向三组提供本组行为字段和聚合口径供其视频分析使用，C 不重复统计对方返回的同一批事件。</li>
+</ol>
+<h3 id="hB4">B4　三题专项和回塔凭证　D4–D7</h3>
+<ol>
+<li>拟增 <code>POST /api/student/drills</code>，请求 <code>courseCode,kpId,runId?,nodeId?,recId?,actionId</code>，返回 <code>drillId,questions[],expiresAt</code>。复用本课程已允许练习的客观题，优先最近未做的同点变式。排除当前考试、未发布和本节点正在使用的题包。至少三道才开完整专项。少于三道改为普通自测或资源复习，明示无法获得本关护盾，仍能正常挑战。</li>
+<li>拟增 <code>POST /api/student/drills/{drillId}/submit</code>，提交 <code>actionId</code> 和 <code>answers[{questionId,studentAnswer}]</code>。服务端校验题单与身份，复用 <code>LearningEvidenceService.recordVerifiedAnswers</code>，来源 <code>study_drill</code>，用唯一评价号写掌握证据。返回 <code>attemptId,correctCount,total,wrongKpIds,masteryBefore,masteryAfter,finishedAt</code>。不创建 <code>task_submission</code>，不发游戏奖励。</li>
+<li>B 在自己模块注册 <code>t62DrillV1</code>，返回 <code>attemptId,studentNo,courseCode,kpId,runId,nodeId,correctCount,total,finishedAt</code>，无本人记录返回空值。未绑定局的专项只作学习记录。绑定分岔的训练结束，按钮显示“带盾回到切片精英”或“回去重试”。带原局上下文和 <code>attemptId</code> 回塔，A 决定能否装备。关闭或刷新后可查询该节点最近的达标记录，是否兑换以塔局状态为准。</li>
+<li>B 新表建议 <code>t62_study_event</code>、<code>t62_study_completion</code>、<code>t62_drill</code> 和正式提交幂等记录。事件按本人、课程、资源、时间建索引，专项按学生与操作 ID 唯一。学习快照返回证据版本，不暴露文件内容、标准答案或其他学生明细。</li>
+</ol>
+<p><strong>验收清单 B</strong></p>
+<ul>
+<li class="check"><label><input type="checkbox" name="B01"/><span><b>B01</b>　真实课程图含三种状态及未评估点，文本和图标可区分。图上点任一目标有前置、可用行动或缺失原因，锁定点也可补课。</span></label></li>
+<li class="check"><label><input type="checkbox" name="B02"/><span><b>B02</b>　同一任务先交、退回、再交、批改，B 的快照计数与委托板同步，合并后再与首页对照。逾期允许与禁止、次数用尽、测验空卷、附件错误、未分配、撤销分配均有独立提示。</span></label></li>
+<li class="check"><label><input type="checkbox" name="B03"/><span><b>B03</b>　上传视频和课时视频各测一次定位与重看。跳播、倍速、后台、重复事件、日志失败和预览不可用都有证据。阅读和视频完成不走手交接口。</span></label></li>
+<li class="check"><label><input type="checkbox" name="B04"/><span><b>B04</b>　专项 2/3 的返回地址带 R7/N4 和实际回执号，1/3 返回未达标状态。B 自测他人查不到该回执、节点号准确、重复提交只写一份记录。跨关与重复兑换由 A 用样例自测。正式成绩和提交次数不变。</span></label></li>
+<li class="check"><label><input type="checkbox" name="B05"/><span><b>B05</b>　课程图或视频服务不可用时仍可查作业。错题本能从测验和塔战分别回到知识点，离开补课页面能回到原处。</span></label></li>
+</ul>
+<p>回归 <code>TaskSubmissionAtomicityTest</code>、<code>TaskSubmissionEmptyQuizTest</code>、<code>TaskSubmissionControllerAttachmentTest</code> 和 <code>CourseResourceControllerTest</code>。另补任务状态合并、分段合并与回退、专项幂等测试。B 在自己的库准备一门至少三个相关知识点的课程、一段超过 150 秒的可播放教学视频、一份文档、三份已分配任务及够用的练习题，记录实际 ID。题库先跑可用性检查，不能依赖仓库未跟踪的视频目录。</p>
+<span class="mark" id="c"></span>
+<h2>C · 学习驾驶舱、能力雷达与个性化推荐</h2>
+<h3 id="hC ">C 的独立开工卡</h3>
+<ul>
+<li>拉取 <code>main</code> 后，从该分支新建 <code>feat/web-guide</code>，学生登录后直接输入 <code>/data-center?courseId=1</code>。在自己的测试中提供 <code>study</code>、<code>assessment</code>、<code>latestRun</code>，只启动当前分支，仍能跑完整个推荐计算与页面操作。</li>
+<li>自己生成两个学生和一个冷启动样例。将 503 从未交改为已交，验证 57.5 → 47.5。再改掌握度、知识点成绩和回看窗口，验证目标与理由。C 自己验证跳转的资源 ID、时间、局和节点，不等播放器实现。</li>
+<li>单独演示“首页 → 证据 → 建议 → 目标地址 → 数据更新 → 雷达和推荐变化”。真实模型和三组接口各自独立联调。外组接口不可用时仍可做完本模块的规则、模型校验、界面和异常测试。</li>
+</ul>
+<p><strong>交付目标</strong>　学生打开首页就能读懂学习情况和接下来的选择。老师能看到每条建议用了哪些成绩、任务和学习行为，看到学生采取行动后，系统如何更新判断。</p>
+<p><strong>文件边界</strong>　独占 <code>F/views/{DataCenter,StudentProfile}.vue</code>、<code>F/components/StudentAbilityMapPanel.vue</code>、新增 <code>F/student/guide/</code>。<code>Dashboard.vue</code> 继续服务原有角色。后端新增 <code>J/student/guide/</code>，由 C 负责 <code>J/agentic/AgenticClient.java</code> 的新能力分支和向导测试。读现有 <code>profile/service/impl/RecommendationServiceImpl.java</code>、<code>AbilityRadarServiceImpl.java</code> 和画像服务。新建 <code>GuideRecommendationService</code>，保留教师端依赖的旧推荐返回结构。现有战报已经引用雷达。C 在面板内部处理点击和跳转，不新增必填参数。</p>
+<h3 id="hC1">C1　把数据中心升为学生首页　D1–D3</h3>
+<p><strong>首屏布局</strong>　上方显示当前课程、切课和“继续第几关”。左侧用一行展示三项学习指标，下面放成绩折线和最近一次失分点。右侧只放一条首选建议、一个备选和最近到期委托。次屏是能力雷达与可展开的成绩反馈。无活跃局时显示“开始本次远征”，已有局的按钮定位到 <code>latestRun.currentNodeId</code>。手机顺序为下一步、临期委托、三项指标、曲线、能力。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th>口径</th>
+<th>点击后的行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>课程掌握进度</td>
+<td>已掌握的不同知识点数 ÷ 全部有效知识点数。另列“有作答证据 X/Y”。分母为空显示“课程尚未配置知识点”</td>
+<td>打开 B 的全图并选中相应状态。塔层进度另以“本局主线 2/5”显示</td>
+</tr>
+<tr>
+<td>成绩趋势</td>
+<td>每项正式任务最近一个仍有效的已发布结果，按批改时间升序，默认最近 7 项。点值为 <code>100 × score / maxScore</code></td>
+<td>展开原始分、满分、评语、时间和知识点。待评不填 0，满分缺失不算百分比，单点不画虚假趋势</td>
+</tr>
+<tr>
+<td>任务完成</td>
+<td>分母为有效分配的去重任务总数。<code>submitted + graded + completed</code> 计已交或完成。另列待批改、退回、逾期未交</td>
+<td>跳 <code>/task/1?state=...</code>，总数应与 B 一致。最近到期只取 <code>canSubmit=true</code> 的未交或被退回任务</td>
+</tr>
+<tr>
+<td>当前能力</td>
+<td>使用课程能力与本次战后变化。游戏攻击、防御、精力放入独立角色区</td>
+<td>点能力打开相关知识点，再进入最弱的可练点。标出变化来自哪一次练习或战斗</td>
+</tr>
+</tbody>
+</table></div>
+<p>首页用 <code>Promise.allSettled</code> 分开取最近局、首页摘要和雷达。C 的 <code>GuideStudyReader</code> 独立解析 <code>t62StudyV1</code> 返回的 JSON，测试时读取本地样例。单项失败只影响所在区块。减少学生首屏非必要排行榜请求。点击旧 <code>/profile</code> 仍能看称号、成就和成长记录，复用原组件内容，去掉并行生成旧推荐的请求。</p>
+<h3 id="hC2">C2　获取子项目三的正式成绩和反馈　D1–D4</h3>
+<p>可用下表和评估专家组确认所需数据。以下两个 <code>/api/v1/...</code> 路径是<strong>建议协议</strong>，对方已有路径时改 <code>AssessmentGateway</code>，页面和推荐引擎继续使用同一内部字段。确认分数单位、发布范围、撤回与重批规则、访问凭证、学生编号对照、测试账号及分页方式。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>接口与数据</th>
+<th>最小字段需求</th>
+<th>使用与异常处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>拟议 <code>GET /api/v1/students/{studentNo}/results?courseCode=1&amp;cursor=...</code></td>
+<td><code>courseCode,gradeVersion,results[],nextCursor</code>。逐条给 <code>taskNo,submissionId,attemptNo,status,score,maxScore,gradedAt,published,feedback,revision</code></td>
+<td>首页趋势和反馈。遍历分页，按本人本课、已发布和版本去重。撤回即失效，待批改的新提交单列。若对方直接给有效版本就用其有效标记</td>
+</tr>
+<tr>
+<td>拟议 <code>GET /api/v1/students/{studentNo}/knowledge-scores?courseCode=1</code></td>
+<td><code>kpId,scorePct,sampleCount,wrongCount,updatedAt</code>，若有则给 <code>taskNo,submissionId,weakTags,feedback</code></td>
+<td>推荐中的知识点得分率。优先用同一成绩版本的知识点统计。不能将一次多知识点作业的总分复制到所有节点</td>
+</tr>
+<tr>
+<td>可复用的本仓接口</td>
+<td><code>/api/student/{studentNo}/course/{courseCode}</code>、<code>/api/students/{studentNo}/submissions?courseCode=1</code>、<code>/api/students/{studentNo}/scores</code></td>
+<td>前两项用作本课统计和本人提交的兼容来源，最后一项先确认课程范围。明确标注来源。取不到知识点维度时，只允许单知识点正式任务作近似值，展示依据有限</td>
+</tr>
+</tbody>
+</table></div>
+<p>无权请求不能转用管理员接口。外组离线时优先显示最后成功时间和来源，缺项显示“暂未获取”，可用现有课程证据继续给本地建议。若对方已有独立的学生反馈页面，协商复用其接口或受控跳转，再从该页回到本课程。B 提供点击记录与任务状态，C 展示发布后的得分和评语。两组意见不一致时分别以提交记录和真实批改版本为准，页面提示成绩同步中。</p>
+<h3 id="hC3">C3　用可复算的规则筛选薄弱点　D3–D5</h3>
+<p>建议分成 <code>EvidenceAssembler</code> 汇总证据、<code>CandidateRanker</code> 排序、<code>ActionResolver</code> 找可执行行动、<code>GuideModelClient</code> 分析原因、<code>GuideRecommendationService</code> 串联和保存。先让规则路径全程可用，再接在线模型。以下权重只用于本轮初始调试，写入 <code>ruleVersion=g1</code>，后续调参保留对照数据。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>特征</th>
+<th>归一化方法</th>
+<th>初始权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>G　近期成绩缺口</td>
+<td>最近 30 天内有效知识点得分率为 <code>p</code>，<code>G = 1 - p/100</code>。无样本为缺失。多份逐题数据按实际得分合计除以满分合计</td>
+<td>0.40</td>
+</tr>
+<tr>
+<td>M　当前掌握缺口</td>
+<td><code>M = 1 - mastery/100</code>。取同一知识点已验证的掌握度。没有记录为缺失，有记录的 0 分保留</td>
+<td>0.30</td>
+</tr>
+<tr>
+<td>T　任务积压</td>
+<td>本知识点未交或被退回且仍可提交的任务数，除以该点可处理或已完成的有效分配数。每个任务只计一次。已关闭未做不进该特征分母</td>
+<td>0.20</td>
+</tr>
+<tr>
+<td>R　资源重复学习</td>
+<td>最近 7 天同一个已准确归因的 30 秒窗口取最大 <code>min(replays/2,1)</code>。文档可取独立有效重访次数除以 3，封顶 1。二者取较大值。已采集无重看为 0，采集服务缺失则留空</td>
+<td>0.10</td>
+</tr>
+</tbody>
+</table></div>
+<p>只对可用项计算 <code>priority = 100 × Σ(权重 × 特征) / Σ可用权重</code>。保留一位小数。这个数只表示推荐处理次序，不显示成考试分、掌握度或薄弱概率。</p>
+<ul>
+<li><strong>样例复算</strong>。切片得分率 40%、掌握度 55、两项关联任务一项待交、重看两次。<code>100 × (0.40×0.60 + 0.30×0.45 + 0.20×0.50 + 0.10×1) = 57.5</code>。任务 503 提交后，其余不变，优先值降至 47.5。回看本身不会降低掌握度。</li>
+<li><strong>分流</strong>。仅当 G 或 M 有证据，且得分率低于 60% 或掌握度低于 60 时，进入补弱候选。已有证据但未掌握的点归入巩固。已掌握且无近期低分时推荐后继。只有任务缺口时显示待办，只有行为时只给“继续观看 / 诊断一下”。无数据的首次登录从已具备先修条件的入门点开始。</li>
+<li><strong>先修处理</strong>。在可学习的补弱点中按优先值降序取前三个。若目标的直接先修仍薄弱，先推最近的薄弱先修并说明与目标的关系。缺证据的前置给可选短诊断。遍历时记录已访问 ID，碰到环则停止回溯并保留可操作的目标。不改变 A 已开局的锁定状态。并列时优先可操作、临近截止、ID 升序。没有补弱点时优先可学的新点，再给巩固或综合挑战。</li>
+<li><strong>行动顺序</strong>。已知失分且有同点回看片段时首选片段加专项。没有视频时优先关联文档或同点练习。没有练习时可看资料或处理真实任务。已下架、过期、无权限、无题、未绑定目标不作为可点击行动。课程完全空时提示选择其他课程或稍后刷新。</li>
+<li><strong>防重复</strong>。同一建议按学生、课程、目标和证据版本复用。跳过后本次换第二候选，24 小时内无新证据不重复推原行动。刚完成专项时，优先显示“回到原关”或错因复习。近 7 天若该点已有新练习，且两次练习均达到 2/3，旧低分仍保留在正式趋势，停止反复推同一段视频，优先提示迁移题。只有新证据达标才更新图上的掌握标识。</li>
+</ul>
+<h3 id="hC4">C4　让模型给出具体的学习判断　D5–D7</h3>
+<ol>
+<li><strong>只提交必要证据</strong>。给模型匿名目标、候选知识点与前置、知识点分数与样本数、近期答题错因、未交任务计数、可用片段、资源与练习的候选编号。不要发姓名、学号、附件、完整答卷、登录凭据或任意网页内容。上传材料内的文字只作为学习材料处理。</li>
+<li><strong>单独定义能力</strong>。沿用 <code>AgenticClient.invoke</code>，新增 <code>student-guide</code> 的结构化输入、提示词和解析。按实际选用的 DeepSeek 或 Dify 模式配置一个真实通路，开发环境可走 mock。不要覆盖旧 <code>recommend</code> 的教师调用。大意为“找出最可能的理解困难，引用一到两条证据，区分观察和推测，在给定行动里选首选和备选，说明下一步如何检验改善”。</li>
+<li><strong>限定模型可做的决定</strong>。模型可在规则筛出的前三个候选里选择更合适的学习顺序，例如先修漏学或概念会做但迁移出错。返回 <code>kpId,hypothesis,evidenceIds,actionIds,reason,check</code>。用 Jackson 校验结构、长度、ID 白名单和前置。时间、名称、分数由服务器用真实字段填入。时间戳越界、虚构资源、无证据归因或不合法 JSON 一律回到规则结果。</li>
+<li><strong>不阻塞首屏</strong>。先返回规则推荐，再异步补模型分析。建议每个证据版本最多一次生成，超时预算 6 秒，失败可手动重试。用 <code>evidenceVersion + gradeVersion + ruleVersion + feedbackVersion</code> 校验结果时效，旧请求后到也不覆盖新课程或更新后的建议。<code>mock</code>、服务不可用和规则兜底均不能标成“AI 已分析”。</li>
+<li><strong>行动后重算</strong>。点击资源只记打开。视频有效播放、专项判题、成绩发布、任务状态变化才构成新证据。展示“新答了三题，正确两题，切片掌握度从实际前值变为实际后值”。前后相同也如实显示。重复提交同一评价不生成重复进步。战斗与专项对同一题的掌握贡献沿用现有 <code>MasteryScoreCalculator</code>，同一题第三次起不再加分。</li>
+</ol>
+<p><strong>拟增接口</strong>　由 C 独占 <code>/api/student/guide</code>。首页只读查询不生成新塔。外组返回的可见结果和内部推荐用同一身份范围。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>路径</th>
+<th>输入</th>
+<th>输出与调用时机</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/student/guide/home?courseCode=1</code></td>
+<td>当前会话和课程</td>
+<td><code>progress,trend,taskCounts,urgentTasks,focus,sourceStatus,asOf,version</code>。C 营地加载和 A 战报返回后均可取</td>
+</tr>
+<tr>
+<td><code>GET /api/student/guide/grades?courseCode=1&amp;taskNo=502</code></td>
+<td><code>taskNo</code> 可省</td>
+<td>仅本人已发布成绩、反馈与知识点摘要。B 的“看评语”只导航来此页</td>
+</tr>
+<tr>
+<td><code>POST /api/student/guide/refresh</code></td>
+<td><code>courseCode,version,actionId</code></td>
+<td>已有同版本结果则直接返回，否则返回 <code>pending</code> 和 <code>recId</code>。<code>GET /api/student/guide/recommendations/{recId}</code> 查生成结果，超时展示规则建议</td>
+</tr>
+<tr>
+<td><code>POST /api/student/guide/recommendations/{recId}/feedback</code></td>
+<td><code>actionId,event,stepId?</code>，事件限 <code>open/skip/helpful/unhelpful</code></td>
+<td>记录反馈，不以点击宣告完成。由提交、专项或观看记录关联 <code>recId</code> 验证实际行动</td>
+</tr>
+</tbody>
+</table></div>
+<p>以下是服务端验证后 <code>focus</code> 的样例。C 的首页先取 A 的 <code>latest</code>，有匹配的已开放节点才补入 <code>runId,nodeId</code>。跨页只传行动编号和上下文，B 从后端按本人权限重取资源，A 根据服务端状态判断能否开战。</p>
+<details><summary>展开 JSON 样例</summary><pre><code>{
+  &quot;recId&quot;:&quot;rec-9&quot;,&quot;kpId&quot;:&quot;102&quot;,&quot;source&quot;:&quot;rule&quot;,&quot;priority&quot;:57.5,
+  &quot;reason&quot;:&quot;切片测验得分率为 40%，右边界例子又看了两次。先对照下标，再练三题。&quot;,
+  &quot;evidenceIds&quot;:[&quot;grade:82&quot;,&quot;task:503&quot;,&quot;video:701:120&quot;],
+  &quot;steps&quot;:[
+    {&quot;stepId&quot;:&quot;s1&quot;,&quot;type&quot;:&quot;resource&quot;,&quot;kind&quot;:&quot;upload&quot;,&quot;id&quot;:&quot;701&quot;,&quot;startSec&quot;:120,&quot;endSec&quot;:150},
+    {&quot;stepId&quot;:&quot;s2&quot;,&quot;type&quot;:&quot;drill&quot;,&quot;kpId&quot;:&quot;102&quot;},
+    {&quot;stepId&quot;:&quot;s3&quot;,&quot;type&quot;:&quot;map&quot;,&quot;kpId&quot;:&quot;102&quot;}
+  ],
+  &quot;alternative&quot;:{&quot;type&quot;:&quot;task&quot;,&quot;taskNo&quot;:&quot;503&quot;},
+  &quot;check&quot;:&quot;换一组列表，判断终止下标是否包含在结果中。&quot;
+}
+</code></pre></details>
+<p>拟增 <code>t62_recommendation</code> 保存 <code>recId</code>、本人、课程、版本、目标、脱敏证据引用、行动、来源、生成时间和状态。<code>t62_recommendation_feedback</code> 按 <code>recId + actionId</code> 唯一。保留旧建议和反馈，版本过期的建议标为已替换。页面区分 <code>rule</code> 规则建议、<code>llm</code> 已验证模型建议、<code>fallback</code> 模型失败后的规则建议。密钥只放服务端环境变量，日志仅保留脱敏版本、来源、耗时与失败类别。</p>
+<h3 id="hC5">C5　用能力雷达说明为什么要练这一关　D4–D7</h3>
+<ol>
+<li>沿用 <code>StudentAbilityMapPanel</code> 的 <code>studentNo,courseCode,runId,nodeId</code> 和现有调用位置。读取 <code>/api/ability-map</code> 的映射、<code>/api/students/{studentNo}/ability-radar</code>、当前掌握度和可用的 <code>true-competency</code>。课程模式显示当前值，节点模式用对应评价前后快照，不能拿当前累计分与上一次无关战斗相减。名称采用“课程能力、支撑知识点、核心能力”，移除内部调试叫法。</li>
+<li>优先用后端同一映射版本的有效雷达维度。某维度没有投影时，按已关联且有证据的知识点加权平均。权重优先取有效映射权重，其次取知识点重要度，缺省 1。显示证据覆盖数。另设一个三点用例，某能力关联 90、55、未知三个点，前两点等权时显示 72.5，覆盖 2/3。无证据维度展示未评估，少于三个有效维度改用横条列表。</li>
+<li>使用已有 ECharts 实例，监听容器尺寸变化，离开时销毁图表。提供与雷达同步的可点击维度列表。选中“序列操作”展示索引、切片、对应掌握度、最近证据和“去练切片”。组件内部直接导航到既有知识点路由。独立测试以传入 <code>runId,nodeId</code> 模拟战报，无需修改 <code>FloorView.vue</code>。</li>
+</ol>
+<p><strong>验收清单 C</strong></p>
+<ul>
+<li class="check"><label><input type="checkbox" name="C01"/><span><b>C01</b>　从 <code>/data-center?courseId=1</code> 直接进入，样例算出 1/3、2/3、80% → 40%。显示一条可操作建议。新账号无假分，切课后上一门课的慢响应不会覆盖当前内容。</span></label></li>
+<li class="check"><label><input type="checkbox" name="C02"/><span><b>C02</b>　首个样例算得 57.5，任务提交后 47.5。同一段重看三次但测验 95%、掌握 90 的同学不会仅因重看被标为薄弱。</span></label></li>
+<li class="check"><label><input type="checkbox" name="C03"/><span><b>C03</b>　同人学习前后与同课两名学生各做一次对比。分别去掉成绩、任务、行为，记录优先值和理由变化。正式成绩待评、重批、撤回、满分不同都覆盖。</span></label></li>
+<li class="check"><label><input type="checkbox" name="C04"/><span><b>C04</b>　分别演示真实模型成功、超时、返回不存在的资源、返回其他课程编号和格式错误。失败都能继续学习。开发 mock 和规则结果有真实来源标签。</span></label></li>
+<li class="check"><label><input type="checkbox" name="C05"/><span><b>C05</b>　点击雷达维度能定位关联知识点。只领金币、回血或更换战术时课程能力不变。证据不足不生成虚假的满分图或零分图。</span></label></li>
+<li class="check"><label><input type="checkbox" name="C06"/><span><b>C06</b>　无其他新分支时，独立后端和组件测试均通过。自己验证推荐目标路由和查询参数，无需等资源或塔图页面实现。</span></label></li>
+</ul>
+<p>扩展 <code>RecommendationServiceImplTest</code> 的旧功能回归，新增 <code>GuideRecommendationServiceTest</code>、<code>AssessmentGatewayTest</code>、<code>GuideEvidenceTest</code> 以及首页组件测试。保留模型输入证据 ID、候选行动、最终来源、模型输出校验结果和行动前后对比，删除个人信息与凭据。</p>
+<span class="mark" id="fixtures"></span>
+<h3 id="h三份">三份分支各自遵守的边界</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>A</th>
+<th>B</th>
+<th>C</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Git 分支</td>
+<td><code>feat/web-tower</code></td>
+<td><code>feat/web-study</code></td>
+<td><code>feat/web-guide</code></td>
+</tr>
+<tr>
+<td>前端新增目录</td>
+<td><code>F/student/tower/</code></td>
+<td><code>F/student/study/</code></td>
+<td><code>F/student/guide/</code></td>
+</tr>
+<tr>
+<td>Java 新增包</td>
+<td><code>J/student/tower/</code></td>
+<td><code>J/student/study/</code></td>
+<td><code>J/student/guide/</code></td>
+</tr>
+<tr>
+<td>数据库迁移与测试前缀</td>
+<td><code>migration-t62-a.sql</code>、<code>tower_*</code></td>
+<td><code>migration-t62-b.sql</code>、<code>study_*</code></td>
+<td><code>migration-t62-c.sql</code>、<code>guide_*</code></td>
+</tr>
+<tr>
+<td>API 文档来源稿</td>
+<td><code>docs/03-产品方案/T62-A-塔局接口.md</code></td>
+<td><code>docs/03-产品方案/T62-B-课程与行为接口.md</code></td>
+<td><code>docs/03-产品方案/T62-C-成绩与推荐接口.md</code></td>
+</tr>
+<tr>
+<td>只依赖当前仓库的入口</td>
+<td>现有 TowerMap、FloorView</td>
+<td>现有 KnowledgeGraph、TaskList、KnowledgePointDetail</td>
+<td>现有 DataCenter、StudentAbilityMapPanel</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>避免互相改代码</strong>。三人各自维护目录内的 <code>api.js</code>、测试、页面和开发样例。只导入基线已有的 <code>F/api/index.js</code> 默认 Axios 实例、现有工具及自己分支的文件。仅 A 可改总路由和 <code>MainLayout.vue</code>。B 在原知识点详情内放专项练习，在原任务列表里放错题标签页。C 在原数据中心内完成首页和成绩反馈。B、C 在自己的页面提供必要跳转按钮，单独开发时直接输入现有地址即可测试。</li>
+<li><strong>避免后端编译依赖</strong>。三人直接用仓库已有的 <code>common/Auth</code>、<code>common/Result</code>、<code>LearningEvidenceService</code>、Jackson 等。各自维护私有数据类型，无需互相导入新增的 Java 类。只读数据交换使用下面两条固定约定。开发时每个人用自己的测试替身，合并后由 Spring 找到真实数据源。替身仅在测试或显式本地演示配置下启用，不能出现在交付配置中。</li>
+<li><strong>避免环境冲突</strong>。每人各用数据库或独立 schema，迁移脚本放 <code>R/</code>，只依赖原有表及本人的新表，不跨模块建外键。各自独立的测试 SQL 放在对应测试包。<code>schema-kingbase.sql</code>、<code>pom.xml</code>、<code>package*.json</code>、<code>application*.yml</code>、<code>F/main.js</code>、<code>F/api/index.js</code> 不安排共同编辑。新参数直接在各自配置类中读取环境变量，仓库不提交密钥。若需改公共文件，按唯一归属人处理，不让另一条线为此暂停。</li>
+</ul>
+<h3 id="h可直">可直接照抄的输入输出约定</h3>
+<p>前端只用已有路由的 <code>name + params + query</code>，链接由调用者自己生成。各自测试用 <code>router.resolve()</code> 核对真实地址和参数。检查由谁打开哪一屏时，以下表为准。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>页面</th>
+<th>既有路由名和必传参数</th>
+<th>示例地址与动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>营地、成绩、能力</td>
+<td><code>DataCenter</code>，<code>tab=home/grades/ability/progress</code></td>
+<td><code>/data-center?courseId=1&amp;tab=grades&amp;taskNo=502</code></td>
+</tr>
+<tr>
+<td>本局地图</td>
+<td><code>TowerMap</code>，<code>courseId</code></td>
+<td><code>/tower-map?courseId=1&amp;kpId=102&amp;runId=R7&amp;nodeId=N4&amp;attemptId=D9&amp;from=graph</code></td>
+</tr>
+<tr>
+<td>知识地图</td>
+<td><code>KnowledgeGraph</code>，<code>params.code</code></td>
+<td><code>/course/1/knowledge-graph?kpId=102</code></td>
+</tr>
+<tr>
+<td>专项练习</td>
+<td><code>KnowledgePointDetail</code>，<code>params.knowledgePointId</code></td>
+<td><code>/knowledge-point/102?courseId=1&amp;mode=drill&amp;runId=R7&amp;nodeId=N4</code></td>
+</tr>
+<tr>
+<td>任务与错题</td>
+<td><code>TaskList</code>，<code>params.courseCode</code>，详情 <code>TaskDetail</code>，<code>params.taskNo</code></td>
+<td><code>/task/1?tab=mistakes</code>、<code>/task/detail/503?courseId=1</code></td>
+</tr>
+<tr>
+<td>资源与课时</td>
+<td><code>CourseResources</code>、<code>CourseResourcePreview</code>、<code>LessonDetail</code></td>
+<td><code>/course/1/resources?kpId=102</code>、<code>/course-resource/701/preview?courseId=1&amp;startSec=120&amp;endSec=150</code>、<code>/lesson/8?courseId=1</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>单体内只读数据</strong>　把现有 Spring Boot 作为同一个应用，避免本机再绕一遍 HTTP。约定两个名字固定的 Spring Bean，类型都是 JDK 的 <code>BiFunction&lt;String,String,JsonNode&gt;</code>。提供者在自己模块注册，使用方在自己模块按名字注入 <code>@Qualifier(&quot;对应名称&quot;) ObjectProvider&lt;BiFunction&lt;String,String,JsonNode&gt;&gt;</code>，用 <code>getIfAvailable()</code> 获取后调用 <code>apply</code>。这个方式不需要先提交公共接口包。在应用合并前，每人都能在测试中直接返回下方 JSON。注册与消费的自动化测试都固定相同的名称、入参顺序和字段。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>约定</th>
+<th>生产实现</th>
+<th>消费方独立开发和缺失处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>t62StudyV1.apply(studentNo,courseCode)</code> 返回 <code>study</code></td>
+<td>B 在自己的服务返回仅本人的快照，不含外层 <code>Result</code></td>
+<td>A 使用图和掌握状态，C 使用全量快照。A、C 各自用自己的样例测试。正式环境缺失时 A 读旧课程关系与掌握度，C 只展示已获取的成绩和已有画像，缺项标出不可用</td>
+</tr>
+<tr>
+<td><code>t62DrillV1.apply(studentNo,attemptId)</code> 返回 <code>receipt</code> 或空值</td>
+<td>B 按真实专项记录验证归属，返回客观结果</td>
+<td>A 用 D9 样例核验。正式环境查不到记录时允许普通挑战，不发护盾。B 的职责到真实记录可查询为止</td>
+</tr>
+<tr>
+<td><code>GET /api/students/{studentNo}/tower-run/latest?course_id=1</code></td>
+<td>A 的只读 Web 接口，<code>data</code> 为 <code>latestRun</code> 或 <code>null</code></td>
+<td>B 和 C 用自有 Axios 模拟响应验证。正式环境失败时仍允许学、练、交作业，不能用旧的自动开局接口替代</td>
+</tr>
+<tr>
+<td>推荐行动 <code>focus.steps[]</code></td>
+<td>C 自己查证据，生成 <code>resource/drill/map/task/graph</code> 等目标</td>
+<td>C 自己解析并生成现有网址。A、B 只读取页面查询参数，不需要导入 C 新写的组件或调用推荐模型</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>分别验证</strong>　A 能证明“输入有效训练记录，就发一次护盾”，B 能证明“做完训练，就产出这份记录”，C 能证明“输入学习证据，就生成正确入口和理由”。在各自分支内，这三条都可以独立做完。最终联调才用同一个真实账号核对全程。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>共用项</th>
+<th>约定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>学生与课程</td>
+<td>会话中的学生决定身份，所有新接口验证本人、课程可访问性及对象归属。ID 全程字符串，保留前导零。业务字段统一 <code>courseCode</code>、<code>kpId</code>。URL 沿用 <code>courseId</code>，等于 <code>courseCode</code>。旧 <code>course_id</code>、<code>knowledgePointId</code> 在边界转换，禁止按课程名或显示序号关联</td>
+</tr>
+<tr>
+<td>单位和状态</td>
+<td>掌握度与得分率为 0–100，战斗 <code>correctRate</code> 为 0–1。时间戳为带偏移量的 ISO 8601，播放位置为秒。<code>null</code> 代表无证据，0 是真实零分。统一 <code>unknown</code> 未评估、<code>weak</code> 薄弱点（低于 60）、<code>learning</code> 学习中（60 至不足 85）、<code>mastered</code> 已掌握（85 及以上）。阈值沿用能力面板口径</td>
+</tr>
+<tr>
+<td>通关状态</td>
+<td><code>locked / available / failed / cleared / disabled</code> 只表示房间准入和进度。薄弱且通关、已掌握且锁定都合法。正式成绩归子项目三，任务提交归 B，题目证据沿用 <code>LearningEvidenceService</code>，游戏奖励归 A。视频行为、AI、金币都不能直接写成绩或掌握度</td>
+</tr>
+<tr>
+<td>跨页返回</td>
+<td>共用 <code>courseId, kpId, runId, nodeId, recId, from</code>。<code>from</code> 只允许 <code>home/map/graph/tasks/resources/report/mistakes</code>。视频另带 <code>startSec,endSec</code>，专项完成回传 <code>attemptId</code>。用路由名构建地址，刷新可恢复，外来 URL 不作返回地址。返回同课程、同一局、同一节点，过期则回该课营地说明原因</td>
+</tr>
+<tr>
+<td>访问规则</td>
+<td>本文 <code>/api/...</code> 省略现有 <code>/practical-training</code> 前缀。校验 HTTP 和业务 <code>code</code>，成功为 <code>{code:200,msg:&quot;success&quot;,data:…}</code>。拟增接口约定 400 参数、401 登录、403 无权、404 已撤下、409 版本或操作冲突、503 上游不可用。兼容旧 <code>Result.fail</code> 的业务 500。写操作超时复用同一个操作 ID，同键异内容报冲突</td>
+</tr>
+<tr>
+<td>更新时机</td>
+<td>提交、专项结算、战斗结束和有效播放批次入库后，相关页面重取最新数据。B 的 <code>evidenceVersion</code> 覆盖图版本、已分配任务与提交、掌握度、专项及行为变化，C 再并入成绩版本与反馈。切课或换账号丢弃旧请求结果，页面重新进入也要取新数据</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="h固定">固定样例与预期结果</h3>
+<p><strong>共同样例</strong>　编号 7701 是虚构学生。下方是进入页面时的三份独立输入和练习后的专项回执。每人可直接复制到自己的测试目录。<code>study</code> 和 <code>receipt</code> 表示已解包的只读结果，<code>latestRun</code> 和 <code>assessment</code> 对应各自的数据部分。<code>receipt</code> 在专项完成后才可用，不能提前记入初始快照。开局用 12:00，模拟取得 D9 时把时钟调到 12:06 之后。<code>latestRun</code> 只示范当前节点，完整建图另用“两个独立前置同时指向 Boss”的分叉样例。</p>
+<details><summary>展开 JSON 样例</summary><pre><code>{
+  &quot;study&quot;: {
+    &quot;courseCode&quot;: &quot;1&quot;,
+    &quot;graphVersion&quot;: &quot;g7&quot;,
+    &quot;evidenceVersion&quot;: &quot;e12&quot;,
+    &quot;nodes&quot;: [
+      {&quot;kpId&quot;:&quot;101&quot;,&quot;name&quot;:&quot;索引&quot;,&quot;mastery&quot;:90,&quot;importance&quot;:3,&quot;canDrill&quot;:true},
+      {&quot;kpId&quot;:&quot;102&quot;,&quot;name&quot;:&quot;列表切片&quot;,&quot;mastery&quot;:55,&quot;importance&quot;:3,&quot;canDrill&quot;:true},
+      {&quot;kpId&quot;:&quot;103&quot;,&quot;name&quot;:&quot;列表推导式&quot;,&quot;mastery&quot;:null,&quot;importance&quot;:2,&quot;canDrill&quot;:true}
+    ],
+    &quot;edges&quot;: [{&quot;from&quot;:&quot;101&quot;,&quot;to&quot;:&quot;102&quot;,&quot;type&quot;:&quot;prerequisite&quot;},{&quot;from&quot;:&quot;102&quot;,&quot;to&quot;:&quot;103&quot;,&quot;type&quot;:&quot;prerequisite&quot;}],
+    &quot;abilities&quot;: [{&quot;abilityId&quot;:&quot;A1&quot;,&quot;name&quot;:&quot;序列操作&quot;,&quot;kpIds&quot;:[&quot;101&quot;,&quot;102&quot;]}],
+    &quot;resources&quot;: [
+      {&quot;kind&quot;:&quot;upload&quot;,&quot;id&quot;:&quot;701&quot;,&quot;title&quot;:&quot;切片右边界&quot;,&quot;media&quot;:&quot;video&quot;,&quot;kpIds&quot;:[&quot;102&quot;],&quot;startSec&quot;:120,&quot;endSec&quot;:150,&quot;segments&quot;:[{&quot;kpId&quot;:&quot;102&quot;,&quot;startSec&quot;:120,&quot;endSec&quot;:150,&quot;title&quot;:&quot;切片右边界&quot;}],&quot;canOpen&quot;:true}
+    ],
+    &quot;tasks&quot;: [
+      {&quot;taskNo&quot;:&quot;501&quot;,&quot;kpIds&quot;:[&quot;101&quot;],&quot;state&quot;:&quot;graded&quot;,&quot;canSubmit&quot;:false,&quot;taskType&quot;:&quot;quiz&quot;,&quot;taskName&quot;:&quot;索引练习&quot;,&quot;status&quot;:&quot;published&quot;},
+      {&quot;taskNo&quot;:&quot;502&quot;,&quot;kpIds&quot;:[&quot;102&quot;],&quot;state&quot;:&quot;graded&quot;,&quot;canSubmit&quot;:false,&quot;taskType&quot;:&quot;quiz&quot;,&quot;taskName&quot;:&quot;切片测验&quot;,&quot;status&quot;:&quot;published&quot;},
+      {&quot;taskNo&quot;:&quot;503&quot;,&quot;kpIds&quot;:[&quot;102&quot;],&quot;state&quot;:&quot;pending&quot;,&quot;canSubmit&quot;:true,&quot;deadline&quot;:&quot;2026-12-19T20:00:00+08:00&quot;,&quot;taskType&quot;:&quot;quiz&quot;,&quot;taskName&quot;:&quot;切片变式&quot;,&quot;status&quot;:&quot;published&quot;}
+    ],
+    &quot;behavior&quot;: [{&quot;kpId&quot;:&quot;102&quot;,&quot;kind&quot;:&quot;upload&quot;,&quot;id&quot;:&quot;701&quot;,&quot;startSec&quot;:120,&quot;endSec&quot;:150,&quot;passes&quot;:3,&quot;replays&quot;:2,&quot;uniqueSec&quot;:30}],
+    &quot;recentDrills&quot;: []
+  },
+  &quot;latestRun&quot;: {
+    &quot;runId&quot;: &quot;R7&quot;,
+    &quot;courseCode&quot;: &quot;1&quot;,
+    &quot;status&quot;: &quot;active&quot;,
+    &quot;currentNodeId&quot;: &quot;N4&quot;,
+    &quot;nodes&quot;: [{&quot;nodeId&quot;:&quot;N4&quot;,&quot;kpId&quot;:&quot;102&quot;,&quot;roomType&quot;:&quot;elite&quot;,&quot;status&quot;:&quot;available&quot;,&quot;requires&quot;:[],&quot;optional&quot;:false,&quot;kpName&quot;:&quot;列表切片&quot;}],
+    &quot;graphVersion&quot;: &quot;g7&quot;,
+    &quot;edges&quot;: [],
+    &quot;pendingRewards&quot;: []
+  },
+  &quot;assessment&quot;: {
+    &quot;courseCode&quot;: &quot;1&quot;,
+    &quot;gradeVersion&quot;: &quot;v9&quot;,
+    &quot;results&quot;: [
+      {&quot;submissionId&quot;:&quot;81&quot;,&quot;taskNo&quot;:&quot;501&quot;,&quot;score&quot;:16,&quot;maxScore&quot;:20,&quot;gradedAt&quot;:&quot;2026-12-15T16:00:00+08:00&quot;,&quot;status&quot;:&quot;graded&quot;,&quot;published&quot;:true,&quot;attemptNo&quot;:1,&quot;revision&quot;:1},
+      {&quot;submissionId&quot;:&quot;82&quot;,&quot;taskNo&quot;:&quot;502&quot;,&quot;score&quot;:8,&quot;maxScore&quot;:20,&quot;gradedAt&quot;:&quot;2026-12-17T16:00:00+08:00&quot;,&quot;status&quot;:&quot;graded&quot;,&quot;published&quot;:true,&quot;attemptNo&quot;:1,&quot;revision&quot;:1}
+    ],
+    &quot;kpScores&quot;: [{&quot;kpId&quot;:&quot;101&quot;,&quot;scorePct&quot;:80,&quot;sampleCount&quot;:5},{&quot;kpId&quot;:&quot;102&quot;,&quot;scorePct&quot;:40,&quot;sampleCount&quot;:5}]
+  },
+  &quot;receipt&quot;: {
+    &quot;attemptId&quot;: &quot;D9&quot;,
+    &quot;studentNo&quot;: &quot;7701&quot;,
+    &quot;courseCode&quot;: &quot;1&quot;,
+    &quot;kpId&quot;: &quot;102&quot;,
+    &quot;runId&quot;: &quot;R7&quot;,
+    &quot;nodeId&quot;: &quot;N4&quot;,
+    &quot;correctCount&quot;: 2,
+    &quot;total&quot;: 3,
+    &quot;finishedAt&quot;: &quot;2026-12-18T12:06:00+08:00&quot;
+  }
+}
+</code></pre></details>
+<p><strong>样例验收</strong>　初始时钟为 2026 年 12 月 18 日 12 时（东八区）。首页掌握 1/3，已交 2/3，待交 1，趋势为 80% → 40%。点击首选建议跳到资源 701 的第 120 秒，专项结果带回 R7/N4。另备第二账号，令 102 掌握度 90、得分率 95%、任务 503 已交且没有回看，首选应转到 103 的首次诊断。第二名学生的局设为未开启，正式成绩 502 同步改为 19/20。第三账号空记录应建议入门诊断。不得在生产页面写死这三个学生或编号。</p>
+<h3 id="h旧系">旧系统冲突和修复顺序</h3>
+<p><strong>核查范围</strong>　按截图和仓库 <code>docs/03-产品方案/</code> 的三份 T6 原件逐项对照。先在 <code>c90a0d7</code> 上跑基线。Web 12 个测试文件共 219 项通过，生产构建成功，有资源及入口体积两类警告。后端 <code>mvn test</code> 共 404 项，399 通过，5 项 <code>DifyWorkflowLiveTest</code> 跳过。浏览器用了当前生产构建和模拟接口，尚未接入真实课程库、其他两组服务或在线模型。旧归档中已标为修复的条目只列回归，不直接当作现存缺陷。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>优先级与归属</th>
+<th>本次核查的证据</th>
+<th>本轮处理和完成判断</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>必修 A01</td>
+<td>浏览器打开 <code>/dashboard</code>、<code>/profile</code>、<code>/wrong-book</code> 分别带 <code>room=start/rest/shop</code> 落到同一张塔图。<code>TowerMap.vue</code> 未读取 <code>room</code></td>
+<td>拆开首页、画像、错题入口，兼容各旧链接。登录、选课、刷新、回退逐一验证</td>
+</tr>
+<tr>
+<td>必修 A02</td>
+<td><code>TowerMap.vue</code> 的 <code>routeEdges</code> 按屏幕横向距离连线。<code>TowerRunServiceImpl.planNodes</code> 实际走模板，按掌握度与重要度截取最多 8 点。<code>aiPlannedNodes</code> 没在这条路径调用</td>
+<td>全图与本局共用知识点 ID。服务端提供真实可走边，旧局按解锁关系恢复。取消靠近就连线的逻辑</td>
+</tr>
+<tr>
+<td>必修 A03</td>
+<td><code>normalizeStatus</code> 把掌握与通关混在一起。模拟空掌握记录时显示 0%。诊断绑定方法可返回 Boss，<code>updateCurrentNode</code> 会把未做的辅助房也纳入候选</td>
+<td>拆分两个状态。加入“全对只跳匹配精英”“打完 Boss 尚有商店”“旧关复习不改存档”回归</td>
+</tr>
+<tr>
+<td>必修 A04</td>
+<td><code>BattleRoom.vue</code> 可能在敌方 HP 清零时提前结束，后端 <code>answersForQuestionPack</code> 补齐未答题。<code>questionDto</code> 下发 <code>answer</code>。<code>FloorView.vue</code> 将提交、领奖加载、报告轮询放在同一错误链</td>
+<td>服务端判题，完整题包结算，战报与奖励分开重试。刷新、断网、双击不多给奖励</td>
+</tr>
+<tr>
+<td>必修 B01</td>
+<td><code>TaskList.vue</code> 读取 <code>studentStatus</code>，<code>TaskController</code> 学生路径已按分配过滤，但返回的 <code>LearningTask</code> 没有这项。模拟任务列表页只请求 <code>/api/tasks</code>，20 分显示为 20 XP</td>
+<td>复用学生分配逻辑，合并本人最新提交，拆开课程分值和游戏奖励。列表、成绩和首页使用同一份状态</td>
+</tr>
+<tr>
+<td>必修 B02</td>
+<td><code>KnowledgeGraph.vue</code> 画课程关系，点击进入详情，缺个人状态和行动。<code>CourseResourceList.vue</code> 合并两类资源，课时的 <code>lesson-…</code> 是前端合成键</td>
+<td>图上点开即可学、练、找关卡。课时和上传资源用类型加原始 ID 区分</td>
+</tr>
+<tr>
+<td>必修 B03</td>
+<td><code>LessonDetail.vue</code> 上报定时进度和暂停时长，缺播放起止位置。<code>CourseResourcePreview.vue</code> 只发 start/end，记录失败可能连带显示预览失败。仓库 <code>resource/</code> 只跟踪占位和课程封面</td>
+<td>两页共用分段采集。准备实际可播放素材，日志失败不挡观看。验证完全相同片段重看三遍的结果</td>
+</tr>
+<tr>
+<td>必修 C01</td>
+<td><code>DataCenter.vue</code> 已有统计和雷达，缺首页趋势与行动。<code>StatsController</code> 的 <code>/students/{studentNo}/scores</code> 是个人统计别名。<code>/submissions/{id}/grade</code> 受教师权限保护</td>
+<td>使用本课程正式结果明细，接子项目三的学生数据。学生不调用教师批改详情</td>
+</tr>
+<tr>
+<td>必修 C02</td>
+<td><code>RecommendationServiceImpl</code> 主要根据能力分选类型、用能力点 ID 作目标，先删旧记录再生成。<code>AgenticClient</code> 旧 recommend 提示词要短文本，调用方又期待结构化理由</td>
+<td>新增学生向导流程，按知识点和真实资源生成行动，保留历史反馈，验证模型返回结构。教师旧调用保留</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="h构建">构建与回归</h3>
+<p><strong>统一回归命令</strong>　在仓库根目录的 PowerShell 执行。前端开发端口 3000，后端 8081。默认数据库初始化为 <code>never</code>，先配置隔离库和对应脚本。下述 mock 只供自动化回归，真实联调另开终端恢复测试所需模型配置。</p>
+<pre><code class="language-powershell">Push-Location frontend
+npm ci
+npm test
+npm run build
+Pop-Location
+Push-Location backend
+$env:AGENTIC_MODE = 'mock'
+mvn -B -ntp test
+Pop-Location
+</code></pre>
+<p>D8 各自独立验收。D9 合并后交叉复验。A 验 B 的任务与资源，B 验 C 的数据和推荐，C 验 A 的真实路线与奖励。每条记录保留前提、账号代号、动作、期望、实际、证据和修复提交号。涉及他组的接口分别标“样例通过”“本仓兼容接口通过”“对方真实接口通过”。</p>
+<span class="mark" id="acceptance"></span>
+<h3 id="h合并">合并后的六项联合验收与交付</h3>
+<p><strong>合并方式</strong>　A 从同一基线建 <code>integration/web-student</code>，分别合入三个分支。三者没有必需的合入顺序。迁移全部应用到隔离库后，关掉各自的样例开关，检查实际生效的数据源。先用副本验证升级与备份恢复，保存原有学生的成绩和历史关卡的前后对照。外组暂未就绪时保留一份符合协议的样例测试记录，真实联调状态单列。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>最终联合用例</th>
+<th>操作</th>
+<th>三人一起核对的结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E1 新同学</td>
+<td>注册或登录、选课、营地、知识地图、首次诊断</td>
+<td>无成绩不显示 0 分，未评估点未被误标薄弱，未开始前不会自动生成多局</td>
+</tr>
+<tr>
+<td>E2 回看与备战</td>
+<td>从切片建议跳到 120 秒，重看同段，专项 2/3，返回 R7/N4，用掉护盾后完成战斗</td>
+<td>核对同一 <code>courseCode,kpId,runId,nodeId,attemptId</code>，日志只聚合一次，护盾只用一次，战报与推荐刷新，正式成绩不变</td>
+</tr>
+<tr>
+<td>E3 直接挑战</td>
+<td>另一个同课账号选择不同目标，直接挑战，完成后选奖励并再进一场</td>
+<td>路线或建议有证据可解释，战术可触发，账号间无串档。第一次全对只给一次额外金币</td>
+</tr>
+<tr>
+<td>E4 正式作业</td>
+<td>从锁定知识点旁直达委托，完成测验或提交作业，等待发布批改</td>
+<td>提交立即改变委托统计，成绩发布后才改趋势，评语能回到知识点。换课再返回仍正确</td>
+</tr>
+<tr>
+<td>E5 故障恢复</td>
+<td>模型超时、资源下架、图谱失败、奖励断网重试、切换账号</td>
+<td>学习页可退出，错误只影响相应模块，旧局不丢，不多记分，不出现其他学生的数据</td>
+</tr>
+<tr>
+<td>E6 兼容</td>
+<td>在 1366×768、1920×1080 和 390 像素宽浏览器检查，再用已有教师身份查看原课程与批改</td>
+<td>主操作不遮挡，旧入口正常，学生页面看不到管理操作，教师首页不被重定向</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>建议演示 4 分 30 秒</strong>　0:00–0:35 登录和首页三项指标。0:35–1:10 同课两人对比、知识点和前置。1:10–2:00 点推荐直达片段，展示已记录的重看，再现场操作一次。2:00–3:00 三题专项、回原关、出牌和战斗。3:00–3:35 战报、雷达和变化后的建议。3:35–4:05 正式任务提交、已发布成绩和反馈。4:05–4:30 展示两组接口来源及在线模型和降级结果。录制前备好两个正常账号和一个已批改样例，切换账号用独立浏览器会话。预置数据明确标为演示数据。</p>
+<p><strong>提交核对</strong>　源码.rar 保留项目原有结构、源码、依赖锁、数据库增量、演示数据准备方法和运行说明，剔除个人配置、令牌、真实学生数据、缓存、构建产物和无权分发的素材。API 文档集中写一组、三组分别要提供的字段、已确认的地址、权限、示例、错误、版本与联调结果。演示.mp4 建议控制在 4 分 30 秒、45 MB 以内，交付前读取实际时长与字节数，必须少于 300 秒且小于 50,000,000 字节。源码另解压到空目录验证可启动。</p>
+</main></div><script>
+for (const t of document.querySelectorAll("table")){let txt=[...t.querySelectorAll("th")].map(e=>e.textContent);for(const row of t.querySelectorAll("tbody tr")) [...row.cells].forEach((c,i)=>c.dataset.title=txt[i])}const checks=Array.from(document.querySelectorAll('input[type=checkbox]'));function update(){let n=checks.filter(c=>c.checked).length;document.querySelector('#count').textContent='分支验收　'+n+' / '+checks.length;document.querySelector('progress').value=n}checks.forEach(c=>{try{c.checked=localStorage.getItem('lesson-t62-v1/'+c.name)==='yes'}catch{}c.onchange=()=>{try{localStorage.setItem('lesson-t62-v1/'+c.name,c.checked?'yes':'no')}catch{}update()}});update();const anchors=[...document.querySelectorAll('nav a')];function active(){let idx=0;anchors.forEach((a,i)=>{let h=document.getElementById(decodeURIComponent(a.hash.slice(1)));if(h&&h.getBoundingClientRect().top<120)idx=i});anchors.forEach((a,i)=>a.classList.toggle('active',i===idx))}active();window.addEventListener('scroll',active,{passive:true});window.onbeforeprint=()=>document.querySelectorAll('details').forEach(d=>d.open=true);
+</script></body></html>
