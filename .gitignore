@@ -1,26 +1,75 @@
-# 操作系统
-Thumbs.db
-Desktop.ini
-.DS_Store
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
 
-# IDE / 编辑器
+# IDE
 .idea/
 .vscode/
 *.swp
+*.swo
 
-# Office 临时文件
-~$*
-.~lock.*
+# OS
+.DS_Store
+Thumbs.db
 
-# 依赖与构建产物
-node_modules/
-__pycache__/
-.venv/
-venv/
-dist/
-build/
-*.pyc
+# Claude
+CLAUDE.md
 
-# 本地环境变量与密钥
+# Env
 .env
 .env.local
+.env.*.local
+backend/lib/
+
+# Build
+dist/
+build/
+*.log
+target/
+
+# Test coverage
+frontend/coverage/
+backend/target/
+
+# Backend IDE
+.classpath
+.factorypath
+.project
+.settings/
+
+# Temp / cache
+.codex_tmp_*/
+.cache/
+
+# Presentation & personal materials (keep out of public repo)
+*.pptx
+*.pdf
+*.docx
+*.doc
+
+# Screenshots & output (keep out of public repo)
+output/
+screenshots/
+幻灯片*.PNG
+
+# Legacy / backup
+Practical-training-master/
+MyApplication1/
+
+# Demo content (large files, not source code)
+resource/LessonResource/
+
+# Third-party reference assets
+**/slay-spire-reference/
+
+# JAR / build artifacts
+*.class
+*.jar
+*.war
+pkcs11.txt
+
+# Personal directories (keep out of public repo)
+specs/毛瑞琪/
