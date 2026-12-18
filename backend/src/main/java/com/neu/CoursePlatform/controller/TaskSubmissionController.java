@@ -1,6 +1,7 @@
 package com.neu.CoursePlatform.controller;
 
 import com.neu.CoursePlatform.common.Auth;
+import com.neu.CoursePlatform.student.study.SubmissionKeys;
 import com.neu.CoursePlatform.common.Result;
 import com.neu.CoursePlatform.common.QuestionVersionConflictException;
 import com.neu.CoursePlatform.common.event.SubmissionAssessmentRequestedEvent;
@@ -55,6 +56,13 @@ public class TaskSubmissionController {
         this(submissionService, taskService, assignmentService, fileStorageService, auth, null);
     }
 
+    @Autowired
+    private SubmissionKeys keys;
+
+    public Result<String> submit(String taskNo, String taskNoParam, String content, MultipartFile file, HttpSession session) {
+        return submit(taskNo, taskNoParam, content, file, session, null);
+    }
+
     /** 提交任务（文字+附件）| student
      *  新路由: POST /api/tasks/{taskNo}/submit  旧路由: POST /submission */
     @PostMapping({"/api/tasks/{taskNo}/submit", "/submission"})
@@ -63,12 +71,22 @@ public class TaskSubmissionController {
                                  @RequestParam(required = false) String taskNoParam,
                                  @RequestParam(required = false) String content,
                                  @RequestParam(required = false) MultipartFile file,
-                                 HttpSession session) {
+                                 HttpSession session, @RequestParam(required = false) String submissionKey) {
         String resolvedTaskNo = taskNo != null ? taskNo : taskNoParam;
         if (resolvedTaskNo == null) return Result.fail("缺少任务编号");
         Student student = (Student) session.getAttribute("student");
         if (student == null) return Result.fail("请先登录学生账号");
 
+        SubmissionKeys.Key key = null;
+        if (submissionKey != null) {
+            try {
+                key = keys.lock(student.getStudentNo(), resolvedTaskNo, submissionKey, content, file);
+                Result<String> replay = keys.replay(key);
+                if (replay != null) return replay;
+            } catch (IOException | IllegalArgumentException e) {
+                return Result.fail("无法核验提交，请重新选择附件或刷新重试");
+            }
+        }
         LearningTask task = taskService.getById(resolvedTaskNo);
         if (task == null) return Result.fail("任务不存在");
         if (assignmentService.getActiveAssignment(resolvedTaskNo, student.getStudentNo()) == null) {
@@ -76,6 +94,8 @@ public class TaskSubmissionController {
         }
 
         // 检查任务状态
+        if (key != null && !"published".equals(task.getStatus()) && !"closed".equals(task.getStatus()))
+            return Result.fail("任务尚未发布或已失效");
         if ("draft".equals(task.getStatus())) return Result.fail("任务尚未发布");
         if ("closed".equals(task.getStatus())) return Result.fail("任务已关闭，不可提交");
 
@@ -85,7 +105,7 @@ public class TaskSubmissionController {
         }
 
         // 内容校验必须先于提交次数查询、文件落盘和所有业务写入。
-        if ("video".equals(task.getTaskType()) || "reading".equals(task.getTaskType())) {
+        if (Set.of("video", "reading", "视频观看", "PPT阅读", "阅读").contains(Objects.toString(task.getTaskType(), ""))) {
             return Result.fail("该类型任务由系统自动记录完成状态，无需手动提交");
         }
         boolean hasFile = file != null && !file.isEmpty();
@@ -107,13 +127,11 @@ public class TaskSubmissionController {
         if (hasFile && task.getAttachmentFormats() != null
                 && !task.getAttachmentFormats().isEmpty()) {
             String filename = file.getOriginalFilename();
-            if (filename != null && filename.contains(".")) {
-                String ext = "." + filename.substring(filename.lastIndexOf(".") + 1).toLowerCase();
-                List<String> allowed = Arrays.asList(task.getAttachmentFormats().toLowerCase().split(","));
-                if (!allowed.contains(ext)) {
-                    return Result.fail("不允许的文件格式，仅支持：" + task.getAttachmentFormats());
-                }
-            }
+            if (filename == null || !filename.contains(".")) return Result.fail("附件缺少文件扩展名");
+            String ext = filename.substring(filename.lastIndexOf(".")).toLowerCase(Locale.ROOT);
+            boolean allowed = Arrays.stream(task.getAttachmentFormats().toLowerCase(Locale.ROOT).split("[,，]"))
+                    .map(String::trim).map(x -> x.startsWith(".") ? x : "." + x).anyMatch(ext::equals);
+            if (!allowed) return Result.fail("不允许的文件格式，仅支持：" + task.getAttachmentFormats());
         }
 
         TaskSubmission sub = new TaskSubmission();
@@ -143,6 +161,10 @@ public class TaskSubmissionController {
         assignmentService.markSubmitted(resolvedTaskNo, student.getStudentNo());
         if (applicationEventPublisher != null && isProgramTask(task)) {
             applicationEventPublisher.publishEvent(new SubmissionAssessmentRequestedEvent(sub.getSubmissionId()));
+        }
+        if (key != null) {
+            keys.save(key, sub);
+            return Result.ok(sub.getSubmissionId());
         }
         return Result.ok("提交成功");
     }
@@ -254,6 +276,14 @@ public class TaskSubmissionController {
             return Result.fail("无权限");
 
         LearningTask task = taskService.getById(sub.getTaskNo());
+        if ("returned".equals(body.getStatus())) {
+            if (!"submitted".equals(sub.getStatus())) return Result.conflict("只能退回待评阅的提交");
+            if (body.getFeedback() == null || body.getFeedback().isBlank()) return Result.fail("请填写退回意见");
+            sub.setStatus("returned");
+            sub.setFeedback(body.getFeedback().trim());
+            submissionService.updateById(sub);
+            return Result.ok();
+        }
         List<Map<String, Object>> manualAnswers = body.getManualAnswers();
         boolean hasIntervention = manualAnswers != null && !manualAnswers.isEmpty();
         boolean scoreOverride = body.getScore() != null && !Objects.equals(body.getScore(), sub.getScore());

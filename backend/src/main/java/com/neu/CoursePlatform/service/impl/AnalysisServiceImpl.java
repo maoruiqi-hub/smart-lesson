@@ -32,12 +32,12 @@ public class AnalysisServiceImpl implements AnalysisService {
 
     @Override
     public Map<String, Object> buildStudentWrongStats(String studentNo, String taskNo, String knowledgePointId, String type) {
-        return buildWrongStats(answerService.listByStudentNo(studentNo, taskNo, knowledgePointId, type));
+        return studentStats(answerService.listByStudentNo(studentNo, taskNo, knowledgePointId, type));
     }
 
     @Override
     public Map<String, Object> buildStudentWrongStats(String studentNo, String courseCode, String taskNo, String knowledgePointId, String type) {
-        return buildWrongStats(answerService.listByStudentNoAndCourse(studentNo, courseCode, taskNo, knowledgePointId, type));
+        return studentStats(answerService.listByStudentNoAndCourse(studentNo, courseCode, taskNo, knowledgePointId, type));
     }
 
     @Override
@@ -54,6 +54,15 @@ public class AnalysisServiceImpl implements AnalysisService {
             }
         }
         return buildWrongStats(answers);
+    }
+
+    // The student review page must not expose answer keys for active or unpublished assessments.
+    private Map<String, Object> studentStats(List<SubmissionAnswer> answers) {
+        var result = buildWrongStats(answers);
+        if (result.get("wrongList") instanceof List<?> rows) {
+            for (var item : rows) if (item instanceof Map<?, ?> row) row.remove("correctAnswer");
+        }
+        return result;
     }
 
     private Map<String, Object> buildWrongStats(List<SubmissionAnswer> answers) {

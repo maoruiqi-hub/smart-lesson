@@ -23,6 +23,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -91,13 +93,29 @@ public class CourseResourceController {
     public Result<ResourcePreviewDTO> preview(@PathVariable String resourceId, HttpSession session) {
         CourseResource resource = courseResourceService.getById(resourceId);
         if (resource == null) return Result.fail("课程资源不存在");
-        String contentUrl = "/course-resource/" + resourceId + "/content";
+        String contentUrl = "/api/resources/" + resourceId + "/content";
         boolean officePreviewReady = ("ppt".equals(resource.getResourceType()) || "word".equals(resource.getResourceType()))
                 && "ready".equals(resource.getPreviewStatus());
         String previewUrl = officePreviewReady ? contentUrl + "?preview=true" : contentUrl;
+        if ("video".equals(resource.getResourceType())) previewUrl = "/api/resources/" + resourceId + "/stream";
         String previewType = officePreviewReady ? "pdf" : resource.getResourceType();
         return Result.ok(new ResourcePreviewDTO(previewType, previewUrl, contentUrl + "?download=true",
                 officePreviewReady || PREVIEW_TYPES.contains(resource.getResourceType())));
+    }
+
+    /** Let Spring serve byte ranges for seeking, without buffering the whole video. */
+    @GetMapping("/{resourceId}/stream")
+    public ResponseEntity<Resource> stream(@PathVariable String resourceId, HttpSession session) {
+        if (!auth.isLoggedIn(session)) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        CourseResource resource = courseResourceService.getById(resourceId);
+        if (resource == null || !"video".equals(resource.getResourceType())) return ResponseEntity.notFound().build();
+        try {
+            String path = resource.getFileUrl();
+            return ResponseEntity.ok().contentType(MediaType.parseMediaType(fileStorageService.getPrivateFileContentType(path)))
+                    .body(new FileSystemResource(fileStorageService.getPrivateFilePath(path)));
+        } catch (IOException | IllegalArgumentException ex) {
+            return ResponseEntity.notFound().build();
+        }
     }
 
     @GetMapping("/{resourceId}/content")

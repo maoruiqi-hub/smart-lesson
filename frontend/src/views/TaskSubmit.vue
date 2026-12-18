@@ -61,7 +61,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center">
               <span>
                 <el-tag :type="s.status === 'superseded' ? 'info' : s.status === 'graded' ? 'success' : 'warning'" size="small">
-                  {{ s.status === 'superseded' ? '已覆盖' : s.status === 'graded' ? '已批改' : '待批改' }}
+                  {{ s.status === 'superseded' ? '已覆盖' : s.status === 'graded' ? '已批改' : s.status === 'returned' ? '已退回' : '待批改' }}
                 </el-tag>
                 <span style="margin-left:8px;font-weight:500">第{{ s.attemptNumber || idx + 1 }}次提交</span>
                 <span class="submission-time">{{ s.submitTime }}</span>
@@ -94,7 +94,8 @@
           </el-form-item>
           <el-form-item :label="'上传文件'">
             <div style="display:flex;flex-direction:column;gap:8px">
-              <el-upload :auto-upload="false" :limit="1" :on-change="handleFile" :accept="task?.attachmentFormats || ''" :disabled="!canSubmit">
+              <span v-if="fileReminder">请重新选择附件 {{ fileReminder }}，或 <el-button text @click="fileReminder='';sessionClear()">取消附件</el-button></span>
+              <el-upload ref="upload" :on-remove="()=>file=null" :auto-upload="false" :limit="1" :on-change="handleFile" :accept="task?.attachmentFormats || ''" :disabled="!canSubmit">
                 <el-button type="primary" :disabled="!canSubmit">选择文件</el-button>
               </el-upload>
               <span v-if="task?.attachmentFormats" class="attachment-hint">仅支持：{{ task.attachmentFormats }}</span>
@@ -102,7 +103,7 @@
           </el-form-item>
           <el-form-item>
             <el-button type="success" @click="submit" :disabled="!canSubmit" style="width:100%" size="large">
-              {{ !canSubmit ? (isOverdue && !task?.allowLate ? '已截止，不可提交' : '已达最大提交次数') : mySubmissions.length > 0 ? '修改并重新提交（第' + (mySubmissions.length + 1) + '次）' : isOverdue && task?.allowLate ? '逾期提交' : '提交作业' }}
+              {{ submitting ? '提交中…' : !canSubmit ? (isOverdue && !task?.allowLate ? '已截止，不可提交' : '已达最大提交次数') : mySubmissions.length > 0 ? '修改并重新提交（第' + (mySubmissions.length + 1) + '次）' : isOverdue && task?.allowLate ? '逾期提交' : '提交作业' }}
             </el-button>
           </el-form-item>
         </el-form>
@@ -222,10 +223,11 @@
 
 <script setup>
 import { getCurrentUser, getStudentId } from '../utils/authContext'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { taskDetail, draftKey, stored, sendWork, context } from '../student/study/api'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { submitTask, getSubmissionsByTask, getGradeDetail, gradeSubmission, getTaskDetail, getMySubmissions, generateAiReview, getAiReview } from '../api'
+import { getSubmissionsByTask, getGradeDetail, gradeSubmission, getTaskDetail, getMySubmissions, generateAiReview, getAiReview } from '../api'
 import { gameBackgrounds } from '../data/gameAssetManifest'
 
 const route = useRoute()
@@ -239,8 +241,16 @@ const taskPageStyle = computed(() => ({
 const task = ref(null)
 const taskState = ref('loading')
 const taskError = ref('')
-const content = ref('')
+const key = draftKey(taskNo)
+const previousDraft = userRole==='student' ? stored(key) : null
+const content = ref(previousDraft?.content || '')
 const file = ref(null)
+const upload = ref()
+const fileReminder = ref(previousDraft?.filename || '')
+watch([content,file], () => {
+  if (userRole!=='student' || submitting.value) return
+  sessionStorage.setItem(key, JSON.stringify({content:content.value,filename:file.value?.name || fileReminder.value}))
+})
 const submitting = ref(false)
 const submissions = ref([])
 const subLoading = ref(true)
@@ -262,7 +272,7 @@ const isOverdue = computed(() => {
 })
 
 const isAutoType = computed(() => {
-  return task.value?.taskType === 'video' || task.value?.taskType === 'reading'
+  return task.value?.automatic || task.value?.taskType === 'video' || task.value?.taskType === 'reading'
 })
 
 const lastSubmission = computed(() => {
@@ -277,7 +287,7 @@ const canResubmit = computed(() => {
 })
 
 const canSubmit = computed(() => {
-  if (!task.value) return false
+  if (!task.value || submitting.value || task.value.canSubmit === false) return false
   if (task.value.status === 'closed') return false
   if (isOverdue.value && !task.value.allowLate) return false
   if (!canResubmit.value) return false
@@ -290,6 +300,7 @@ const taskStatusTag = computed(() => {
   if (task.value.status === 'closed') return { type: 'info', text: '已关闭' }
   if (isOverdue.value) return { type: 'danger', text: '已截止' }
   if (lastSubmission.value?.status === 'graded') return { type: 'success', text: '已完成' }
+  if (lastSubmission.value?.status === 'returned') return { type: 'warning', text: '请按反馈修改' }
   if (lastSubmission.value) return { type: 'warning', text: '已提交' }
   return { type: 'primary', text: '进行中' }
 })
@@ -301,23 +312,25 @@ const gradeLabel = (row) => {
   return '待教师评阅'
 }
 
-const handleFile = (f) => { file.value = f.raw }
+const handleFile = (f) => { fileReminder.value = ''; file.value = f.raw }
 
+const sessionClear = () => sessionStorage.setItem(key, JSON.stringify({content:content.value}))
 const submit = async () => {
+  if (submitting.value || !canSubmit.value) return
+  if (fileReminder.value) return ElMessage.warning('请重新选择或取消附件')
+  if (!content.value.trim() && !file.value) return ElMessage.warning('请填写内容或上传附件')
   submitting.value = true
   try {
     const fd = new FormData(); fd.append('taskNo', taskNo)
     if (content.value) fd.append('content', content.value)
     if (file.value) fd.append('file', file.value)
-    const res = await submitTask(fd)
-    if (res.data.code === 200) {
-      ElMessage.success('提交成功')
-      content.value = ''; file.value = null
-      loadMySubmissions()
-      loadTask()
-    } else ElMessage.error(res.data.msg)
-  } catch {
-    ElMessage.error('提交失败')
+    await sendWork(fd)
+    ElMessage.success('提交成功')
+    sessionStorage.removeItem(key)
+    content.value = ''; file.value = null; upload.value?.clearFiles()
+    await router.replace({ name:'TaskDetail', params:{taskNo}, query:context(route,{courseId:task.value.courseCode}) })
+  } catch (e) {
+    ElMessage.error(e.message || '提交失败，草稿已保留')
   } finally { submitting.value = false }
 }
 
@@ -325,6 +338,16 @@ const loadTask = async () => {
   taskState.value = 'loading'
   taskError.value = ''
   try {
+    if (userRole === 'student') {
+      task.value = await taskDetail(taskNo)
+      if (String(task.value.courseCode)!==String(route.params.courseCode)) throw new Error('任务不属于当前课程')
+      if (task.value.automatic || task.value.isQuiz) {
+        await router.replace({name:'TaskDetail',params:{taskNo},query:context(route)})
+        return
+      }
+      taskState.value='ready'
+      return
+    }
     const res = await getTaskDetail(taskNo)
     if (res.data.code === 200 && res.data.data) {
       task.value = res.data.data
@@ -337,7 +360,7 @@ const loadTask = async () => {
       taskState.value = /未分配|无权限|禁止|权限/.test(taskError.value) ? 'forbidden' : 'not_found'
     }
   } catch (error) {
-    taskError.value = error?.response?.data?.msg || '任务加载失败，请稍后重试。'
+    taskError.value = error.message || '任务加载失败，请稍后重试。'
     taskState.value = error?.response?.status === 403 ? 'forbidden' : 'error'
   }
 }

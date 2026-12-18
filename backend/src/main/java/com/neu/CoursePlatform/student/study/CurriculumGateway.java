@@ -1,0 +1,169 @@
+package com.neu.CoursePlatform.student.study;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.neu.CoursePlatform.entity.KnowledgeMastery;
+import com.neu.CoursePlatform.service.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import java.time.Instant;
+import java.util.*;
+import static com.neu.CoursePlatform.student.study.StudySupport.*;
+
+/** Converts local course services or a configured course team's response into the B contract. */
+@Service
+@RequiredArgsConstructor
+class CurriculumGateway {
+    private final StudySupport s;
+    private final KnowledgePointService points;
+    private final KnowledgeRelationService relations;
+    private final KnowledgeMasteryService mastery;
+    private final CourseResourceService uploads;
+    private final LessonService lessons;
+    private final AbilityMapService abilities;
+    @Value("${T62_CURRICULUM_URL:}") private String base;
+    @Value("${T62_CURRICULUM_TOKEN:}") private String token;
+
+    private JsonNode remote(String path, String course) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(2000);
+        factory.setReadTimeout(4000);
+        var client = RestClient.builder().baseUrl(base).requestFactory(factory).build();
+        JsonNode response = client.get().uri(path, course).headers(h -> {
+            if (token != null && !token.isBlank()) h.setBearerAuth(token);
+        }).retrieve().body(JsonNode.class);
+        require(response != null && response.path("code").asInt() == 200 && response.hasNonNull("data"),
+                503, "课程服务暂不可用");
+        return response.path("data");
+    }
+
+    private boolean external() { return base != null && !base.isBlank(); }
+
+    ObjectNode graph(String student, String course, Set<String> trainable) {
+        JsonNode raw = external() ? remote("/api/knowledge-graph?courseCode={course}", course)
+                : s.json.valueToTree(Map.of("nodes", points.listByCourseCode(course, null),
+                    "edges", relations.listByCourseCode(course)));
+        require(raw.path("nodes").isArray() && raw.path("edges").isArray(),503,"课程图格式错误");
+        ObjectNode out = s.obj();
+        Map<String,ObjectNode> index = new TreeMap<>();
+        for (JsonNode point : raw.path("nodes")) {
+            String key = point.path("knowledgePointId").asText("");
+            if (key.isBlank() || !course.equals(point.path("courseCode").asText(course))) continue;
+            ObjectNode n = s.obj().put("kpId",key).put("name",point.path("name").asText(key))
+                    .put("description",point.path("description").asText("")).put("chapter",point.path("chapter").asText(""))
+                    .put("importance",point.path("importance").asInt(1)).put("lessonNo",point.path("lessonNo").asText(""));
+            index.put(key,n);
+        }
+        Map<String,ObjectNode> edges = new TreeMap<>();
+        for (JsonNode edge : raw.path("edges")) {
+            String from = edge.path("fromKnowledgePointId").asText(), to = edge.path("toKnowledgePointId").asText();
+            String type = edge.path("relationType").asText();
+            if (index.containsKey(from) && index.containsKey(to) && !from.equals(to))
+                edges.put(List.of(from,to,type).toString(),s.obj().put("from",from).put("to",to).put("type",type));
+        }
+        out.putArray("nodes").addAll(index.values());
+        out.putArray("edges").addAll(edges.values());
+        out.put("graphVersion",raw.path("graphVersion").asText(s.hash(out)));
+        Map<String,KnowledgeMastery> scores = new HashMap<>();
+        for (var m : mastery.listByStudentAndCourse(student,course)) scores.put(m.getKnowledgePointId(),m);
+        index.forEach((key,node) -> {
+            var record = scores.get(key);
+            Integer score = record == null ? null : record.getMasteryScore();
+            node.put("mastery",score).put("state",state(score)).put("canDrill",trainable.contains(key))
+                    .put("source",record == null ? "unknown" : record.getSourceType());
+            if (record != null) node.put("updatedAt",Objects.toString(record.getUpdatedAt(),""));
+        });
+        return out.put("source",external() ? "curriculum-api" : "local");
+    }
+
+    ArrayNode abilityMap(String course, Set<String> known) {
+        JsonNode raw = external() ? remote("/api/ability-map?courseCode={course}",course)
+                : s.json.valueToTree(abilities.getByCourseCode(course));
+        Map<String,ObjectNode> items = new TreeMap<>();
+        for (var a : raw.path("abilityPoints")) {
+            String key = a.path("abilityPointId").asText();
+            var item = s.obj().put("abilityId",key).put("name",a.path("name").asText());
+            item.putArray("kpIds");
+            items.put(key,item);
+        }
+        for (var m : raw.path("mappings")) {
+            var item = items.get(m.path("abilityPointId").asText());
+            String kp = m.path("knowledgePointId").asText();
+            if (item != null && known.contains(kp)) item.withArray("kpIds").add(kp);
+        }
+        return s.array().addAll(items.values());
+    }
+
+    Set<String> taskKps(String value, Set<String> known) {
+        Set<String> result = new LinkedHashSet<>();
+        if (value == null || value.isBlank()) return result;
+        try {
+            if (value.trim().startsWith("[")) {
+                for (var entry : s.parse(value)) result.add(entry.path("knowledgePointId").asText(entry.asText()).trim());
+            } else for (String part : value.split("[,，]")) result.add(part.trim());
+        } catch (IllegalArgumentException ignored) { return Set.of(); }
+        result.retainAll(known);
+        return result;
+    }
+
+    ArrayNode resources(String course, JsonNode nodes) {
+        JsonNode files = external() ? remote("/api/resources?courseCode={course}",course)
+                : s.json.valueToTree(uploads.listByFilters(course,null,null,null));
+        JsonNode units = external() ? remote("/api/courses/{course}/lessons",course)
+                : s.json.valueToTree(lessons.listByCourseCode(course));
+        Map<List<String>,ObjectNode> settings = new HashMap<>();
+        s.db.query("select * from t62_study_material where course_code=?", rs -> {
+            var cfg = s.obj().put("durationSec",rs.getDouble("duration_sec"));
+            if (rs.getString("segments") != null) cfg.set("segments",s.parse(rs.getString("segments")));
+            settings.put(List.of(rs.getString("kind"),rs.getString("resource_id")),cfg);
+        },course);
+        Map<String,Set<String>> byLesson = new HashMap<>();
+        Set<String> known = new TreeSet<>();
+        for (var node : nodes) {
+            String key = node.path("kpId").asText();
+            known.add(key);
+            byLesson.computeIfAbsent(node.path("lessonNo").asText(""),k -> new TreeSet<>()).add(key);
+        }
+        ArrayNode result = s.array();
+        for (String kind : List.of("upload","lesson")) {
+            boolean upload = kind.equals("upload");
+            for (JsonNode raw : upload ? files : units) {
+                String key = raw.path(upload ? "resourceId" : "lessonNo").asText("");
+                if (key.isBlank() || !course.equals(raw.path("courseCode").asText(course))) continue;
+                JsonNode cfg = settings.getOrDefault(List.of(kind,key),s.obj());
+                var kpIds = new TreeSet<>(taskKps(raw.path("knowledgePointId").asText(""),known));
+                for (var kp : raw.path("kpIds")) if (known.contains(kp.asText())) kpIds.add(kp.asText());
+                if (!upload) kpIds.addAll(byLesson.getOrDefault(key,Set.of()));
+                var item = s.obj().put("kind",kind).put("id",key)
+                        .put("title",raw.path(upload ? "title" : "lessonTitle").asText(key))
+                        .put("media",raw.path("resourceType").asText("other"))
+                        .put("chapter",raw.path("chapter").asText(""))
+                        .put("previewStatus",raw.path("previewStatus").asText(""));
+                boolean available = raw.path("canOpen").asBoolean(external() || !raw.path(upload?"fileUrl":"resourceUrl").asText("").isBlank());
+                if (raw.hasNonNull("expiresAt")) {
+                    try { available &= Instant.parse(raw.get("expiresAt").asText()).isAfter(Instant.now()); }
+                    catch (Exception ex) { available = false; }
+                }
+                item.put("canOpen",available);
+                double duration = cfg.path("durationSec").asDouble(raw.path("durationSec").asDouble());
+                if (duration > 0) item.put("durationSec",duration);
+                ArrayNode segments = item.putArray("segments");
+                for (var seg : cfg.has("segments") ? cfg.get("segments") : raw.path("segments")) {
+                    double start = seg.path("startSec").asDouble(-1), end = seg.path("endSec").asDouble();
+                    String kp = seg.path("kpId").asText();
+                    if (!known.contains(kp) || start < 0 || end <= start || (duration > 0 && end > duration)) continue;
+                    kpIds.add(kp);
+                    segments.addObject().put("kpId",kp).put("title",seg.path("title").asText("")).put("startSec",start).put("endSec",end);
+                }
+                if (!segments.isEmpty()) item.setAll(segments.get(0).<ObjectNode>deepCopy().retain("startSec","endSec"));
+                item.set("kpIds",s.json.valueToTree(kpIds));
+                result.add(item);
+            }
+        }
+        return result;
+    }
+}

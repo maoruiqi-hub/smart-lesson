@@ -1,4 +1,6 @@
 <template>
+  <TaskRecord v-if="isLearner" :key="$route.fullPath" />
+  <template v-else>
   <div class="task-detail-page" :style="pageStyle">
     <div class="task-detail-shell">
     <el-button class="detail-back" @click="$router.back()">← 返回活动挑战</el-button>
@@ -24,9 +26,14 @@
     </div>
     </div>
   </div>
+  </template>
 </template>
 
 <script setup>
+import TaskRecord from '../student/study/TaskRecord.vue'
+import {getCurrentUser as studyUser} from '../utils/authContext'
+const isLearner=studyUser().role==='student'
+
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getTaskDetail, reportBehaviorLog } from '../api'
@@ -43,6 +50,8 @@ const pageStyle = computed(() => ({
 const user = getCurrentUser()
 
 onMounted(async () => {
+  if (isLearner) return
+
   try {
     const res = await getTaskDetail(route.params.taskNo)
     if (res.data.code === 200) {

@@ -1,4 +1,6 @@
 <template>
+  <StudyPlayer v-if="isLearner" :key="$route.fullPath" />
+  <template v-else>
   <div v-loading="loading" style="min-height:300px">
     <el-button @click="$router.back()" style="margin-bottom:12px">← 返回资源列表</el-button>
     <el-alert v-if="error" :title="error" type="error" :closable="false" />
@@ -14,9 +16,14 @@
       <el-empty v-else description="该格式暂不支持浏览器直接预览，请下载原文件查看" />
     </template>
   </div>
+  </template>
 </template>
 
 <script setup>
+import StudyPlayer from '../student/study/StudyPlayer.vue'
+import {getCurrentUser as studyUser} from '../utils/authContext'
+const isLearner=studyUser().role==='student'
+
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { getCourseResourcePreview, recordCourseResourceView } from '../api'
@@ -30,6 +37,8 @@ const contentUrl = computed(() => preview.value ? '/practical-training' + previe
 const downloadUrl = computed(() => preview.value ? '/practical-training' + preview.value.downloadUrl : '')
 
 onMounted(async () => {
+  if (isLearner) return
+
   try {
     const response = await getCourseResourcePreview(route.params.resourceId)
     if (response.data.code !== 200) {
