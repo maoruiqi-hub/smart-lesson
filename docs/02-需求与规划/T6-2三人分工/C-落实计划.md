@@ -563,3 +563,17 @@ Pop-Location
 - 文档：`docs/03-产品方案/T62-C-成绩与推荐接口.md` 包含 5 个接口、字段、示例、错误码、版本与三组数据来源状态；本计划中的约定与实现一致。
 - 测试：4.3 命令全绿；既有测试无回归；C01–C06 均有自动化或可复现手工证据。
 - 联调：外组/B/A 未就绪时可按样例独立演示；合并后按联调结果更新文档状态与未决项。
+
+---
+
+## 8. 落实结果（2026-12-18，`feat/web-guide`）
+
+已完成 C 模块端到端实现并在本地验证：
+
+- 后端：新增 `student/guide` 包（`GuideRecommendationService`、`GuideEvidenceAssembler`、`GuideCandidateRanker`、`GuideActionResolver`、`GuideModelClient`、`LocalAssessmentGateway` / `HttpAssessmentGateway` / `CompositeAssessmentGateway`、`StudentGuideController` 等）；`AgenticClient` 仅新增 `student-guide` 提示词分支；新增 `migration-t62-c.sql`。为了不修改公共 `Application` 的 `@MapperScan`，C 包内新增 `config/GuideMapperConfig` 单独扫描 `student.guide.mapper`。
+- 前端：新增 `src/student/guide/`（api/model/destinations/abilityRadarModel/useGuideData 与首页、趋势、推荐、到期任务、成绩、进度、成长组件）；重写 `DataCenter.vue` 为学生驾驶舱并支持 `tab/taskNo`、课程切换、竞态丢弃与分块降级；升级 `StudentAbilityMapPanel.vue`；`StudentProfile.vue` 移除旧推荐自动请求与入口。
+- 文档：`docs/03-产品方案/T62-C-成绩与推荐接口.md` 已落地，字段与实现一致。
+- 验证结果：
+  - 前端：`npm test` 22 个测试文件、262 个测试全部通过（既有 219 + 新增 43）；`npm run build` 成功。
+  - 后端：`AGENTIC_MODE=mock mvn -B -ntp test` 共 442 个测试，0 失败、0 错误、5 个既有 `DifyWorkflowLiveTest` 跳过（既有 404 + 新增 38）。
+- 仍待联调：真实 `t62StudyV1` / A 的 `tower-run/latest` 路由与真实外组成绩地址、真实 DeepSeek 密钥由集成环境变量注入；未改动 A/B 文件与公共配置。
