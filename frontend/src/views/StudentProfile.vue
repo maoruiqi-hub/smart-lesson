@@ -46,27 +46,6 @@
         </el-card>
       </el-tab-pane>
 
-      <el-tab-pane label="个性化推荐" name="recommendations">
-        <el-card>
-          <div style="margin-bottom:12px">
-            <el-button type="primary" @click="refreshRecs" :loading="recLoading">刷新推荐</el-button>
-          </div>
-          <el-empty v-if="!recommendations.length" description="暂无推荐" />
-          <div v-for="rec in recommendations" :key="rec.id"
-               style="padding:12px;margin-bottom:8px;background:#f5f7fa;border-radius:6px;display:flex;justify-content:space-between;align-items:center">
-            <div>
-              <el-tag size="small" :type="recTypeTag(rec.type)">{{ recTypeLabel(rec.type) }}</el-tag>
-              <span style="margin-left:8px;font-weight:bold">{{ rec.targetName }}</span>
-              <div style="color:#999;font-size:13px;margin-top:4px">{{ rec.reason }}</div>
-            </div>
-            <div>
-              <el-button size="small" @click="feedbackRec(rec.id, 'useful')">有用</el-button>
-              <el-button size="small" @click="feedbackRec(rec.id, 'skip')">跳过</el-button>
-            </div>
-          </div>
-        </el-card>
-      </el-tab-pane>
-
       <el-tab-pane label="我的成就" name="achievements">
         <el-card>
           <el-empty v-if="!achievements.length" description="暂无成就" />
@@ -129,8 +108,7 @@ import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { echarts } from '../utils/echarts'
 import StudentAbilityMapPanel from '../components/StudentAbilityMapPanel.vue'
-import { getProfileSummary, getCompetency, getRecommendations, generateRecommendations,
-         feedbackRecommendation, getAchievements, getTitle, getLeaderboard,
+import { getProfileSummary, getCompetency, getAchievements, getTitle, getLeaderboard,
          getGrowthHistory, getCompetencyHistory } from '@/api/profile'
 import { getCurrentUser, getCourseId, getStudentId } from '../utils/authContext'
 
@@ -140,12 +118,10 @@ const courseCode = ref(getCourseId(null))
 const activeTab = ref('competency')
 const profile = ref({})
 const competencyScores = ref([])
-const recommendations = ref([])
 const achievements = ref([])
 const title = ref('')
 const leaderboard = ref([])
 const rankType = ref('exp')
-const recLoading = ref(false)
 const growthHistory = ref([])
 const competencyHistory = ref([])
 const prevProfile = ref({})
@@ -181,17 +157,6 @@ const badgeCount = computed(() =>
   achievements.value.filter(a => a.achievementType === 'badge').length
 )
 
-const recTypeTag = (type) => {
-  const map = { review_material: 'danger', practice: 'warning',
-                extended_material: 'success', knowledge_point: 'info' }
-  return map[type] || 'info'
-}
-const recTypeLabel = (type) => {
-  const map = { review_material: '复习', practice: '练习',
-                extended_material: '拓展', knowledge_point: '学习' }
-  return map[type] || type
-}
-
 const badgeIcon = (name) => {
   const icons = { '连击王': '🔥', '完美主义': '💎', '速通者': '🏃',
                   'Pythonic': '🐍', 'Debug之眼': '🔍', '夜枭': '🦉', '助人者': '🤝' }
@@ -219,14 +184,6 @@ const loadProfile = async () => {
       if (activeTab.value === 'competency') renderRadar()
       if (activeTab.value === 'competencyHistory') renderHistoryChart()
     }
-  } catch (e) { /* ignore */ }
-}
-
-const loadRecs = async () => {
-  if (!studentNo.value || !courseCode.value) return
-  try {
-    const { data } = await getRecommendations(studentNo.value, courseCode.value)
-    if (data.code === 200) recommendations.value = data.data
   } catch (e) { /* ignore */ }
 }
 
@@ -308,26 +265,6 @@ const renderHistoryChart = () => {
   window.addEventListener('resize', () => chart.resize())
 }
 
-const refreshRecs = async () => {
-  recLoading.value = true
-  try {
-    const { data } = await generateRecommendations(studentNo.value, courseCode.value)
-    if (data.code === 200) {
-      recommendations.value = data.data
-      ElMessage.success('推荐已刷新')
-    }
-  } catch (e) { /* ignore */ }
-  recLoading.value = false
-}
-
-const feedbackRec = async (id, feedback) => {
-  try {
-    await feedbackRecommendation(id, feedback)
-    ElMessage.success(feedback === 'useful' ? '感谢反馈！' : '已跳过')
-    loadRecs()
-  } catch (e) { /* ignore */ }
-}
-
 const radarChart = ref(null)
 const renderRadar = () => {
   if (!radarChart.value || !competencyScores.value.length) return
@@ -355,8 +292,8 @@ watch(activeTab, (tab) => {
 })
 
 onMounted(() => {
+  // 旧推荐接口不再自动触发；新的学习向导推荐统一走 /data-center 的 C 模块接口
   loadProfile()
-  loadRecs()
   loadAchievements()
   loadTitle()
 })

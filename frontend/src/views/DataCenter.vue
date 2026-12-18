@@ -1,163 +1,441 @@
 <template>
-  <div class="data-center" :style="pageStyle" v-loading="loading">
-    <el-alert v-if="!studentNo || !courseId" title="缺少学习上下文" description="请先登录并选择课程后再查看数据统计。" type="warning" show-icon :closable="false" />
-    <el-alert v-else-if="loadError" title="统计加载失败" :description="loadError" type="error" show-icon :closable="false" />
-    <div class="data-shell">
+  <div class="data-center" :style="pageStyle" v-loading="loading" data-testid="data-center">
+    <el-alert
+      v-if="!studentNo || !courseId"
+      title="缺少学习上下文"
+      description="请先登录并选择课程后再进入学习驾驶舱。"
+      type="warning"
+      show-icon
+      :closable="false"
+    />
+    <div v-else class="data-shell">
       <header class="data-header">
-        <div>
+        <div class="header-main">
           <el-button class="back-button" @click="$router.back()">← 返回登塔</el-button>
-          <p class="kicker">成长档案 · 最近战况</p>
-          <h1>数据统计中心</h1>
-          <p>查看最近学习表现，确认下一段路线应该强化什么能力。</p>
+          <p class="kicker">STUDENT CAMP · 学习驾驶舱</p>
+          <h1>学习驾驶舱</h1>
+          <p class="header-sub">从证据出发，决定下一步怎么学。</p>
         </div>
-        <div class="profile-orb">{{ levelLabel }}</div>
+        <div class="header-side">
+          <div class="course-bar">
+            <span class="course-label">当前课程</span>
+            <el-select
+              :model-value="String(courseId)"
+              class="course-select"
+              size="small"
+              placeholder="选择课程"
+              @change="handleCourseChange"
+            >
+              <el-option
+                v-for="course in courseOptions"
+                :key="course.courseCode"
+                :label="course.courseName"
+                :value="course.courseCode"
+              />
+            </el-select>
+            <el-button type="warning" class="expedition-button" @click="continueExpedition">
+              {{ continueButtonText }}
+            </el-button>
+            <small v-if="latestRunError" class="run-error">闯关进度：{{ latestRunError }}</small>
+          </div>
+          <div v-if="profile" class="role-card" data-testid="role-card">
+            <div class="role-head">
+              <span>角色游戏属性</span>
+              <b>{{ levelLabel }}</b>
+            </div>
+            <div class="role-attrs">
+              <div v-for="item in attributes" :key="item.key">
+                <span>{{ item.label }}</span>
+                <i><em :style="{ width: `${item.value}%`, background: item.color }"></em></i>
+                <b>{{ item.raw === null ? '—' : item.raw }}</b>
+              </div>
+            </div>
+            <p class="role-note">仅用于角色养成，不参与课程能力雷达计算。</p>
+          </div>
+        </div>
       </header>
 
-      <section class="stat-cards">
-        <article><span>最近提交</span><strong>{{ stats.totalSubmissions || 0 }}</strong><small>次</small></article>
-        <article><span>平均得分</span><strong>{{ stats.averageScore || 0 }}</strong><small>分</small></article>
-        <article><span>完成任务</span><strong>{{ stats.completedCount || 0 }}</strong><small>项</small></article>
-        <article><span>学习时长</span><strong>{{ formatDuration(stats.totalStudyDuration) }}</strong><small>累计</small></article>
-      </section>
+      <el-alert
+        v-if="homeError"
+        class="block-alert"
+        :title="homeError"
+        type="warning"
+        show-icon
+        :closable="false"
+      />
 
-      <main class="data-grid">
-        <section class="panel recent-panel">
-          <div class="panel-heading">
-            <div><p class="kicker">RECENT RECORDS</p><h2>最近统计</h2></div>
-            <span class="panel-mark">✦</span>
-          </div>
-          <div v-if="recentDetails.length" class="recent-list">
-            <article v-for="item in recentDetails" :key="item.taskNo || item.submitTime || item.taskName" class="recent-item">
-              <div class="recent-icon">{{ item.score == null ? '·' : item.score >= 80 ? '✓' : '!' }}</div>
-              <div class="recent-copy">
-                <strong>{{ item.taskName || item.taskType || '学习任务' }}</strong>
-                <span>{{ item.taskType || '任务' }} · {{ item.submitTime || '最近完成' }}</span>
+      <el-tabs v-model="activeTab" class="guide-tabs" @tab-change="syncTabToRoute">
+        <el-tab-pane label="学习首页" name="home">
+          <div v-if="activeTab === 'home'" class="tab-content">
+            <div v-if="home" class="home-grid">
+              <div class="area-focus">
+                <GuideFocusCard
+                  :focus="home.focus"
+                  :context="navigationContext"
+                  :refreshing="refreshing"
+                  :refresh-timed-out="refreshTimedOut"
+                  @navigate="navigate"
+                  @feedback="handleFeedback"
+                  @refresh="handleRefresh"
+                />
               </div>
-              <b :class="scoreClass(item.score)">{{ item.score == null ? '待批改' : `${item.score}分` }}</b>
-            </article>
-          </div>
-          <el-empty v-else description="暂无最近记录" :image-size="70" />
-        </section>
-
-        <section class="panel profile-panel">
-          <div class="panel-heading">
-            <div><p class="kicker">LEARNING STATUS</p><h2>学习状态</h2></div>
-            <span class="level-badge">Lv.{{ profile.level || 1 }}</span>
-          </div>
-          <div class="attribute-list">
-            <div v-for="item in attributes" :key="item.key">
-              <span>{{ item.label }}</span><b>{{ item.value }}%</b>
-              <i><em :style="{ width: `${item.value}%`, background: item.color }"></em></i>
+              <div class="area-urgent">
+                <UrgentTasks :tasks="home.urgentTasks" :context="navigationContext" @navigate="navigate" />
+              </div>
+              <div class="area-metrics">
+                <HomeMetrics
+                  :progress="home.progress"
+                  :task-counts="home.taskCounts"
+                  :trend="home.trend"
+                  :recent-change="home.recentChange"
+                />
+              </div>
+              <div class="area-trend">
+                <ScoreTrend :trend="home.trend" />
+              </div>
             </div>
-          </div>
-          <p class="profile-hint">这里展示游戏化学习状态，不参与课程能力映射计算。</p>
-        </section>
-      </main>
+            <div v-else-if="!loading" class="empty-state">
+              <p>{{ homeError || '学习驾驶舱数据暂未获取' }}</p>
+              <el-button size="small" @click="loadHome">重新加载</el-button>
+            </div>
 
-      <section class="panel ability-panel">
-        <div class="panel-heading">
-          <div><p class="kicker">ABILITY COMPARISON</p><h2>课程能力对照</h2></div>
-          <span class="panel-caption">当前课程 · {{ courseName }}</span>
-        </div>
-        <StudentAbilityMapPanel :student-no="studentNo" :course-code="courseId" />
-      </section>
+            <section v-if="activeTab === 'home' && home" class="home-ability">
+              <div class="section-heading">
+                <h2>课程能力雷达</h2>
+                <span>次屏：课程能力、支撑知识点与成绩反馈</span>
+              </div>
+              <StudentAbilityMapPanel :student-no="studentNo" :course-code="courseId" />
+              <el-collapse v-if="feedbackPoints.length" class="home-feedback">
+                <el-collapse-item title="展开最近成绩反馈" name="home-feedback">
+                  <article v-for="point in feedbackPoints" :key="`home-fb-${point.taskNo}`" class="feedback-row">
+                    <div>
+                      <strong>{{ point.taskName || `任务 ${point.taskNo}` }}</strong>
+                      <p>{{ point.feedback }}</p>
+                    </div>
+                    <el-button size="small" plain @click="openGradesForTask(point.taskNo)">查看成绩详情</el-button>
+                  </article>
+                </el-collapse-item>
+              </el-collapse>
+            </section>
+
+            <footer v-if="home" class="source-footer">
+              <span>数据时间：{{ home.asOf || '未知' }}</span>
+              <el-tag
+                v-for="item in sourceTags"
+                :key="item.source"
+                size="small"
+                :type="item.status === 'ok' ? 'success' : item.status === 'mock' ? 'info' : 'warning'"
+                effect="plain"
+              >
+                {{ item.label }} · {{ item.statusText }}
+              </el-tag>
+              <span v-if="home.version?.key" class="version-note">版本 {{ shortVersion(home.version.key) }}</span>
+            </footer>
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="成绩反馈" name="grades">
+          <GuideGrades
+            v-if="activeTab === 'grades'"
+            :student-no="studentNo"
+            :course-code="courseId"
+            :task-no="taskNo"
+          />
+        </el-tab-pane>
+
+        <el-tab-pane label="能力雷达" name="ability">
+          <div v-if="activeTab === 'ability'" class="tab-content ability-tab">
+            <StudentAbilityMapPanel :student-no="studentNo" :course-code="courseId" />
+            <GuideProfileSummary :student-no="studentNo" :course-code="courseId" />
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="学习进度" name="progress">
+          <div v-if="activeTab === 'progress'" class="tab-content">
+            <GuideProgress
+              :progress="home?.progress"
+              :task-counts="home?.taskCounts"
+              :latest-run="latestRun"
+              :latest-run-error="latestRunError"
+              :course-id="courseId"
+              @navigate="navigate"
+            />
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import { getStudentCourseStats } from '../api'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { getCourseList } from '../api'
 import { getProfileSummary } from '../api/profile'
-import StudentAbilityMapPanel from '../components/StudentAbilityMapPanel.vue'
-import { gameBackgrounds } from '../data/gameAssetManifest'
 import { getCurrentUser, getCourseId, getStudentId } from '../utils/authContext'
+import { gameBackgrounds } from '../data/gameAssetManifest'
+import StudentAbilityMapPanel from '../components/StudentAbilityMapPanel.vue'
+import { useGuideData } from '../student/guide/useGuideData'
+import { formatSourceStatus, normalizeTrend } from '../student/guide/model'
+import GuideFocusCard from '../student/guide/components/GuideFocusCard.vue'
+import UrgentTasks from '../student/guide/components/UrgentTasks.vue'
+import HomeMetrics from '../student/guide/components/HomeMetrics.vue'
+import ScoreTrend from '../student/guide/components/ScoreTrend.vue'
+import GuideGrades from '../student/guide/components/GuideGrades.vue'
+import GuideProgress from '../student/guide/components/GuideProgress.vue'
+import GuideProfileSummary from '../student/guide/components/GuideProfileSummary.vue'
 
+const VALID_TABS = ['home', 'grades', 'ability', 'progress']
 const route = useRoute()
+const router = useRouter()
 const user = getCurrentUser()
-const studentNo = getStudentId(user)
-const courseId = getCourseId(route)
-const courseName = route.query.courseName || localStorage.getItem('courseName') || ''
-const loading = ref(true)
-const loadError = ref('')
-const stats = ref({})
-const profile = ref({})
+const studentNo = computed(() => getStudentId(user))
+const courseId = computed(() => getCourseId(route))
+const courseName = computed(() => {
+  const found = courseOptions.value.find(c => c.courseCode === String(courseId.value))
+  return found?.courseName || route.query.courseName || localStorage.getItem('courseName') || ''
+})
+const taskNo = computed(() => route.query.taskNo ? String(route.query.taskNo) : '')
+const activeTab = ref(VALID_TABS.includes(String(route.query.tab || '')) ? String(route.query.tab) : 'home')
+
+const {
+  loading,
+  home,
+  homeError,
+  latestRun,
+  latestRunError,
+  refreshing,
+  refreshTimedOut,
+  loadHome,
+  refresh,
+  sendFeedback,
+  dispose
+} = useGuideData(studentNo, courseId)
+
+const courseOptions = ref([])
+const profile = ref(null)
+const profileError = ref('')
 
 const pageStyle = computed(() => ({
-  backgroundImage: `linear-gradient(180deg, rgba(6, 8, 12, .2), rgba(6, 8, 12, .84)), url(${gameBackgrounds.mapAct1})`
+  backgroundImage: `linear-gradient(180deg, rgba(6, 8, 12, .2), rgba(6, 8, 12, .86)), url(${gameBackgrounds.mapAct1})`
 }))
 
-const recentDetails = computed(() => (stats.value.details || []).slice(0, 6))
-const levelLabel = computed(() => `Lv.${profile.value.level || 1}`)
-const clamp = value => Math.max(0, Math.min(100, Math.round(Number(value) || 0)))
-const attributes = computed(() => [
-  { key: 'atk', label: '解题力', value: clamp(profile.value.atk), color: '#e9bd6d' },
-  { key: 'def', label: '基础度', value: clamp(profile.value.def), color: '#b98c55' },
-  { key: 'hp', label: '学习信心', value: clamp(profile.value.hp), color: '#d36b4f' }
-])
-const scoreClass = score => Number(score) >= 80 ? 'good' : Number(score) > 0 ? 'warn' : 'pending'
-const formatDuration = seconds => {
-  const value = Number(seconds) || 0
-  if (!value) return '0'
-  const minutes = Math.floor(value / 60)
-  return minutes >= 60 ? `${Math.floor(minutes / 60)}h` : `${minutes}m`
+const runActive = computed(() =>
+  Boolean(latestRun.value?.runId && latestRun.value?.currentNodeId && latestRun.value?.status === 'active'))
+const runNodeNumber = computed(() => {
+  const nodes = Array.isArray(latestRun.value?.nodes) ? latestRun.value.nodes : []
+  const index = nodes.findIndex(n => String(n.nodeId) === String(latestRun.value?.currentNodeId))
+  return index >= 0 ? index + 1 : 1
+})
+const continueButtonText = computed(() => runActive.value ? `继续第 ${runNodeNumber.value} 关` : '开始本次远征')
+
+const levelLabel = computed(() => `Lv.${profile.value?.level || 1}`)
+const attributes = computed(() => {
+  const rawValue = value => {
+    if (value === null || value === undefined || Number.isNaN(Number(value))) return null
+    return Math.max(0, Math.min(100, Math.round(Number(value))))
+  }
+  const items = [
+    { key: 'atk', label: '攻击', value: rawValue(profile.value?.atk), color: '#e9bd6d' },
+    { key: 'def', label: '防御', value: rawValue(profile.value?.def), color: '#b98c55' },
+    { key: 'hp', label: '精力', value: rawValue(profile.value?.hp), color: '#d36b4f' }
+  ]
+  return items.map(item => ({ ...item, raw: item.value, value: item.value ?? 0 }))
+})
+
+const navigationContext = computed(() => ({
+  courseId: courseId.value,
+  studentNo: studentNo.value,
+  runId: runActive.value ? latestRun.value?.runId : '',
+  nodeId: runActive.value ? latestRun.value?.currentNodeId : '',
+  recId: home.value?.focus?.recId || ''
+}))
+const sourceTags = computed(() => formatSourceStatus(home.value?.sourceStatus || []))
+const feedbackPoints = computed(() =>
+  normalizeTrend(home.value?.trend || []).filter(point => point.feedback).slice(-3))
+
+const shortVersion = key => {
+  const text = String(key || '')
+  return text.length > 34 ? `${text.slice(0, 34)}…` : text
 }
 
-onMounted(async () => {
-  if (!studentNo || !courseId) {
-    loading.value = false
+const loadCourses = async () => {
+  try {
+    const res = await getCourseList()
+    if (res?.data?.code === 200) {
+      const list = Array.isArray(res.data.data) ? res.data.data : (res.data.data?.courses || res.data.data?.records || [])
+      const mapped = list.map(item => {
+        const code = item?.courseCode ?? item?.course_code ?? item?.code ?? item?.id
+        const name = item?.courseName ?? item?.course_name ?? item?.name ?? `课程 ${code}`
+        return code === undefined || code === null ? null : { courseCode: String(code), courseName: String(name) }
+      }).filter(Boolean)
+      courseOptions.value = mapped
+    }
+  } catch {
+    // 课程列表失败不影响驾驶舱渲染；至少保留当前课程选项
+  }
+  if (courseId.value && !courseOptions.value.some(c => c.courseCode === String(courseId.value))) {
+    courseOptions.value = [
+      ...courseOptions.value,
+      { courseCode: String(courseId.value), courseName: courseName.value || `课程 ${courseId.value}` }
+    ]
+  }
+}
+
+const loadProfile = async () => {
+  if (!studentNo.value || !courseId.value) {
+    profile.value = null
     return
   }
+  profileError.value = ''
   try {
-    const [statsRes, profileRes] = await Promise.all([
-      getStudentCourseStats(studentNo, courseId),
-      getProfileSummary(studentNo, courseId)
-    ])
-    if (statsRes.data.code === 200) stats.value = statsRes.data.data || {}
-    if (profileRes.data.code === 200) profile.value = profileRes.data.data?.profile || profileRes.data.data || {}
+    const res = await getProfileSummary(studentNo.value, courseId.value)
+    if (res?.data?.code === 200) {
+      const data = res.data.data || {}
+      profile.value = data.profile || data || null
+    } else {
+      profile.value = null
+    }
   } catch {
-    loadError.value = '当前课程统计暂时不可用，请稍后重试。'
-  } finally {
-    loading.value = false
+    profile.value = null
+    profileError.value = '角色属性暂未获取'
   }
+}
+
+const handleCourseChange = value => {
+  const next = String(value || '')
+  if (!next || next === String(courseId.value)) return
+  const query = { ...route.query, courseId: next }
+  delete query.taskNo
+  router.replace({ path: route.path, query })
+}
+
+const continueExpedition = () => {
+  const query = { courseId: String(courseId.value), from: 'guide' }
+  if (runActive.value) {
+    query.runId = String(latestRun.value.runId)
+    query.nodeId = String(latestRun.value.currentNodeId)
+    const node = (latestRun.value.nodes || []).find(n => String(n.nodeId) === String(latestRun.value.currentNodeId))
+    if (node?.kpId) query.kpId = String(node.kpId)
+  }
+  router.push({ name: 'TowerMap', query })
+}
+
+const navigate = (location, step) => {
+  if (!location) return
+  router.push(location)
+}
+
+const handleFeedback = async ({ recId, actionId, event, stepId }) => {
+  await sendFeedback(recId, actionId, event, stepId)
+  if (event === 'skip') await loadHome()
+}
+
+const handleRefresh = async actionId => {
+  await refresh(actionId)
+}
+
+const openGradesForTask = taskNoValue => {
+  activeTab.value = 'grades'
+  router.replace({ path: route.path, query: { ...route.query, tab: 'grades', taskNo: String(taskNoValue || '') } })
+}
+
+const syncTabToRoute = name => {
+  const tab = typeof name === 'string' ? name : activeTab.value
+  if (!VALID_TABS.includes(tab)) return
+  activeTab.value = tab
+  if (String(route.query.tab || 'home') !== tab) {
+    const query = { ...route.query, tab }
+    if (tab !== 'grades') delete query.taskNo
+    router.replace({ path: route.path, query })
+  }
+}
+
+watch(() => route.query.tab, value => {
+  const next = VALID_TABS.includes(String(value || '')) ? String(value) : 'home'
+  if (next !== activeTab.value) activeTab.value = next
+})
+
+watch(courseId, () => {
+  if (!studentNo.value || !courseId.value) return
+  loadHome()
+  loadProfile()
+  if (!courseOptions.value.some(c => c.courseCode === String(courseId.value))) loadCourses()
+})
+
+onMounted(() => {
+  if (!studentNo.value || !courseId.value) return
+  loadCourses()
+  loadHome()
+  loadProfile()
+})
+
+onBeforeUnmount(() => {
+  dispose()
 })
 </script>
 
 <style scoped>
 .data-center { min-height: 100vh; margin: -20px; padding: 30px 28px 54px; color: #f8edcf; background-position: center; background-size: cover; background-attachment: fixed; }
 .data-shell { width: min(1180px, 100%); margin: 0 auto; }
-.data-header { display: flex; align-items: center; justify-content: space-between; padding: 8px 22px 26px; border-bottom: 1px solid rgba(232, 184, 91, .28); }
-.back-button { margin-bottom: 22px; border-color: rgba(238, 181, 91, .36); color: #f8ebcb; background: rgba(255, 255, 255, .08); }
+.data-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 8px 22px 22px; border-bottom: 1px solid rgba(232, 184, 91, .28); }
+.header-main { min-width: 0; }
+.back-button { margin-bottom: 18px; border-color: rgba(238, 181, 91, .36); color: #f8ebcb; background: rgba(255, 255, 255, .08); }
 .kicker { margin: 0 0 7px; color: #dfa54f; font-size: 11px; font-weight: 800; letter-spacing: .16em; }
-h1, h2 { margin: 0; color: #fff5d6; font-family: Georgia, serif; }
-h1 { font-size: clamp(32px, 5vw, 54px); letter-spacing: .08em; }
-.data-header p:last-child { margin: 10px 0 0; color: #d6c19d; }
-.profile-orb, .level-badge { display: grid; place-items: center; border: 1px solid rgba(232, 184, 91, .5); color: #ffda85; background: rgba(72, 42, 22, .8); box-shadow: 0 0 24px rgba(232, 184, 91, .16); }
-.profile-orb { width: 104px; height: 104px; border-radius: 50%; font-family: Georgia, serif; font-size: 22px; }
-.stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 22px 0; }
-.stat-cards article, .panel { border: 1px solid rgba(232, 184, 91, .28); border-radius: 9px; background: linear-gradient(145deg, rgba(55, 29, 21, .9), rgba(9, 11, 15, .9)); box-shadow: 0 16px 38px rgba(0, 0, 0, .3); }
-.stat-cards article { padding: 16px 18px; }
-.stat-cards span, .stat-cards small { color: #cdb58e; font-size: 12px; }
-.stat-cards strong { display: inline-block; margin: 12px 7px 0 0; color: #ffda85; font-family: Georgia, serif; font-size: 28px; }
-.data-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 18px; }
-.panel { padding: 20px; }
-.panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
-.panel-heading h2 { font-size: 24px; }
-.panel-mark { color: #ffda85; font-size: 24px; }
-.panel-caption { color: #cdb58e; font-size: 12px; }
-.recent-list { display: grid; gap: 9px; }
-.recent-item { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid rgba(232, 184, 91, .18); border-radius: 7px; background: rgba(232, 184, 91, .08); }
-.recent-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; color: #ffda85; background: rgba(232, 184, 91, .18); }
-.recent-copy { display: grid; flex: 1; min-width: 0; gap: 4px; }
-.recent-copy strong { overflow: hidden; color: #fff1c9; text-overflow: ellipsis; white-space: nowrap; }
-.recent-copy span { color: #bda883; font-size: 12px; }
-.recent-item b { color: #ffda85; }.recent-item b.good { color: #a7d7a9; }.recent-item b.warn { color: #ffb36b; }.recent-item b.pending { color: #bda883; }
-.level-badge { width: 50px; height: 30px; border-radius: 5px; font-size: 12px; }
-.attribute-list { display: grid; gap: 18px; margin-top: 26px; }
-.attribute-list > div { display: grid; grid-template-columns: 1fr auto; gap: 7px; color: #d8c39f; }
-.attribute-list b { color: #ffda85; }.attribute-list i { grid-column: 1 / -1; height: 8px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.1); }.attribute-list em { display: block; height: 100%; border-radius: inherit; }
-.profile-hint { margin: 24px 0 0; color: #bda883; font-size: 12px; line-height: 1.7; }
-.ability-panel { margin-top: 18px; }.ability-panel :deep(.student-ability-map) { color: #f8edcf; }.ability-panel :deep(.el-empty__description) { color: #cdb58e; }
-@media (max-width: 760px) { .data-center { margin: -16px; padding: 20px 16px 40px; }.data-header { padding-inline: 8px; }.profile-orb { width: 72px; height: 72px; font-size: 16px; }.data-header p:last-child { max-width: 230px; font-size: 13px; }.stat-cards { grid-template-columns: repeat(2, 1fr); }.data-grid { grid-template-columns: 1fr; } }
+h1 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: clamp(32px, 5vw, 50px); letter-spacing: .08em; }
+.header-sub { margin: 10px 0 0; color: #d6c19d; }
+.header-side { display: grid; gap: 12px; justify-items: end; min-width: 280px; }
+.course-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.course-label { color: #cdb58e; font-size: 12px; }
+.course-select { width: 150px; }
+.run-error { flex-basis: 100%; text-align: right; color: #e6b28a; font-size: 12px; }
+.expedition-button { font-weight: 700; }
+.role-card { width: 100%; padding: 11px 13px; border: 1px solid rgba(232, 184, 91, .3); border-radius: 8px; background: rgba(41, 24, 17, .82); }
+.role-head { display: flex; justify-content: space-between; align-items: center; color: #f5dfb8; font-size: 12px; }
+.role-head b { color: #ffda85; font-family: Georgia, serif; font-size: 17px; }
+.role-attrs { display: grid; gap: 6px; margin-top: 8px; }
+.role-attrs > div { display: grid; grid-template-columns: 42px 1fr 28px; align-items: center; gap: 7px; color: #d6c19d; font-size: 12px; }
+.role-attrs i { height: 6px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .1); }
+.role-attrs em { display: block; height: 100%; border-radius: inherit; }
+.role-attrs b { color: #ffda85; text-align: right; }
+.role-note { margin: 8px 0 0; color: #bda883; font-size: 11px; line-height: 1.5; }
+.block-alert { margin-top: 14px; }
+.guide-tabs { margin-top: 12px; }
+.tab-content { padding-top: 4px; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); grid-template-areas: "focus urgent" "metrics urgent" "trend urgent"; gap: 16px; align-items: start; }
+.area-focus { grid-area: focus; }
+.area-urgent { grid-area: urgent; }
+.area-metrics { grid-area: metrics; }
+.area-trend { grid-area: trend; }
+.empty-state { display: grid; justify-items: center; gap: 10px; padding: 36px 16px; color: #d6c19d; }
+.home-ability { margin-top: 22px; padding: 18px 20px; border: 1px solid rgba(232, 184, 91, .26); border-radius: 10px; background: rgba(18, 13, 13, .72); }
+.section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.section-heading h2 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: 24px; }
+.section-heading span { color: #cdb58e; font-size: 12px; }
+.home-feedback { margin-top: 14px; }
+.feedback-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; color: #f5dfb8; }
+.feedback-row p { margin: 4px 0 0; color: #d6c19d; line-height: 1.6; font-size: 13px; }
+.source-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 16px; color: #bda883; font-size: 12px; }
+.version-note { margin-left: auto; word-break: break-all; }
+.ability-tab { display: grid; gap: 16px; }
+:deep(.el-tabs__item) { color: #d6c19d; }
+:deep(.el-tabs__item.is-active) { color: #ffda85; }
+:deep(.el-tabs__active-bar) { background-color: #e8b85b; }
+:deep(.el-tabs__nav-wrap::after) { background-color: rgba(232, 184, 91, .2); }
+:deep(.el-collapse) { border: none; background: transparent; }
+:deep(.el-collapse-item__header), :deep(.el-collapse-item__wrap) { background: transparent; color: #f5dfb8; border-color: rgba(232, 184, 91, .2); }
+@media (max-width: 820px) {
+  .data-center { margin: -16px; padding: 20px 16px 40px; }
+  .data-header { flex-direction: column; padding-inline: 6px; }
+  .header-side { justify-items: stretch; width: 100%; }
+  .course-bar { justify-content: flex-start; }
+  .run-error { text-align: left; }
+  /* 手机阅读顺序：下一步建议 → 最近到期 → 指标 → 曲线 → 能力 */
+  .home-grid { display: flex; flex-direction: column; }
+  .area-focus { order: 1; }
+  .area-urgent { order: 2; }
+  .area-metrics { order: 3; }
+  .area-trend { order: 4; }
+  .feedback-row { flex-direction: column; align-items: flex-start; }
+}
 </style>

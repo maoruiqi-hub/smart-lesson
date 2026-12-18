@@ -1,0 +1,225 @@
+import { ref, unref } from 'vue'
+import {
+  getGuideHome,
+  getGuideGrades,
+  getGuideRecommendation,
+  getLatestTowerRun,
+  postGuideFeedback,
+  refreshGuide
+} from './api'
+import { normalizeFocus } from './model'
+
+const sleep = ms => new Promise(resolve => {
+  if (ms <= 0) resolve()
+  else setTimeout(resolve, ms)
+})
+
+export const extractErrorMessage = (settled, fallback) => {
+  if (!settled) return fallback
+  if (settled.status === 'rejected') {
+    return settled.reason?.response?.data?.msg || settled.reason?.message || fallback
+  }
+  const body = settled.value?.data
+  if (body && body.code !== undefined && body.code !== 200) {
+    return body.msg || fallback
+  }
+  return fallback
+}
+
+export function useGuideData(studentNo, courseCode, options = {}) {
+  const pollIntervalMs = options.pollIntervalMs ?? 800
+  const pollTimeoutMs = options.pollTimeoutMs ?? 6000
+  const loading = ref(false)
+  const home = ref(null)
+  const homeError = ref('')
+  const latestRun = ref(null)
+  const latestRunError = ref('')
+  const grades = ref(null)
+  const gradesError = ref('')
+  const gradesLoading = ref(false)
+  const refreshing = ref(false)
+  const refreshTimedOut = ref(false)
+  const feedbackState = ref({})
+
+  let seq = 0
+  let gradesSeq = 0
+  let pollSeq = 0
+  let disposed = false
+
+  const context = () => ({
+    studentNo: String(unref(studentNo) || '').trim(),
+    courseCode: String(unref(courseCode) || '').trim()
+  })
+
+  const updateFocus = focus => {
+    if (!home.value || !focus) return
+    home.value = { ...home.value, focus: normalizeFocus(focus) }
+  }
+
+  async function loadHome() {
+    const { studentNo: s, courseCode: c } = context()
+    if (!s || !c) {
+      home.value = null
+      latestRun.value = null
+      homeError.value = '缺少学习上下文'
+      latestRunError.value = '缺少学习上下文'
+      return
+    }
+    const token = ++seq
+    pollSeq++
+    loading.value = true
+    homeError.value = ''
+    latestRunError.value = ''
+    // 分开请求、各自降级；单个失败不影响另一个区块
+    const [runRes, homeRes] = await Promise.allSettled([
+      getLatestTowerRun(s, c),
+      getGuideHome(c)
+    ])
+    if (disposed || token !== seq) return
+    if (runRes.status === 'fulfilled' && runRes.value?.data?.code === 200) {
+      latestRun.value = runRes.value.data.data || null
+      latestRunError.value = ''
+    } else {
+      latestRun.value = null
+      latestRunError.value = extractErrorMessage(runRes, '闯关进度暂未获取')
+    }
+    if (homeRes.status === 'fulfilled' && homeRes.value?.data?.code === 200) {
+      const data = homeRes.value.data.data || {}
+      home.value = { ...data, focus: normalizeFocus(data.focus) }
+      homeError.value = ''
+      refreshTimedOut.value = false
+    } else {
+      home.value = null
+      homeError.value = extractErrorMessage(homeRes, '学习驾驶舱数据暂不可用')
+    }
+    loading.value = false
+  }
+
+  async function loadGrades(taskNo) {
+    const { studentNo: s, courseCode: c } = context()
+    if (!s || !c) {
+      grades.value = null
+      gradesError.value = '缺少学习上下文'
+      return
+    }
+    const token = ++gradesSeq
+    gradesLoading.value = true
+    gradesError.value = ''
+    try {
+      const res = await getGuideGrades(c, taskNo || undefined)
+      if (disposed || token !== gradesSeq) return
+      if (res?.data?.code === 200) {
+        grades.value = res.data.data || null
+        gradesError.value = ''
+      } else {
+        grades.value = null
+        gradesError.value = res?.data?.msg || '成绩暂未获取'
+      }
+    } catch (error) {
+      if (disposed || token !== gradesSeq) return
+      grades.value = null
+      gradesError.value = error?.response?.data?.msg || error?.message || '成绩暂未获取'
+    } finally {
+      if (!disposed && token === gradesSeq) gradesLoading.value = false
+    }
+  }
+
+  async function pollRecommendation(recId, homeToken) {
+    const pollToken = ++pollSeq
+    const deadline = Date.now() + pollTimeoutMs
+    while (!disposed && pollToken === pollSeq && homeToken === seq && Date.now() <= deadline) {
+      await sleep(pollIntervalMs)
+      if (disposed || pollToken !== pollSeq || homeToken !== seq) return
+      try {
+        const res = await getGuideRecommendation(recId)
+        if (disposed || pollToken !== pollSeq || homeToken !== seq) return
+        if (res?.data?.code === 200) {
+          const payload = res.data.data || {}
+          const rec = normalizeFocus(payload.rec || payload.focus)
+          if (rec) {
+            rec.recId = rec.recId || recId
+            updateFocus(rec)
+          }
+          if (payload.status === 'ready' || ['succeeded', 'failed'].includes(payload.modelStatus)) {
+            return
+          }
+        }
+      } catch {
+        // 轮询期间暂时失败继续等到 6 秒预算
+      }
+    }
+    if (!disposed && pollToken === pollSeq && homeToken === seq) {
+      refreshTimedOut.value = true
+    }
+  }
+
+  async function refresh(actionId) {
+    const { courseCode: c } = context()
+    if (!c || !home.value) return null
+    const homeToken = seq
+    refreshing.value = true
+    refreshTimedOut.value = false
+    try {
+      const res = await refreshGuide(c, home.value.version?.key, actionId)
+      if (disposed || homeToken !== seq) return null
+      if (res?.data?.code === 200) {
+        const data = res.data.data || {}
+        if (data.focus) updateFocus(data.focus)
+        if (data.status === 'pending' && data.recId) {
+          // 不阻塞页面：后台轮询，6 秒超时保留规则建议
+          pollRecommendation(data.recId, homeToken)
+        }
+        return data
+      }
+      return null
+    } catch {
+      return null
+    } finally {
+      if (!disposed && homeToken === seq) refreshing.value = false
+    }
+  }
+
+  async function sendFeedback(recId, actionId, event, stepId) {
+    if (!recId || !actionId) return null
+    try {
+      const payload = { actionId, event }
+      if (stepId) payload.stepId = stepId
+      const res = await postGuideFeedback(recId, payload)
+      if (res?.data?.code === 200) {
+        const key = `${recId}:${actionId}`
+        feedbackState.value = { ...feedbackState.value, [key]: event }
+        return res.data.data
+      }
+      return null
+    } catch {
+      return null
+    }
+  }
+
+  function dispose() {
+    disposed = true
+    seq++
+    gradesSeq++
+    pollSeq++
+  }
+
+  return {
+    loading,
+    home,
+    homeError,
+    latestRun,
+    latestRunError,
+    grades,
+    gradesError,
+    gradesLoading,
+    refreshing,
+    refreshTimedOut,
+    feedbackState,
+    loadHome,
+    loadGrades,
+    refresh,
+    sendFeedback,
+    updateFocus,
+    dispose
+  }
+}

@@ -2,30 +2,45 @@
   <section class="student-ability-map" :class="{ compact }" v-loading="loading">
     <div v-if="!compact" class="summary-row">
       <div>
-        <strong>{{ courseKeyPoints.length }}</strong>
-        <span>课程要点</span>
+        <strong>{{ abilityCards.length }}</strong>
+        <span>课程能力</span>
       </div>
       <div>
         <strong>{{ linkedKnowledgeCount }}</strong>
-        <span>关联知识点</span>
+        <span>支撑知识点</span>
       </div>
       <div>
-        <strong>{{ overallMastery === null ? '--' : `${overallMastery}%` }}</strong>
-        <span>平均掌握度</span>
+        <strong>{{ trueCompetencies.length }}</strong>
+        <span>核心能力</span>
       </div>
     </div>
 
-    <el-empty v-if="!abilityCards.length && !loading" description="暂无能力图谱" />
+    <el-empty v-if="!abilityCards.length && !dims.length && !loading" description="暂无课程能力图谱" />
 
-    <section v-if="radarDimensions.length || trueCompetencies.length" class="radar-comparison">
-      <article v-if="radarDimensions.length" class="radar-panel">
+    <section v-if="dims.length || trueCompetencies.length" class="radar-comparison">
+      <article v-if="dims.length" class="radar-panel">
         <div class="radar-title">
-          <strong>课程要点</strong>
-          <span>体现本课程各项学习内容的掌握情况</span>
+          <strong>课程能力</strong>
+          <span>优先使用同映射版本的后端能力评分；缺失维度按已关联且有证据的知识点加权平均，未评估不显示为 0。</span>
         </div>
-        <div v-show="courseKeyPoints.length" ref="radarRef" class="radar-chart" aria-label="课程要点雷达图"></div>
-        <el-empty v-if="!courseKeyPoints.length" :image-size="72" description="暂无课程要点证据" />
-        <p>{{ radarSummary || '展示当前课程各项学习内容的掌握情况。' }}</p>
+        <div v-if="display.useChart" ref="radarRef" class="radar-chart" aria-label="课程能力雷达图"></div>
+        <ul v-else class="bar-list" aria-label="课程能力横条列表">
+          <li v-for="row in display.rows" :key="`bar-${row.abilityPointId}`">
+            <div class="bar-head">
+              <button type="button" class="dim-link" @click="selectDim(row)">{{ row.name }}</button>
+              <b>{{ row.valueLabel }}</b>
+            </div>
+            <div class="bar-track">
+              <i v-if="row.value !== null" :style="{ width: `${row.value}%` }"></i>
+            </div>
+            <small>
+              覆盖 {{ row.coverageLabel || '0/0' }}
+              <template v-if="nodeMode"> · 评价前 {{ row.beforeLabel }} → 评价后 {{ row.afterLabel }}</template>
+            </small>
+          </li>
+        </ul>
+        <p v-if="nodeMode && !display.useChart" class="mode-hint">节点评价快照有效维度不足 3 个，使用横条列表展示，避免伪造雷达图。</p>
+        <p>{{ radarSummary || '点击维度查看支撑知识点、掌握度与最近证据。' }}</p>
       </article>
 
       <article v-if="trueCompetencies.length" class="radar-panel true-radar-panel">
@@ -37,6 +52,62 @@
         <el-empty v-if="!chartTrueCompetencies.length" :image-size="72" description="暂无核心能力证据" />
         <p>{{ trueCompetencySummary }}</p>
       </article>
+    </section>
+
+    <section v-if="dims.length" class="dimension-explorer">
+      <div class="dimension-list" role="list" aria-label="课程能力维度列表">
+        <button
+          v-for="row in display.rows"
+          :key="`dim-${row.abilityPointId}`"
+          type="button"
+          role="listitem"
+          class="dimension-button"
+          :class="{ active: selectedDimensionId === row.abilityPointId }"
+          @click="selectDim(row)"
+        >
+          <span>
+            <strong>{{ row.name }}</strong>
+            <small>
+              {{ row.valueLabel }}
+              <template v-if="row.coverageLabel"> · 覆盖 {{ row.coverageLabel }}</template>
+              <template v-if="nodeMode"> · {{ row.beforeLabel }} → {{ row.afterLabel }}</template>
+            </small>
+          </span>
+          <i class="dim-dot" :class="row.state"></i>
+        </button>
+      </div>
+      <aside v-if="selectedDimension" class="dimension-detail" aria-label="维度详情">
+        <div class="detail-head">
+          <div>
+            <strong>{{ selectedDimension.name }}</strong>
+            <span>
+              {{ selectedDimension.valueLabel }}
+              <template v-if="selectedDimension.coverageLabel"> · 覆盖 {{ selectedDimension.coverageLabel }}</template>
+            </span>
+          </div>
+          <el-tag size="small" effect="plain">{{ dimensionSourceLabel }}</el-tag>
+        </div>
+        <p v-if="selectedDimension.description" class="dim-desc">{{ selectedDimension.description }}</p>
+        <p v-if="nodeMode" class="dim-node">
+          对应评价快照：评价前 {{ selectedDimension.beforeLabel }} → 评价后 {{ selectedDimension.afterLabel }}
+          <template v-if="selectedDimension.deltaLabel">（{{ selectedDimension.deltaLabel }}）</template>
+        </p>
+        <h5>支撑知识点</h5>
+        <ul v-if="selectedDimension.knowledgePoints.length" class="kp-list">
+          <li v-for="kp in selectedDimension.knowledgePoints" :key="kp.id">
+            <div class="kp-copy">
+              <strong>{{ kp.name }}</strong>
+              <span>
+                掌握度 {{ kp.masteryLabel }} · {{ kp.stateLabel }}
+                <template v-if="kp.weight"> · 权重 {{ kp.weight }}</template>
+              </span>
+              <small>最近证据：{{ latestEvidenceText(kp) }}</small>
+            </div>
+            <el-button size="small" type="primary" plain @click="goPractice(kp)">去练</el-button>
+          </li>
+        </ul>
+        <p v-else class="dim-empty">暂未绑定支撑知识点</p>
+      </aside>
     </section>
 
     <div v-if="abilityCards.length && !compact" class="ability-grid">
@@ -51,21 +122,21 @@
             <small>{{ ability.status }}</small>
             <h3>{{ ability.name }}</h3>
           </div>
-          <b>{{ ability.masteryRate === null ? '--' : `${ability.masteryRate}%` }}</b>
+          <b>{{ ability.masteryRate === null ? '未评估' : `${ability.masteryRate}%` }}</b>
         </header>
-        <div v-if="ability.latestDelta" class="delta-line" :class="{ positive: ability.latestDelta.deltaScore >= 0, negative: ability.latestDelta.deltaScore < 0 }">
+        <div v-if="ability.latestDelta && nodeMode" class="delta-line" :class="{ positive: ability.latestDelta.deltaScore >= 0, negative: ability.latestDelta.deltaScore < 0 }">
           <strong>{{ ability.latestDelta.deltaScore >= 0 ? '+' : '' }}{{ ability.latestDelta.deltaScore }}</strong>
-          <span>{{ ability.latestDelta.aiSummary || ability.latestDelta.reason }}</span>
+          <span>{{ ability.latestDelta.reason || '由本次评价前后快照得出' }}</span>
         </div>
         <p>{{ ability.description || '暂无说明' }}</p>
         <div class="knowledge-chips">
           <span
             v-for="point in ability.knowledgePoints"
             :key="point.id"
-            :class="chipClass(point.masteryRate)"
+            :class="chipClass(point.mastery)"
           >
             {{ point.name }}
-            <b>{{ point.masteryRate === null ? '暂无' : `${point.masteryRate}%` }}</b>
+            <b>{{ point.mastery === null ? '未评估' : `${point.mastery}%` }}</b>
           </span>
           <span v-if="!ability.knowledgePoints.length" class="empty-chip">未绑定知识点</span>
         </div>
@@ -76,8 +147,16 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { echarts } from '../utils/echarts'
 import { getTrueCompetency, getAbilityMap, getAbilityRadar, getKnowledgeGraph, getKnowledgeMastery } from '../api'
+import {
+  buildAbilityRadarDims,
+  buildMasteryIndex,
+  buildRadarDisplay
+} from '../student/guide/abilityRadarModel'
+import { knowledgePointLocation } from '../student/guide/destinations'
+import { round1 } from '../student/guide/model'
 
 const props = defineProps({
   studentNo: { type: [String, Number], required: true },
@@ -87,6 +166,7 @@ const props = defineProps({
   compact: { type: Boolean, default: false }
 })
 
+const router = useRouter()
 const loading = ref(false)
 const abilityPoints = ref([])
 const mappings = ref([])
@@ -96,64 +176,42 @@ const abilityRadar = ref(null)
 const trueCompetencies = ref([])
 const radarRef = ref(null)
 const trueRadarRef = ref(null)
+const selectedDimensionId = ref(null)
 let radarChart = null
 let trueRadarChart = null
+let resizeObserver = null
+let requestSeq = 0
 
-const knowledgeIndex = computed(() => {
+const nodeMode = computed(() => Boolean(props.runId || props.nodeId))
+const masteryIndex = computed(() => buildMasteryIndex(masteryRows.value))
+const latestMasteryRow = computed(() => {
   const map = new Map()
-  knowledgePoints.value.forEach(point => {
-    const id = String(point.knowledgePointId || point.id || point.kpId || '')
-    if (id) map.set(id, point)
+  masteryRows.value.forEach(row => {
+    const id = String(row.knowledgePointId || row.knowledge_point_id || row.kpId || '')
+    if (id) map.set(id, row)
   })
   return map
 })
 
-const masteryIndex = computed(() => {
-  const map = new Map()
-  masteryRows.value.forEach(item => {
-    const id = String(item.knowledgePointId || item.knowledge_point_id || '')
-    const score = item.masteryScore ?? item.mastery_score ?? item.score
-    if (id && score !== null && score !== undefined) map.set(id, Number(score))
-  })
-  return map
-})
+const dims = computed(() => buildAbilityRadarDims({
+  abilityPoints: abilityPoints.value,
+  mappings: mappings.value,
+  knowledgePoints: knowledgePoints.value,
+  masteryRows: masteryRows.value,
+  abilityRadar: abilityRadar.value,
+  nodeMode: nodeMode.value
+}))
+const display = computed(() => buildRadarDisplay(dims.value))
 
 const abilityCards = computed(() => abilityPoints.value.map(ability => {
-  const abilityId = ability.abilityPointId || ability.ability_point_id || ability.id
-  const radarDimension = radarDimensions.value.find(item => String(item.abilityPointId) === String(abilityId))
-  const latestDelta = radarDimension && abilityRadar.value?.mode === 'node'
-    ? {
-        deltaScore: Number(radarDimension.delta || 0),
-        reason: radarDimension.reason || '由本次答题证据聚合得出'
-      }
+  const abilityId = String(ability.abilityPointId || ability.ability_point_id || ability.id || '')
+  const dim = dims.value.find(item => String(item.abilityPointId) === abilityId)
+  const linkedKnowledgePoints = dim?.knowledgePoints || []
+  const masteryRate = dim?.value === undefined ? null : dim.value
+  const status = masteryRate === null ? '未评估' : masteryRate >= 85 ? '已掌握' : masteryRate >= 60 ? '学习中' : '薄弱'
+  const latestDelta = dim && dim.delta !== null && dim.delta !== undefined
+    ? { deltaScore: dim.delta, reason: dim.reason || '由本次评价快照得出' }
     : null
-  const linkedIds = mappings.value
-    .filter(item => String(item.abilityPointId || item.ability_point_id) === String(abilityId))
-    .map(item => String(item.knowledgePointId || item.knowledge_point_id))
-    .filter(Boolean)
-  const linkedKnowledgePoints = linkedIds.map(id => {
-    const point = knowledgeIndex.value.get(id)
-    const rawMastery = masteryIndex.value.get(id)
-    const masteryRate = rawMastery === undefined ? null : clamp(rawMastery)
-    const importance = Math.max(1, Number(point?.importance ?? 1))
-    return {
-      id,
-      name: point?.name || point?.knowledgePointName || id,
-      masteryRate,
-      importance
-    }
-  })
-  const evidencedPoints = linkedKnowledgePoints.filter(point => point.masteryRate !== null)
-  const projectedScore = radarDimension?.afterScore
-  const masteryRate = projectedScore !== null && projectedScore !== undefined
-    ? clamp(projectedScore)
-    : evidencedPoints.length
-    ? Math.round(
-        evidencedPoints.reduce((sum, point) => sum + point.masteryRate * point.importance, 0) /
-        evidencedPoints.reduce((sum, point) => sum + point.importance, 0)
-      )
-    : null
-  const status = masteryRate === null ? '暂无证据' : masteryRate >= 85 ? '掌握' : masteryRate >= 60 ? '推进中' : '薄弱'
   return {
     ...ability,
     abilityPointId: abilityId,
@@ -166,23 +224,9 @@ const abilityCards = computed(() => abilityPoints.value.map(ability => {
   }
 }))
 
-const linkedKnowledgeCount = computed(() => new Set(mappings.value.map(item => item.knowledgePointId || item.knowledge_point_id)).size)
-const overallMastery = computed(() => {
-  const evidenced = abilityCards.value.filter(ability => ability.masteryRate !== null)
-  if (!evidenced.length) return null
-  return Math.round(evidenced.reduce((sum, ability) => sum + ability.masteryRate, 0) / evidenced.length)
-})
-const radarDimensions = computed(() => abilityRadar.value?.dimensions || [])
-const courseKeyPoints = computed(() => {
-  if (radarDimensions.value.length) {
-    return radarDimensions.value.map(d => {
-      const card = abilityCards.value.find(a => String(a.abilityPointId) === String(d.abilityPointId))
-      const raw = d.afterScore ?? d.beforeScore ?? card?.masteryRate
-      return { name: d.name || d.abilityPointId, value: raw === null || raw === undefined ? 0 : clamp(raw) }
-    })
-  }
-  return abilityCards.value.map(a => ({ name: a.name, value: a.masteryRate ?? 0 }))
-})
+const linkedKnowledgeCount = computed(() => new Set(
+  mappings.value.map(item => String(item.knowledgePointId || item.knowledge_point_id || '')).filter(Boolean)
+).size)
 const chartTrueCompetencies = computed(() => trueCompetencies.value.filter(item => item.score !== null && item.score !== undefined))
 const radarSummary = computed(() => abilityRadar.value?.summary || '')
 const trueCompetencySummary = computed(() => {
@@ -195,9 +239,43 @@ const trueCompetencySummary = computed(() => {
     : `当前 ${trueCompetencies.value.length} 项核心能力，依据已发布映射矩阵计算。`
 })
 
-const clamp = value => Math.max(0, Math.min(100, Number(value || 0)))
-const statusClass = status => status === '掌握' ? 'mastered' : status === '推进中' ? 'progressing' : status === '暂无证据' ? 'no-evidence' : 'weak'
+const selectedDimension = computed(() =>
+  display.value.rows.find(row => row.abilityPointId === selectedDimensionId.value) || null)
+const dimensionSourceLabel = computed(() => {
+  const source = selectedDimension.value?.source
+  if (source === 'backend') return '后端能力投影'
+  if (source === 'fallback') return '知识点加权回退'
+  return '未评估'
+})
+
+const statusClass = status => status === '已掌握' ? 'mastered' : status === '学习中' ? 'progressing' : status === '未评估' ? 'no-evidence' : 'weak'
 const chipClass = mastery => mastery === null ? 'no-evidence-chip' : mastery >= 85 ? 'mastered-chip' : mastery >= 60 ? 'progress-chip' : 'weak-chip'
+
+const selectDim = row => {
+  selectedDimensionId.value = row.abilityPointId
+}
+
+const latestEvidenceText = kp => {
+  if (kp.mastery === null) return '暂无作答证据'
+  const row = latestMasteryRow.value.get(String(kp.id))
+  const source = row?.sourceType || row?.source_type || row?.source
+  const time = row?.updatedAt || row?.updated_at || row?.createdAt
+  const parts = []
+  if (source) parts.push(String(source))
+  if (time) parts.push(String(time))
+  return parts.length ? parts.join(' · ') : `掌握度 ${kp.masteryLabel}`
+}
+
+const goPractice = kp => {
+  const location = knowledgePointLocation(kp.id, {
+    courseId: props.courseCode,
+    runId: props.runId,
+    nodeId: props.nodeId,
+    from: 'ability-radar'
+  })
+  if (location) router.push(location)
+}
+
 const formatRadarLabel = value => {
   const text = String(value || '')
   if (text.length <= 8) return text
@@ -207,6 +285,7 @@ const formatRadarLabel = value => {
 
 const loadData = async () => {
   if (!props.studentNo || !props.courseCode) return
+  const token = ++requestSeq
   loading.value = true
   try {
     const [abilityRes, graphRes, masteryRes, trueCompetencyRes, radarRes] = await Promise.allSettled([
@@ -216,37 +295,42 @@ const loadData = async () => {
       getTrueCompetency(props.studentNo, props.courseCode),
       getAbilityRadar(props.studentNo, props.courseCode, props.runId, props.nodeId)
     ])
-    if (abilityRes.status === 'fulfilled' && abilityRes.value.data.code === 200) {
+    if (token !== requestSeq) return
+    if (abilityRes.status === 'fulfilled' && abilityRes.value?.data?.code === 200) {
       abilityPoints.value = abilityRes.value.data.data?.abilityPoints || []
       mappings.value = abilityRes.value.data.data?.mappings || []
     } else {
       abilityPoints.value = []
       mappings.value = []
     }
-    if (graphRes.status === 'fulfilled' && graphRes.value.data.code === 200) {
+    if (graphRes.status === 'fulfilled' && graphRes.value?.data?.code === 200) {
       knowledgePoints.value = graphRes.value.data.data?.nodes || []
     } else {
       knowledgePoints.value = []
     }
-    if (masteryRes.status === 'fulfilled' && masteryRes.value.data.code === 200) {
+    if (masteryRes.status === 'fulfilled' && masteryRes.value?.data?.code === 200) {
       masteryRows.value = masteryRes.value.data.data || []
     } else {
       masteryRows.value = []
     }
-    if (trueCompetencyRes.status === 'fulfilled' && trueCompetencyRes.value.data.code === 200) {
+    if (trueCompetencyRes.status === 'fulfilled' && trueCompetencyRes.value?.data?.code === 200) {
       trueCompetencies.value = trueCompetencyRes.value.data.data || []
     } else {
       trueCompetencies.value = []
     }
-    if (radarRes.status === 'fulfilled' && radarRes.value.data.code === 200) {
+    if (radarRes.status === 'fulfilled' && radarRes.value?.data?.code === 200) {
       abilityRadar.value = radarRes.value.data.data || null
     } else {
       abilityRadar.value = null
     }
+    if (selectedDimensionId.value && !dims.value.some(d => d.abilityPointId === selectedDimensionId.value)) {
+      selectedDimensionId.value = null
+    }
     await nextTick()
     renderRadars()
+    observeCharts()
   } finally {
-    loading.value = false
+    if (token === requestSeq) loading.value = false
   }
 }
 
@@ -260,35 +344,61 @@ const radarBase = indicators => ({
   axisLine: { lineStyle: { color: '#cbd5e1' } }
 })
 
+const disposeRadar = () => {
+  if (radarChart) {
+    radarChart.dispose()
+    radarChart = null
+  }
+}
+
 const renderOriginalRadar = () => {
-  if (!radarRef.value || !courseKeyPoints.value.length) return
+  if (!display.value.useChart) {
+    disposeRadar()
+    return
+  }
+  if (!radarRef.value) return
   if (!radarChart) radarChart = echarts.init(radarRef.value)
+  const chartDims = display.value.validDims
+  const indicators = chartDims.map(dim => ({ name: dim.name, max: 100 }))
+  const seriesData = [{
+    value: chartDims.map(dim => round1(dim.value)),
+    name: nodeMode.value ? '评价后' : '当前掌握度',
+    areaStyle: { opacity: 0.2 }
+  }]
+  if (nodeMode.value && chartDims.every(dim => dim.beforeValue !== null && dim.beforeValue !== undefined)) {
+    seriesData.unshift({
+      value: chartDims.map(dim => round1(dim.beforeValue)),
+      name: '评价前',
+      areaStyle: { opacity: 0.08 }
+    })
+  }
   radarChart.setOption({
-    color: ['#2563eb'],
+    color: nodeMode.value ? ['#94a3b8', '#2563eb'] : ['#2563eb'],
+    legend: nodeMode.value && seriesData.length > 1 ? { bottom: 0 } : undefined,
     tooltip: { trigger: 'item' },
-    radar: radarBase(courseKeyPoints.value.map(item => ({ name: item.name, max: 100 }))),
-    series: [{
-      type: 'radar',
-      data: [{
-        value: courseKeyPoints.value.map(item => clamp(item.value)),
-        name: '课程要点',
-        areaStyle: { opacity: 0.2 }
-      }]
-    }]
+    radar: radarBase(indicators),
+    series: [{ type: 'radar', data: seriesData }]
   }, true)
 }
 
 const renderTrueRadar = () => {
-  if (!trueRadarRef.value || !chartTrueCompetencies.value.length) return
+  const chartList = chartTrueCompetencies.value
+  if (!trueRadarRef.value || !chartList.length) {
+    if (trueRadarChart) {
+      trueRadarChart.dispose()
+      trueRadarChart = null
+    }
+    return
+  }
   if (!trueRadarChart) trueRadarChart = echarts.init(trueRadarRef.value)
   trueRadarChart.setOption({
     color: ['#16a34a'],
     tooltip: { trigger: 'item' },
-    radar: radarBase(chartTrueCompetencies.value.map(item => ({ name: item.name || item.competencyId, max: 100 }))),
+    radar: radarBase(chartList.map(item => ({ name: item.name || item.competencyId, max: 100 }))),
     series: [{
       type: 'radar',
       data: [{
-        value: chartTrueCompetencies.value.map(item => clamp(item.score)),
+        value: chartList.map(item => Math.max(0, Math.min(100, Number(item.score || 0)))),
         name: '核心能力',
         areaStyle: { opacity: 0.2 }
       }]
@@ -306,15 +416,38 @@ const resizeRadars = () => {
   if (trueRadarChart) trueRadarChart.resize()
 }
 
+const observeCharts = () => {
+  if (typeof ResizeObserver === 'undefined') return
+  if (!resizeObserver) resizeObserver = new ResizeObserver(resizeRadars)
+  if (radarRef.value) resizeObserver.observe(radarRef.value)
+  if (trueRadarRef.value) resizeObserver.observe(trueRadarRef.value)
+}
+
 watch(() => [props.studentNo, props.courseCode, props.runId, props.nodeId], loadData)
-onMounted(loadData)
-onMounted(() => window.addEventListener('resize', resizeRadars))
+watch(display, async () => {
+  await nextTick()
+  renderOriginalRadar()
+  observeCharts()
+}, { deep: true })
+watch(chartTrueCompetencies, async () => {
+  await nextTick()
+  renderTrueRadar()
+  observeCharts()
+}, { deep: true })
+
+onMounted(() => {
+  loadData()
+  window.addEventListener('resize', resizeRadars)
+})
+
 onBeforeUnmount(() => {
+  requestSeq++
   window.removeEventListener('resize', resizeRadars)
-  if (radarChart) {
-    radarChart.dispose()
-    radarChart = null
+  if (resizeObserver) {
+    resizeObserver.disconnect()
+    resizeObserver = null
   }
+  disposeRadar()
   if (trueRadarChart) {
     trueRadarChart.dispose()
     trueRadarChart = null
@@ -323,230 +456,79 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.student-ability-map {
-  display: grid;
-  gap: 16px;
-}
-
-.summary-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.summary-row div {
-  min-height: 72px;
-  padding: 14px;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  background: #f8fafc;
-}
-
-.summary-row strong {
-  display: block;
-  color: #111827;
-  font-size: 26px;
-  line-height: 1;
-}
-
-.summary-row span {
-  display: block;
-  margin-top: 8px;
-  color: #64748b;
-}
-
-.ability-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-}
-
-.radar-comparison {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-  gap: 10px;
-}
-
-.radar-panel {
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  background: #fff;
-}
-
-.true-radar-panel {
-  border-color: #bbf7d0;
-  background: #fbfffc;
-}
-
-.radar-title strong,
-.radar-title span {
-  display: block;
-}
-
-.radar-title strong {
-  color: #0f172a;
-  font-size: 17px;
-}
-
-.radar-title span {
-  margin-top: 4px;
-  color: #64748b;
-  font-size: 12px;
-}
-
-.radar-chart {
-  width: 100%;
-  height: 360px;
-}
-
-.student-ability-map.compact .radar-chart {
-  height: 300px;
-}
-
-.radar-panel p {
-  margin: 0;
-  color: #475569;
-  line-height: 1.6;
-}
-
-.ability-card {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid #e5e7eb;
-  border-left: 5px solid #ef4444;
-  border-radius: 8px;
-  background: #fff;
-}
-
-.ability-card.progressing {
-  border-left-color: #ca8a04;
-}
-
-.ability-card.no-evidence {
-  border-left-color: #94a3b8;
-}
-
-.ability-card.mastered {
-  border-left-color: #16a34a;
-}
-
-.no-evidence-chip {
-  color: #64748b;
-  background: #f1f5f9;
-}
-
-.ability-card header {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.ability-card small {
-  color: #64748b;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.ability-card h3 {
-  margin: 4px 0 0;
-  color: #111827;
-  font-size: 17px;
-  line-height: 1.35;
-}
-
-.ability-card header b {
-  color: #111827;
-  font-size: 24px;
-}
-
-.ability-card p {
-  min-height: 42px;
-  margin: 0;
-  color: #64748b;
-  line-height: 1.5;
-}
-
-.delta-line {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #f1f5f9;
-}
-
-.delta-line strong {
-  font-size: 18px;
-}
-
-.delta-line.positive strong {
-  color: #15803d;
-}
-
-.delta-line.negative strong {
-  color: #b91c1c;
-}
-
-.delta-line span {
-  color: #475569;
-  line-height: 1.4;
-}
-
-.knowledge-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.knowledge-chips span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 6px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  line-height: 1.3;
-}
-
-.knowledge-chips b {
-  font-weight: 800;
-}
-
-.mastered-chip {
-  color: #14532d;
-  background: #dcfce7;
-}
-
-.progress-chip {
-  color: #713f12;
-  background: #fef3c7;
-}
-
-.weak-chip {
-  color: #7f1d1d;
-  background: #fee2e2;
-}
-
-.empty-chip {
-  color: #64748b;
-  background: #f1f5f9;
-}
-
+.student-ability-map { display: grid; gap: 16px; }
+.summary-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.summary-row div { min-height: 72px; padding: 14px; border: 1px solid #e5e7eb; border-radius: 8px; background: #f8fafc; }
+.summary-row strong { display: block; color: #111827; font-size: 26px; line-height: 1; }
+.summary-row span { display: block; margin-top: 8px; color: #64748b; }
+.ability-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.radar-comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 10px; }
+.radar-panel { display: grid; align-content: start; gap: 10px; padding: 16px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; }
+.true-radar-panel { border-color: #bbf7d0; background: #fbfffc; }
+.radar-title strong, .radar-title span { display: block; }
+.radar-title strong { color: #0f172a; font-size: 17px; }
+.radar-title span { margin-top: 4px; color: #64748b; font-size: 12px; line-height: 1.5; }
+.radar-chart { width: 100%; height: 360px; }
+.student-ability-map.compact .radar-chart { height: 300px; }
+.radar-panel p { margin: 0; color: #475569; line-height: 1.6; }
+.mode-hint { font-size: 12px; color: #64748b; }
+.bar-list { list-style: none; display: grid; gap: 11px; margin: 4px 0 0; padding: 0; }
+.bar-list li { display: grid; gap: 5px; }
+.bar-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #111827; }
+.bar-head b { color: #0f172a; }
+.dim-link { padding: 0; border: none; background: transparent; color: #1d4ed8; font-weight: 600; cursor: pointer; text-align: left; }
+.bar-track { height: 9px; overflow: hidden; border-radius: 999px; background: #e5e7eb; }
+.bar-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2563eb, #38bdf8); }
+.bar-list small { color: #64748b; font-size: 12px; }
+.dimension-explorer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; }
+.dimension-list { display: grid; gap: 7px; align-content: start; }
+.dimension-button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; cursor: pointer; text-align: left; }
+.dimension-button.active { border-color: #2563eb; box-shadow: 0 0 0 1px rgba(37, 99, 235, .25); }
+.dimension-button span { display: grid; gap: 3px; }
+.dimension-button strong { color: #0f172a; }
+.dimension-button small { color: #64748b; font-size: 12px; }
+.dim-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: #94a3b8; }
+.dim-dot.mastered { background: #16a34a; }
+.dim-dot.learning { background: #ca8a04; }
+.dim-dot.weak { background: #dc2626; }
+.dim-dot.unknown { background: #94a3b8; }
+.dimension-detail { padding: 14px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; }
+.detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.detail-head strong { display: block; color: #0f172a; font-size: 16px; }
+.detail-head span { display: block; margin-top: 3px; color: #64748b; font-size: 12px; }
+.dim-desc, .dim-node { margin: 8px 0 0; color: #475569; font-size: 13px; line-height: 1.6; }
+.dimension-detail h5 { margin: 12px 0 6px; color: #0f172a; font-size: 13px; }
+.kp-list { list-style: none; display: grid; gap: 7px; margin: 0; padding: 0; }
+.kp-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 7px; background: #f8fafc; }
+.kp-copy { display: grid; gap: 3px; min-width: 0; }
+.kp-copy strong { color: #111827; font-size: 13px; }
+.kp-copy span, .kp-copy small { color: #64748b; font-size: 12px; }
+.dim-empty { margin: 0; color: #64748b; font-size: 13px; }
+.ability-card { display: grid; align-content: start; gap: 12px; padding: 16px; border: 1px solid #e5e7eb; border-left: 5px solid #ef4444; border-radius: 8px; background: #fff; }
+.ability-card.progressing { border-left-color: #ca8a04; }
+.ability-card.no-evidence { border-left-color: #94a3b8; }
+.ability-card.mastered { border-left-color: #16a34a; }
+.no-evidence-chip { color: #64748b; background: #f1f5f9; }
+.ability-card header { display: flex; justify-content: space-between; gap: 12px; }
+.ability-card small { color: #64748b; font-size: 12px; font-weight: 800; }
+.ability-card h3 { margin: 4px 0 0; color: #111827; font-size: 17px; line-height: 1.35; }
+.ability-card header b { color: #111827; font-size: 20px; }
+.ability-card p { min-height: 42px; margin: 0; color: #64748b; line-height: 1.5; }
+.delta-line { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #f1f5f9; }
+.delta-line strong { font-size: 18px; }
+.delta-line.positive strong { color: #15803d; }
+.delta-line.negative strong { color: #b91c1c; }
+.delta-line span { color: #475569; line-height: 1.4; }
+.knowledge-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.knowledge-chips span { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 9px; border-radius: 999px; font-size: 12px; line-height: 1.3; }
+.knowledge-chips b { font-weight: 800; }
+.mastered-chip { color: #14532d; background: #dcfce7; }
+.progress-chip { color: #713f12; background: #fef3c7; }
+.weak-chip { color: #7f1d1d; background: #fee2e2; }
+.empty-chip { color: #64748b; background: #f1f5f9; }
 @media (max-width: 720px) {
-  .summary-row {
-    grid-template-columns: 1fr;
-  }
-
-  .radar-comparison {
-    grid-template-columns: 1fr;
-  }
+  .summary-row { grid-template-columns: 1fr; }
+  .radar-comparison { grid-template-columns: 1fr; }
+  .dimension-explorer { grid-template-columns: 1fr; }
 }
 </style>
