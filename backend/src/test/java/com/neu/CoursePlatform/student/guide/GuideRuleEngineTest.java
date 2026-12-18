@@ -1,0 +1,194 @@
+package com.neu.CoursePlatform.student.guide;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.neu.CoursePlatform.student.guide.service.GuideActionResolver;
+import com.neu.CoursePlatform.student.guide.service.GuideCandidateRanker;
+import com.neu.CoursePlatform.student.guide.service.GuideEvidenceAssembler;
+import org.junit.jupiter.api.Test;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class GuideRuleEngineTest {
+
+    private final GuideEvidenceAssembler assembler = new GuideEvidenceAssembler();
+    private final GuideCandidateRanker ranker = new GuideCandidateRanker();
+    private final GuideActionResolver resolver = new GuideActionResolver();
+
+    @Test
+    void sample7701BaseMatchesPriorityAndAction() {
+        JsonNode input = GuideTestFixtures.baseInput();
+        GuideModels.StudySnapshot study = GuideTestFixtures.study(input);
+        GuideModels.AssessmentSnapshot assessment = GuideTestFixtures.assessment(input);
+        OffsetDateTime at = GuideTestFixtures.at();
+
+        List<GuideModels.KpEvidence> evidences = assembler.assemble(study, assessment, at);
+        GuideModels.KpEvidence kp102 = find(evidences, "102");
+        assertNotNull(kp102);
+        assertEquals(57.5, kp102.priority(), 0.0001);
+        assertEquals(List.of("grade:82", "task:503", "video:701:120"), kp102.evidenceIds());
+
+        GuideModels.RankingResult ranking = ranker.rank(evidences, study, at);
+        assertNotNull(ranking.focus());
+        assertEquals("102", ranking.focus().evidence().kpId());
+
+        GuideModels.FocusRecommendation focus = resolver.resolve("rec-1", ranking.focus(), study, at, "rule", "mock");
+        assertEquals("102", focus.kpId());
+        assertEquals("列表切片", focus.kpName());
+        assertEquals("resource", focus.steps().get(0).type());
+        assertEquals("701", focus.steps().get(0).id());
+        assertEquals(120, focus.steps().get(0).startSec());
+        assertEquals(150, focus.steps().get(0).endSec());
+        assertNotNull(focus.steps().get(1));
+        assertEquals("drill", focus.steps().get(1).type());
+        assertNotNull(focus.alternative());
+        assertEquals("task", focus.alternative().type());
+        assertEquals("503", focus.alternative().taskNo());
+        assertTrue(focus.reason().contains("40%"));
+        assertTrue(focus.reason().contains("2 次"));
+    }
+
+    @Test
+    void sample7701AfterSubmitLowersPriorityTo475() {
+        JsonNode input = GuideTestFixtures.scenarioInput(1);
+        GuideModels.StudySnapshot study = GuideTestFixtures.study(input);
+        GuideModels.AssessmentSnapshot assessment = GuideTestFixtures.assessment(input);
+        List<GuideModels.KpEvidence> evidences = assembler.assemble(study, assessment, GuideTestFixtures.at());
+        GuideModels.KpEvidence kp102 = find(evidences, "102");
+        assertNotNull(kp102);
+        assertEquals(47.5, kp102.priority(), 0.0001);
+        assertFalse(kp102.evidenceIds().contains("task:503"));
+    }
+
+    @Test
+    void sample7702FocusesSuccessor103() {
+        JsonNode input = GuideTestFixtures.scenarioInput(2);
+        GuideModels.StudySnapshot study = GuideTestFixtures.study(input);
+        GuideModels.AssessmentSnapshot assessment = GuideTestFixtures.assessment(input);
+        GuideModels.RankingResult ranking = ranker.rank(assembler.assemble(study, assessment, GuideTestFixtures.at()),
+                study, GuideTestFixtures.at());
+        assertNotNull(ranking.focus());
+        assertEquals("103", ranking.focus().evidence().kpId());
+        assertEquals("new", ranking.focus().category());
+    }
+
+    @Test
+    void sample7703ColdStartStartsWith101() {
+        JsonNode input = GuideTestFixtures.scenarioInput(3);
+        GuideModels.StudySnapshot study = GuideTestFixtures.study(input);
+        GuideModels.AssessmentSnapshot assessment = GuideTestFixtures.assessment(input);
+        GuideModels.RankingResult ranking = ranker.rank(assembler.assemble(study, assessment, GuideTestFixtures.at()),
+                study, GuideTestFixtures.at());
+        assertNotNull(ranking.focus());
+        assertEquals("101", ranking.focus().evidence().kpId());
+        assertEquals("cold_start", ranking.focus().category());
+    }
+
+    @Test
+    void weakPrerequisiteIsPromotedBeforeTargetWithRelation() {
+        GuideModels.StudySnapshot study = new GuideModels.StudySnapshot("1", "g1", "e1",
+                List.of(new GuideModels.StudyNode("201", "先修", null, 3, true),
+                        new GuideModels.StudyNode("202", "目标", null, 3, true)),
+                List.of(new GuideModels.StudyEdge("201", "202", "prerequisite")),
+                List.of(), List.of(), List.of(), List.of(), List.of());
+        GuideModels.AssessmentSnapshot assessment = new GuideModels.AssessmentSnapshot("1", "v1", List.of(),
+                List.of(), List.of(new GuideModels.KpScoreRecord("201", "先修", 59.0, 3, null, null, "test"),
+                new GuideModels.KpScoreRecord("202", "目标", 20.0, 3, null, null, "test")),
+                "test", "ok", null, null);
+        OffsetDateTime at = GuideTestFixtures.at();
+        GuideModels.RankingResult ranking = ranker.rank(assembler.assemble(study, assessment, at), study, at);
+        assertNotNull(ranking.focus());
+        assertEquals("201", ranking.focus().evidence().kpId());
+        assertEquals("目标", ranking.focus().relationTargetName());
+        assertEquals(2, ranking.candidates().size());
+    }
+
+    @Test
+    void prerequisiteCycleDoesNotLoop() {
+        GuideModels.StudySnapshot study = new GuideModels.StudySnapshot("1", "g1", "e1",
+                List.of(new GuideModels.StudyNode("301", "甲", 40, 3, true),
+                        new GuideModels.StudyNode("302", "乙", 50, 3, true)),
+                List.of(new GuideModels.StudyEdge("301", "302", "prerequisite"),
+                        new GuideModels.StudyEdge("302", "301", "prerequisite")),
+                List.of(), List.of(), List.of(), List.of(), List.of());
+        GuideModels.AssessmentSnapshot assessment = new GuideModels.AssessmentSnapshot("1", "v1", List.of(),
+                List.of(), List.of(), "test", "ok", null, null);
+        OffsetDateTime at = GuideTestFixtures.at();
+        GuideModels.RankingResult ranking = ranker.rank(assembler.assemble(study, assessment, at), study, at);
+        assertNotNull(ranking.focus());
+        assertTrue(List.of("301", "302").contains(ranking.focus().evidence().kpId()));
+    }
+
+    @Test
+    void recentSuccessfulDrillSuppressesVideoAndReturnsToNode() {
+        JsonNode input = GuideTestFixtures.baseInput();
+        GuideModels.StudySnapshot base = GuideTestFixtures.study(input);
+        GuideModels.StudySnapshot withDrill = new GuideModels.StudySnapshot(base.courseCode(), base.graphVersion(),
+                base.evidenceVersion(), base.nodes(), base.edges(), base.abilities(), base.resources(), base.tasks(),
+                base.behavior(), List.of(new GuideModels.StudyDrill("D9", "102", "R7", "N4", 2, 3,
+                "2026-12-18T12:06:00+08:00", 55, 58)));
+        GuideModels.AssessmentSnapshot assessment = GuideTestFixtures.assessment(input);
+        OffsetDateTime at = GuideTestFixtures.at();
+        GuideModels.RankingResult ranking = ranker.rank(assembler.assemble(withDrill, assessment, at), withDrill, at);
+        GuideModels.FocusRecommendation focus = resolver.resolve("r", ranking.focus(), withDrill, at, "rule", "mock");
+        assertEquals("map", focus.steps().get(0).type());
+        assertTrue(focus.steps().stream().noneMatch(s -> "resource".equals(s.type())));
+        assertTrue(focus.reason().contains("已练达标"));
+    }
+
+    @Test
+    void weakRecentDrillDoesNotSuppressVideo() {
+        JsonNode input = GuideTestFixtures.baseInput();
+        GuideModels.StudySnapshot base = GuideTestFixtures.study(input);
+        GuideModels.StudySnapshot withDrill = new GuideModels.StudySnapshot(base.courseCode(), base.graphVersion(),
+                base.evidenceVersion(), base.nodes(), base.edges(), base.abilities(), base.resources(), base.tasks(),
+                base.behavior(), List.of(new GuideModels.StudyDrill("D8", "102", "R7", "N4", 1, 3,
+                "2026-12-18T11:00:00+08:00", 55, 55)));
+        GuideModels.AssessmentSnapshot assessment = GuideTestFixtures.assessment(input);
+        OffsetDateTime at = GuideTestFixtures.at();
+        GuideModels.RankingResult ranking = ranker.rank(assembler.assemble(withDrill, assessment, at), withDrill, at);
+        GuideModels.FocusRecommendation focus = resolver.resolve("r", ranking.focus(), withDrill, at, "rule", "mock");
+        assertEquals("resource", focus.steps().get(0).type());
+    }
+
+    @Test
+    void unavailableResourceFilteredAndMissingBehaviorIsNullNotZero() {
+        JsonNode input = GuideTestFixtures.baseInput();
+        GuideModels.StudySnapshot base = GuideTestFixtures.study(input);
+        GuideModels.StudySnapshot modified = new GuideModels.StudySnapshot(base.courseCode(), base.graphVersion(),
+                base.evidenceVersion(), base.nodes(), base.edges(), base.abilities(),
+                List.of(new GuideModels.StudyResource("upload", "701", "切片右边界", "video", List.of("102"),
+                        120, 150, base.resources().get(0).segments(), false)),
+                base.tasks(), null, base.recentDrills());
+        GuideModels.AssessmentSnapshot assessment = GuideTestFixtures.assessment(input);
+        OffsetDateTime at = GuideTestFixtures.at();
+        List<GuideModels.KpEvidence> evidences = assembler.assemble(modified, assessment, at);
+        GuideModels.KpEvidence kp102 = find(evidences, "102");
+        assertNotNull(kp102);
+        assertNull(kp102.r());
+        assertFalse(kp102.behaviorCaptured());
+        GuideModels.RankingResult ranking = ranker.rank(evidences, modified, at);
+        GuideModels.FocusRecommendation focus = resolver.resolve("r", ranking.focus(), modified, at, "rule", "mock");
+        assertTrue(focus.steps().stream().noneMatch(s -> "resource".equals(s.type())));
+    }
+
+    @Test
+    void replayFactorUsesMaxAndCapsAtOne() {
+        GuideModels.StudyBehavior b1 = new GuideModels.StudyBehavior("102", "video", "701", 1, 20, 1, 1, 0, 10);
+        GuideModels.StudyBehavior b2 = new GuideModels.StudyBehavior("102", "doc", "702", null, null, null, null, 9, null);
+        assertEquals(0.5, assembler.replayFactor(b1), 0.0001);
+        assertEquals(1.0, assembler.replayFactor(b2), 0.0001);
+        GuideModels.StudyBehavior noReplay = new GuideModels.StudyBehavior("102", "upload", "701", 1, 20, 5, 0, null, null);
+        assertEquals(0.0, assembler.replayFactor(noReplay), 0.0001);
+    }
+
+    private GuideModels.KpEvidence find(List<GuideModels.KpEvidence> list, String kpId) {
+        return list.stream().filter(e -> kpId.equals(e.kpId())).findFirst().orElse(null);
+    }
+}

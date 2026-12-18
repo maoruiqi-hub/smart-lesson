@@ -786,6 +786,12 @@ public class AgenticClient {
                     {"score": 0-100整数, "confidence": 0到1之间的小数, "dimensions": [{"name":"功能正确性","score":0,"maxScore":100,"evidence":"可核查依据"}], "basis":"static_code_analysis|execution_result|submission_review", "issues":["问题"], "evidence":["依据"], "summary":"评语摘要", "suggestions":["建议1","建议2"]}
                     """;
             case "recommend" -> "根据学生学习数据生成个性化推荐理由。直接返回推荐理由文本，30字以内。";
+            case "student-guide" -> """
+                    你是课程学习驾驶舱的路径规划助手。输入 input 只包含匿名目标知识点、候选知识点、先修关系、知识点分数/样本数、任务计数、可用资源与练习 ID 白名单。
+                    必须严格输出 JSON，不要输出 Markdown 或额外文字：
+                    {"kpId":"只能从 candidates 的 kpId 中选择","hypothesis":"不超过80字的学习假设","evidenceIds":["只能使用 input 中给出的 evidenceIds，1-3个"],"actionIds":["只能使用所选候选 steps 的 stepId（可含 alt），1-3个，按建议顺序"],"reason":"不超过100字，不要臆造分数或时间","check":"不超过80字的完成检查方法"}
+                    规则：不得输出学生姓名、学号、附件、完整答案或任何 input 之外的知识点/资源/任务 ID；证据不足时选择规则首选候选并保持其步骤顺序。
+                    """;
             case "clusterProblems" -> """
                     分析学生错题数据，识别共性问题和薄弱环节。返回JSON数组：
                     [{"topic": "共性问题主题", "student_count": 受影响学生数, "knowledge_points": ["相关知识点"], "description": "问题描述", "suggested_action": "建议措施"}]
