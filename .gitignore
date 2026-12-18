@@ -1,75 +1,55 @@
-# Dependencies
-node_modules/
-__pycache__/
-*.pyc
-.venv/
-venv/
+# 操作系统
+Thumbs.db
+Desktop.ini
+.DS_Store
 
-# IDE
+# IDE / 编辑器
 .idea/
 .vscode/
 *.swp
 *.swo
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Claude
-CLAUDE.md
-
-# Env
-.env
-.env.local
-.env.*.local
-backend/lib/
-
-# Build
-dist/
-build/
-*.log
-target/
-
-# Test coverage
-frontend/coverage/
-backend/target/
-
-# Backend IDE
 .classpath
 .factorypath
 .project
 .settings/
 
-# Temp / cache
-.codex_tmp_*/
-.cache/
+# Office 临时文件
+~$*
+.~lock.*
 
-# Presentation & personal materials (keep out of public repo)
-*.pptx
-*.pdf
-*.docx
-*.doc
-
-# Screenshots & output (keep out of public repo)
-output/
-screenshots/
-幻灯片*.PNG
-
-# Legacy / backup
-Practical-training-master/
-MyApplication1/
-
-# Demo content (large files, not source code)
-resource/LessonResource/
-
-# Third-party reference assets
-**/slay-spire-reference/
-
-# JAR / build artifacts
+# 依赖与构建产物
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+target/
+backend/lib/
+backend/target/
+frontend/coverage/
 *.class
 *.jar
 *.war
+*.log
+
+# 本地环境变量与密钥
+.env
+.env.local
+.env.*.local
 pkcs11.txt
 
-# Personal directories (keep out of public repo)
-specs/毛瑞琪/
+# 临时 / 缓存
+.cache/
+.codex_tmp_*/
+_tmp_*/
+
+# 演示与大型资源
+resource/LessonResource/
+**/slay-spire-reference/
+Practical-training-master/
+MyApplication1/
+
+# 个人 AI 配置
+CLAUDE.md

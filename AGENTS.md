@@ -14,15 +14,14 @@ AI智慧课程平台（AI Smart Course Platform）— 教育管理及学习辅�
 
 ## 目录结构
 
-- `specs/` - 规格文档（需求分析与实施计划，SDD 唯一事实源）
-- `docs/` - 设计文档（架构设计、接口契约、部署方案）
+- `docs/` - 本学期课程实训文档（T1~T12 阶段文档）
+- `archive/` - 上学期 Practical-training 文档归档（旧 specs/、docs/、references/ 等）
 - `frontend/` - Vue 3 前端
 - `backend/` - Spring Boot 后端
 - `harmonyOS/` - HarmonyOS 爬塔游戏 App
 - `agentic/` - AI Agent 服务（预留）
 - `resource/` - 教学资源与示例课程
 - `scripts/` - 数据种子脚本与工具
-- `references/` - 参考文档与迭代日志
 
 ## 许可证
 
