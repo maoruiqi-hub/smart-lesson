@@ -39,7 +39,28 @@ export function rememberCourse(course, user = getCurrentUser()) {
   if (user.role === 'student') localStorage.setItem('courseStudentNo', getStudentId(user))
 }
 
+// Keep display names for deep links without changing the selected course or clearing a run.
+export function cacheCourseNames(courses) {
+  if (!Array.isArray(courses)) return
+  const names = courses.map(course => [String(course.courseCode), course.courseName])
+  try {
+    sessionStorage.setItem('academyCourses', JSON.stringify({ student: getStudentId(), names }))
+  } catch { /* A display cache must not interrupt login or course selection. */ }
+}
+
+export function courseLabel(id) {
+  if (!id) return ''
+  if (id === localStorage.getItem('courseId') && localStorage.getItem('courseName')) return localStorage.getItem('courseName')
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('academyCourses'))
+    const name = saved?.student === getStudentId() && new Map(saved.names).get(id)
+    if (name) return name
+  } catch { /* Storage may be unavailable. */ }
+  return '课程 ' + id
+}
+
 export function clearIdentity() {
+  sessionStorage.removeItem?.('academyCourses')
   clearCourse()
   localStorage.removeItem('user')
 }

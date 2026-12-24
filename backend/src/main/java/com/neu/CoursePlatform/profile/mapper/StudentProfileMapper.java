@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Select;
 public interface StudentProfileMapper extends BaseMapper<StudentProfile> {
     @Select("""
             SELECT * FROM student_profile
-            WHERE student_no = #{studentNo} AND course_code = #{courseCode}
+            WHERE student_no = CAST(#{studentNo} AS VARCHAR(64)) AND course_code = CAST(#{courseCode} AS VARCHAR(64))
             FOR UPDATE
             """)
     StudentProfile lockForUpdate(@Param("studentNo") Integer studentNo,

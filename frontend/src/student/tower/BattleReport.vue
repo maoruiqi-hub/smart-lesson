@@ -1,44 +1,69 @@
 <template>
-  <div class="quest-panel glass">
-    <div class="spread">
-      <span class="eyebrow">{{ report.review ? '复习记录' : '战报' }} · {{ report.title }}</span
-      ><small>{{ new Date(report.time).toLocaleString() }}</small>
-    </div>
-    <h1>{{ report.result }}</h1>
-    <div class="tray">
-      <div class="spread">
-        <span>答对 {{ report.correct }} / {{ report.turns.length || report.total }} 题</span
-        ><strong>金币 +{{ report.gold }}　生命变化 {{ report.hp > 0 ? '+' : '' }}{{ report.hp }}</strong>
-      </div>
-      <p v-if="report.turns.length && report.turns.length < report.total">
-        本场共 {{ report.total }} 题，未答的题目不计入正确率。
-      </p>
-    </div>
-    <details v-for="(turn, i) of report.turns" :key="i" :open="!turn.correct">
-      <summary>
-        {{ i + 1 }}　<span v-if="report.result.includes('专项')" :class="{ red: !turn.correct }">{{
-          turn.correct ? '答对' : '答错'
-        }}</span
-        ><em v-else-if="turn.correct">{{
-          turn.damage ? '命中 ' + turn.damage : '追击成功 · 生命 +' + turn.healed
-        }}</em
-        ><span v-else class="red">失误 −{{ turn.lost }} 体力</span>　{{ turn.question.stem }}
-      </summary>
-      <p v-for="(opt, j) in parseQuestionOptions(turn.question.options)" :key="j">
-        {{ letter(j) }}　{{ opt }}
-      </p>
-      <p>
-        作答 {{ String(turn.answer) }}　正确答案 {{ turn.solution }}　掌握度 {{ turn.masteryBefore }} →
-        {{ turn.masteryAfter }}
-      </p>
-      <button class="link" @click="emit('learn', turn.question.kpId)">复习知识点 ›</button>
+  <section class="report" aria-live="polite">
+    <p v-if="loading && !report">正在读取战报…</p>
+    <p v-else-if="!report">战报暂不可用，结算已保存。 <button @click="load">重试战报</button></p>
+    <details v-else>
+      <summary>回合战报 · 造成伤害 {{ report.dealt }}　护盾抵消 {{ report.absorbed }}　体力消耗 {{ report.taken }}</summary>
+      <ol>
+        <li v-for="turn in report.turns" :key="turn.turnIndex">
+          {{ turn.stem }} · {{ turn.correct ? '正确' : '错误' }}
+          <div>你的答案 {{ turn.answer.join('、') }}　正确答案 {{ turn.correctOptionIds.join('、') }}</div>
+        </li>
+      </ol>
     </details>
-    <slot />
-  </div>
+    <template v-if="report">
+      <p v-if="report.ai?.status==='success'">AI 复盘 · {{ report.ai.summary }} {{ report.ai.action }}</p>
+      <p v-else-if="report.ai?.status==='pending' && !paused">AI 复盘生成中，可随时返回地图。</p>
+      <p v-else-if="paused || report.ai?.status==='failed'">AI 复盘暂不可用。
+        <button :disabled="loading" @click="retry">重新查询</button>
+      </p>
+    </template>
+  </section>
 </template>
+
 <script setup>
-import { parseQuestionOptions } from '../../utils/answerMatcher'
-import { letter } from './rooms'
-defineProps({ report: Object })
-const emit = defineEmits(['learn'])
+import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { battleReport } from './api'
+import { getStudentId } from '../../utils/authContext'
+
+const props = defineProps({run:Object,evaluationId:String})
+const student = getStudentId()
+const report = ref(null)
+const loading = ref(true)
+const controller = new AbortController()
+let timer, attempts=0
+const paused=ref(false)
+function retry() {
+  attempts=0
+  paused.value=false
+  load()
+}
+async function load() {
+  loading.value = true
+  paused.value = false
+  try {
+    const {data} = await battleReport(student, props.run, props.evaluationId, controller.signal)
+    if (data.code === 200 && data.data?.evaluationId === props.evaluationId && getStudentId() === student) {
+      report.value = data.data
+      if (data.data.ai?.status==='pending' && !controller.signal.aborted) {
+        if (++attempts<12) timer=setTimeout(load,2500)
+        else paused.value=true
+      }
+    } else paused.value=true
+  } catch {
+    paused.value = true
+  } finally { loading.value = false }
+}
+onMounted(load)
+onBeforeUnmount(()=>{
+  clearTimeout(timer)
+  controller.abort()
+})
 </script>
+
+<style scoped>
+.report {margin:10px 0;padding:10px 14px;background:#edf7fc;border-radius:12px}
+p {margin:0}
+summary {cursor:pointer;color:var(--blue)}
+li {margin-top:10px}
+</style>

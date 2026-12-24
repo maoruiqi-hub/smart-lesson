@@ -101,8 +101,8 @@ import { useGuideData } from '../guide/useGuideData'
 import { sortUrgentTasks, normalizeTrend, buildTaskCountsView } from '../guide/model'
 import { resolveStepLocation } from '../guide/destinations'
 import { destination } from '../tower/navigation'
-import { sendAction, previewRoute } from '../tower/api'
-import { uid, unwrap } from '../study/api'
+import { battleAction, newActionId, previewRoute } from '../tower/api'
+import { unwrap } from '../study/api'
 import { roomTitle } from '../tower/rooms'
 import CampHeader from './CampHeader.vue'
 import CampDialog from './CampDialog.vue'
@@ -127,7 +127,30 @@ const {
 const preview = ref(null)
 const panel = ref(''),
   busy = ref(false),
-  game = computed(() => run.value?.game),
+  game = computed(() => {
+    const b = run.value?.battle
+    if (!b) return null
+    const powers = Object.values(b.shields || {})
+    const activeFight = ['answering', 'bonus'].includes(b.phase)
+    return {
+      hp: b.life,
+      gold: b.coins,
+      streak: b.winStreak || 0,
+      revision: b.revision,
+      section: run.value?.version || 1,
+      inventory: {
+        light: powers.filter((v) => v <= 8).length,
+        strong: powers.filter((v) => v > 8).length,
+        potion: b.potions || 0,
+      },
+      shields: [],
+      fight: activeFight
+        ? { nodeId: b.nodeId, index: Math.max(0, (b.turnIndex || 1) - 1), total: b.total || 0 }
+        : null,
+      training: b.phase === 'drill',
+      nextSection: false,
+    }
+  }),
   ended = computed(() => !!run.value && run.value.status !== 'active')
 const node = computed(() =>
   run.value?.nodes?.find((n) => n.nodeId === (game.value?.fight?.nodeId || run.value.currentNodeId))
@@ -189,16 +212,19 @@ async function respond(event) {
   if (event === 'skip') await loadHome()
 }
 async function potion() {
-  if (busy.value) return
+  if (busy.value || !run.value?.battle) return
   busy.value = true
   try {
-    run.value = await unwrap(
-      sendAction(student, courseId, run.value.runId, {
-        actionId: uid(),
-        type: 'potion',
-        revision: game.value.revision,
+    const targetNode = run.value.currentNodeId || run.value.nodes?.[0]?.nodeId
+    await unwrap(
+      battleAction(student, run.value, 'actions', {
+        nodeId: targetNode,
+        choice: 'use',
+        actionId: newActionId(),
+        revision: run.value.battle.revision,
       })
     )
+    await loadHome()
   } catch (e) {
     ElMessage.warning(e.message)
     await loadHome()

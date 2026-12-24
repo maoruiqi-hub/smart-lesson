@@ -58,22 +58,28 @@ public class TowerStudyReader {
 
     // Keep IDs server-side. The battle service freezes the selected subset at entry.
     Map<String,List<String>> candidates(String student, String course) {
+        return ranked(student,course).byPoint();
+    }
+
+    record Candidates(Map<String,List<String>> byPoint, Map<String,Integer> priority) {}
+
+    Candidates ranked(String student, String course) {
+        var priority = new HashMap<String,Integer>();
         Map<String,List<String>> result = new LinkedHashMap<>();
         db.query("""
-            select q.knowledge_point_id,q.question_id from question q
+            select q.knowledge_point_id,q.question_id,coalesce(e.seen,0) from question q
             left join (
                 select question_id, max(case when correct=false then 2 else 1 end) as seen
                 from learning_answer_evidence where student_no=? and course_code=? group by question_id
             ) e on e.question_id=q.question_id
             where q.course_code=? and q.type in ('single','multi') and q.knowledge_point_id is not null
-            and not exists(select 1 from task_question t where t.question_id=q.question_id)
-            and not exists(select 1 from exam_question x where x.question_id=q.question_id)
             and trim(q.stem)<>'' and trim(q.answer)<>'' and trim(q.options)<>'' and trim(q.options)<>'[]'
             order by q.knowledge_point_id,coalesce(e.seen,0),q.question_id
-            """, (org.springframework.jdbc.core.RowCallbackHandler) r ->
-                result.computeIfAbsent(r.getString(1), key -> new ArrayList<>()).add(r.getString(2)),
-                student,course,course);
-        return result;
+            """, (org.springframework.jdbc.core.RowCallbackHandler) r -> {
+                result.computeIfAbsent(r.getString(1), key -> new ArrayList<>()).add(r.getString(2));
+                priority.put(r.getString(2),r.getInt(3));
+            }, student,course,course);
+        return new Candidates(result,priority);
     }
 
     Map<String,Integer> counts(String student, String course) {

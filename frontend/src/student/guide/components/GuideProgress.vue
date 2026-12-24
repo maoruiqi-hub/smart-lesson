@@ -5,7 +5,7 @@
         <p class="kicker">PROGRESS · 学习进度</p>
         <h2>课程推进与远征</h2>
       </div>
-      <el-button v-if="latestRun?.game" size="small" @click="$emit('navigate', { name: 'TowerMap', query: { courseId, view: 'history', from: 'progress' } })">历次战报</el-button>
+      <el-button v-if="latestRun?.battle || latestRun?.game" size="small" @click="$emit('navigate', { name: 'TowerMap', query: { courseId, from: 'progress' } })">查看塔图</el-button>
       <el-button size="small" type="warning" plain @click="$emit('navigate', towerLocation)">
         {{ runActive ? `继续第 ${currentNodeNumber} 关` : '开始本次远征' }}
       </el-button>

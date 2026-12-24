@@ -10,6 +10,15 @@ public record DrillEligibility(String studentNo, String courseCode, String runId
     public enum Award { NONE, SHIELD, SKIP_ELITE }
 
     public Award evaluate(JsonNode receipt, OffsetDateTime now, boolean consumed) {
+        if (!valid(receipt,now,consumed)) return Award.NONE;
+        return switch (receipt.path("correctCount").asInt()) {
+            case 2 -> Award.SHIELD;
+            case 3 -> Award.SKIP_ELITE;
+            default -> Award.NONE;
+        };
+    }
+
+    public boolean valid(JsonNode receipt, OffsetDateTime now, boolean consumed) {
         if (receipt == null || consumed || receipt.path("attemptId").asText("").isBlank()
                 || !studentNo.equals(receipt.path("studentNo").textValue())
                 || !courseCode.equals(receipt.path("courseCode").textValue())
@@ -17,17 +26,14 @@ public record DrillEligibility(String studentNo, String courseCode, String runId
                 || !nodeId.equals(receipt.path("nodeId").textValue())
                 || !kpId.equals(receipt.path("kpId").textValue())
                 || !receipt.path("total").isInt() || receipt.path("total").asInt() != 3
-                || !receipt.path("correctCount").isInt()) return Award.NONE;
+                || !receipt.path("correctCount").isInt()) return false;
         try {
             var finished = OffsetDateTime.parse(receipt.path("finishedAt").asText(""));
-            if (!finished.isAfter(after) || finished.isAfter(now)) return Award.NONE;
+            if (!finished.isAfter(after) || finished.isAfter(now)) return false;
         } catch (DateTimeParseException invalid) {
-            return Award.NONE;
+            return false;
         }
-        return switch (receipt.path("correctCount").asInt()) {
-            case 2 -> Award.SHIELD;
-            case 3 -> Award.SKIP_ELITE;
-            default -> Award.NONE;
-        };
+        int score = receipt.path("correctCount").asInt();
+        return score >= 0 && score <= 3;
     }
 }

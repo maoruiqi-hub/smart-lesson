@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
-import { readRun, studyGraph, masteryState } from './model'
+import { battleProgress, readRun, studyGraph, masteryState } from './model'
 
 const {base, graphCase} = JSON.parse(readFileSync('../docs/02-需求与规划/T6-2三人分工/联调样例与预期结果.json','utf8'))
 it('实际读档与图谱区分进度和掌握度', () => {
@@ -28,4 +28,30 @@ it('同知识点优先可打战斗，旧局地址不覆盖当前进度', () => {
   ] }
   expect(readRun(run,'1',{kpId:'102'}).selected.nodeId).toBe('N4')
   expect(readRun(run,'1',{runId:'R6',nodeId:'S'}).selected.nodeId).toBe('N4')
+})
+
+it('撤退后返回可重试的事件房，显式定位仍优先', () => {
+  const run = { ...base.latestRun, currentNodeId:'elite', nodes:[
+    {nodeId:'other',roomType:'battle',status:'available'},
+    {nodeId:'event',roomType:'event',boundEliteId:'elite',status:'failed',kpId:'102'},
+    {nodeId:'elite',roomType:'elite',status:'locked',kpId:'102'}
+  ] }
+  expect(readRun(run,'1').selected.nodeId).toBe('event')
+  expect(readRun(run,'1',{nodeId:'other'}).selected.nodeId).toBe('other')
+  run.nodes[1].status = 'cleared'
+  expect(readRun(run,'1').selected.nodeId).toBe('elite')
+})
+
+it('地图和整局进度只计算必经战，跳过的精英算通关', () => {
+  const nodes = [
+    { roomType:'event', enemyHp:0, status:'cleared' },
+    { roomType:'elite', enemyHp:42, status:'cleared' },
+    { roomType:'shop', optional:true, status:'available' },
+    { roomType:'rest', optional:true, status:'available' },
+    { roomType:'boss', enemyHp:54, status:'failed' }
+  ]
+  expect(battleProgress(nodes).required).toHaveLength(2)
+  expect(battleProgress(nodes).cleared).toBe(1)
+  nodes[4].status = 'cleared'
+  expect(battleProgress(nodes).cleared).toBe(2)
 })

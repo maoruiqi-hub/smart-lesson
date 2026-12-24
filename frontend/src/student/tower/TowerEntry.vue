@@ -1,494 +1,165 @@
 <template>
-  <LegacyMap v-if="legacy" :initial-node="run.selected?.nodeId" />
-  <div v-else class="ember" :class="scene">
-    <div class="backdrop" :style="{ '--art': `var(--${art})` }" />
-    <div class="ember-screen">
-      <CampHeader v-if="!immersive" :game="game" :course-name="courseName" @show="panel = $event" />
-      <div v-if="loading || error || !game" class="glass quest-panel">
-        <small>{{ courseName }}　·　知识之塔</small>
-        <h1>{{ loading ? '读取进度…' : error ? '读取失败' : run ? '旧版试炼' : '开启新的试炼' }}</h1>
-        <template v-if="error"
-          ><p role="alert">{{ error }}</p>
-          <button class="btn" @click="load">重试</button></template
-        >
+  <template v-if="legacy">
+    <button class="legacy-back" @click="setLegacy(false)">返回试炼入口</button>
+    <LegacyMap :initial-node="run.selected?.nodeId" />
+  </template>
+  <GameLayout v-else>
+    <BattleRoom v-if="!loading && !error && run?.battle && run.battle.phase !== 'map' && !overview"
+      :run="run" @refresh="load" @close="showOverview" />
+    <RouteMap v-else-if="!loading && !error && active && run.rulesVersion"
+      :run="run" :course-name="courseName" :notice="notice" @refresh="load" />
+    <main v-else class="archive">
+      <article class="panel">
+        <small class="eyebrow">{{ courseName }}　/　学院试炼</small>
+        <h1 aria-live="polite">{{ loading ? '正在读取进度…' : error ? '无法读取进度' : !run ? '开始新的试炼' : active ? '继续旧版试炼' : run.status==='failed' ? '生命值已耗尽' : '本局已结束' }}</h1>
+        <p v-if="error" class="message" role="alert">{{ error }}</p>
         <template v-else-if="!loading">
-          <p v-if="run">
-            已完成 {{ run.nodes.filter((n) => n.status === 'cleared').length }} /
-            {{ run.nodes.length }} 个节点。旧版保留关卡进度，未保存的作答无法恢复。
-          </p>
-          <p v-else>
-            每局 100 生命。根据先修关系和学习进度生成路线，途中可随时回营地。确认开局后才会创建存档。
-          </p>
-          <p v-if="preview?.battles">
-            预计从「{{ preview.first }}」出发，本章有 {{ preview.battles }} 场挑战，包含首领战。
-          </p>
-          <p v-else-if="preview">
-            {{
-              preview.warnings.length
-                ? '当前课程暂缺可挑战的练习题，请先查看资料。'
-                : '已掌握当前知识点。可从知识地图选择目标重新挑战。'
-            }}
-          </p>
-          <button v-if="run && active" class="primary" @click="legacy = true">打开旧局地图</button>
-          <button v-for="r of run?.pendingRewards" :key="r.nodeId" class="btn" @click="openReward(r.nodeId)">
-            查看待领奖励
-          </button>
-          <button
-            v-for="opt of reward?.options"
-            :key="opt.optionId"
-            class="btn"
-            :disabled="busy"
-            @click="claim(opt)"
-          >
-            {{ opt.title }} · {{ opt.description }}
-          </button>
-          <button
-            v-if="!run?.pendingRewards?.length && preview?.battles !== 0"
-            :disabled="busy"
-            class="primary"
-            @click="active ? (panel = 'legacy') : start()"
-          >
-            {{ active ? '归档旧局并开启新版' : '确认开启试炼' }}
-          </button>
-          <p v-if="notice" role="alert">{{ notice }}</p>
-          <button class="link" @click="home">回营地</button
-          ><button class="link" @click="go('graph')">知识地图</button>
+          <p v-if="notice" class="message" role="status">{{ notice }}</p>
+          <template v-if="run">
+            <p v-if="run.status==='failed' && run.rulesVersion">从第一关重新开始，金币、护盾和恢复道具清零，保留学习与错题记录。</p>
+            <GameStatus v-if="run.battle" :life="run.battle.life" :coins="run.battle.coins" />
+            <p v-if="run.rulesVersion">必经战已完成 {{ progress.cleared }} / {{ progress.required.length }}</p>
+            <p v-else>已完成 {{ run.nodes.filter(n => n.status === 'cleared').length }} / {{ run.nodes.length }} 个节点</p>
+            <template v-if="!run.rulesVersion">
+              <div v-if="run.selected" class="focus">
+                <small>{{ run.selected.nodeId }} · {{ rooms[run.selected.roomType] || '试炼' }}</small>
+                <h2>{{ run.selected.kpName || run.selected.kpId || '旧局节点' }}</h2>
+                {{ states[run.selected.status] || '暂不可用' }}
+              </div>
+              <p v-if="active">{{ run.nodes.length ? '旧版存档保留关卡进度，未提交的作答无法恢复。' : '这份存档缺少节点，请返回平台或联系教师。' }}</p>
+              <section v-for="reward in run.pendingRewards" :key="reward.nodeId">
+                <button :disabled="busy" @click="openReward(reward.nodeId)">查看待领奖励 · {{ reward.nodeId }}</button>
+              </section>
+              <div v-if="rewardPanel">
+                <p>选择一项旧局奖励</p>
+                <button v-for="option in rewardPanel.options" :key="option.optionId" :disabled="busy" @click="claim(option)">
+                  {{ option.title }} · {{ option.description }}
+                </button>
+              </div>
+            </template>
+          </template>
+          <p v-else>在地图上选择路线，挑战沿途的知识点。每次出牌后，试炼进度会自动保存。</p>
         </template>
-      </div>
-      <Encounter
-        v-else-if="immersive"
-        :node="node"
-        :game="game"
-        :busy="busy"
-        :modal="panel"
-        @back="page = 'tower'"
-        @pause="panel = 'pause'"
-        @help="panel = 'help'"
-        @path="path"
-        @act="act"
-      />
-      <form v-else-if="game.training && !reading" class="glass quest-panel" @submit.prevent="submit">
-        <div class="spread">
-          <h2>{{ node.kpName }} · 备战专项</h2>
-          <button type="button" class="link" @click="home">回营地</button>
+        <div class="actions">
+          <button v-if="error" class="primary" @click="load">重新读取</button>
+          <button v-else-if="!loading && active && !run.rulesVersion && run.nodes.length" class="primary" :disabled="busy" @click="setLegacy(true)">打开旧局地图</button>
+          <button v-else-if="!loading && !active && !run?.pendingRewards.length" class="primary" :disabled="busy" @click="start">{{ busy ? '正在开启…' : run?.status==='failed' ? '从第一关重开' : '确认开启试炼' }}</button>
+          <router-link v-if="!busy" class="exit" :to="{name:'DataCenter',query:{courseId:course}}">返回平台</router-link>
+          <router-link v-if="error" class="exit" :to="{name:'CourseList'}">切换课程</router-link>
         </div>
-        <small
-          >全对通过，答对两题获得专项盾。有效至
-          {{ new Date(game.training.expiresAt).toLocaleTimeString() }}。</small
-        >
-        <div v-for="(q, i) of game.training.questions" :key="q.questionId" class="tray">
-          <h3>{{ i + 1 }}. {{ q.stem }}</h3>
-          <input
-            v-if="q.type === 'fill'"
-            v-model.trim="answers[q.questionId]"
-            required
-            maxlength="500"
-            placeholder="填写答案"
-          />
-          <label v-for="(opt, j) of parseQuestionOptions(q.options)" :key="j"
-            ><input
-              v-if="q.type === 'multi'"
-              type="checkbox"
-              v-model="answers[q.questionId]"
-              :value="letter(j)"
-            /><input
-              v-else
-              type="radio"
-              :name="q.questionId"
-              v-model="answers[q.questionId]"
-              :value="letter(j)"
-              required
-            />
-            {{ letter(j) }}　{{ opt }}</label
-          >
-        </div>
-        <button class="primary" :disabled="busy">提交三题</button
-        ><button type="button" class="link" @click="panel = 'forfeit'">放弃专项</button>
-      </form>
-      <BattleReport v-else-if="page === 'report' && report" :report="report" @learn="learn">
-        <p v-if="!active && report.id === game.reports[0]?.id">
-          {{ run.status === 'failed' ? '生命已耗尽' : '已登顶' }}。本局共完成
-          {{
-            game.reports.filter((r) => r.won && !r.review).length
-          }}
-          场挑战。新局会重置金币与道具，保留学习进度和战报。
-        </p>
-        <button v-if="game.fight || game.training" class="primary" @click="backMap">继续当前挑战</button>
-        <button v-else-if="active" class="primary" @click="backMap">
-          {{ game.nextSection ? '查看下一章' : '返回塔图' }}</button
-        ><button v-else class="primary" @click="panel = 'restart'">开启新局</button>
-        <div class="spread">
-          <button class="link" @click="reviewMistakes">查看错题本</button
-          ><button class="link" @click="history">历次战报</button
-          ><button class="link" @click="home">回营地</button>
-        </div>
-      </BattleReport>
-      <div v-else-if="page === 'history'" class="glass quest-panel">
-        <div class="spread">
-          <h2>历次战报</h2>
-          <button class="link" @click="route.query.from === 'progress' ? go('progress') : backMap()">
-            {{ route.query.from === 'progress' ? '返回成长档案' : '返回' }}
-          </button>
-        </div>
-        <p v-if="!reports.length">还没有战报。完成一场挑战后，可在这里逐题回顾。</p>
-        <button
-          v-for="r in reports"
-          :key="r.id"
-          class="entry"
-          @click="showReport(r)"
-        >
-          {{ r.title }} · {{ r.result }}<small>{{ new Date(r.time).toLocaleString() }}</small>
-        </button>
-      </div>
-      <div v-else-if="page === 'shop' || page === 'rest'" class="glass quest-panel">
-        <div class="spread">
-          <h1>{{ page === 'shop' ? '旅人书店' : '林间篝火' }}</h1>
-          <button class="link" @click="backMap">返回塔图</button>
-        </div>
-        <template v-if="page === 'shop'"
-          ><p>点击商品确认购买，护盾在出招时使用，恢复药从背包使用。</p>
-          <button
-            v-for="[id, desc, price] of goods"
-            :key="id"
-            class="entry"
-            :disabled="busy || game.gold < price"
-            @click="selectItem(id)"
-          >
-            <span>{{ items[id] }} · {{ desc }}</span
-            ><strong>{{ price }} 金</strong>
-          </button>
-        </template>
-        <template v-else
-          ><p>恢复最多 20 点生命。本处只能休息一次。</p>
-          <button class="primary" :disabled="busy || game.hp === 100" @click="act('rest')">
-            {{ game.hp === 100 ? '生命已满' : '坐下休息' }}
-          </button></template
-        >
-      </div>
-      <RouteMap
-        v-else-if="node"
-        :run="run"
-        :node="node"
-        :busy="busy"
-        @open="open"
-        @select="selectNode"
-        @act="act"
-        @home="home"
-        @history="history"
-        @learn="learn()"
-      />
-      <CampDock v-if="!immersive && !game?.training" />
-    </div>
-    <CampDialog
-      v-if="panel"
-      :key="panel"
-      :kind="panel"
-      :title="titles[panel]"
-      :game="game"
-      :ended="!active"
-      :busy="busy"
-      @close="panel = ''"
-      @potion="act('potion')"
-    >
-      <template v-if="panel === 'pause'"
-        ><p>进度已保存。回营地查看资料或完成任务后，可以继续这一题。</p>
-        <button class="primary" @click="panel = ''">继续战斗</button
-        ><button class="btn" @click="home">回营地</button
-        ><button v-if="!game.fight.feedback" class="link" @click="panel = 'abandon'">认输</button></template
-      >
-      <template v-else-if="confirmText"
-        ><p>{{ confirmText }}</p>
-        <p v-if="notice" role="alert">{{ notice }}</p>
-        <button class="primary" :disabled="busy" @click="confirm">{{ busy ? '正在确认…' : '确认' }}</button
-        ><button class="link" :disabled="busy" @click="panel = ''">取消</button></template
-      >
-    </CampDialog>
-  </div>
+      </article>
+    </main>
+  </GameLayout>
 </template>
+
 <script setup>
-import { computed, onMounted, ref, defineAsyncComponent, watch, nextTick } from 'vue'
+import { computed, onMounted, onUnmounted, ref, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { getCourseId, getStudentId } from '../../utils/authContext'
-import { parseQuestionOptions } from '../../utils/answerMatcher'
-import { destination } from './navigation'
-import { uid, unwrap, stored } from '../study/api'
-import CampHeader from '../camp/CampHeader.vue'
-import CampDialog from '../camp/CampDialog.vue'
-import CampDock from '../camp/CampDock.vue'
-import Encounter from './Encounter.vue'
-import BattleReport from './BattleReport.vue'
+import GameLayout from './GameLayout.vue'
+import GameStatus from './GameStatus.vue'
+import { courseLabel, getCourseId, getStudentId, clearIdentity } from '../../utils/authContext'
+import BattleRoom from './BattleRoom.vue'
 import RouteMap from './RouteMap.vue'
-import {
-  latestRun,
-  startRoute,
-  getTowerNodeOptions,
-  chooseTowerNodeOption,
-  sendAction,
-  reportList,
-  previewRoute,
-} from './api'
-import { items, letter } from './rooms'
-import { readRun } from './model'
+import { latestRun, startRoute, getTowerNodeOptions, chooseTowerNodeOption } from './api'
+import { readRun, battleProgress } from './model'
+
 const LegacyMap = defineAsyncComponent(() => import('../../views/TowerMap.vue'))
-const route = useRoute(),
-  router = useRouter(),
-  student = getStudentId(),
-  course = getCourseId(route)
-const courseName =
-  (localStorage.getItem('courseId') === course && localStorage.getItem('courseName')) || `课程 ${course}`
-const preview = ref(null)
-const loading = ref(true),
-  busy = ref(false),
-  error = ref(''),
-  notice = ref(''),
-  run = ref(),
-  legacy = ref(false),
-  reward = ref(),
-  panel = ref(''),
-  page = ref('tower'),
-  selected = ref(''),
-  report = ref(),
-  reports = ref([]),
-  item = ref(''),
-  answers = ref({})
-const goods = [
-  ['light', '抵挡 8 点伤害', 10],
-  ['strong', '抵挡 12 点伤害', 20],
-  ['potion', '恢复 20 生命', 20],
-]
-const active = computed(() => run.value?.status === 'active'),
-  game = computed(() => run.value?.game)
-const node = computed(
-  () =>
-    run.value?.nodes.find(
-      (n) => n.nodeId === (game.value?.fight?.nodeId || game.value?.eventId || selected.value)
-    ) || run.value?.selected
-)
-const reading = computed(() => ['report', 'history'].includes(page.value))
-const immersive = computed(() => (!!game.value?.fight && !reading.value) || page.value === 'event')
-const scene = computed(() => (game.value?.fight && !reading.value ? 'battle' : page.value))
-const art = computed(() =>
-  immersive.value
-    ? node.value?.roomType === 'boss'
-      ? 'boss'
-      : 'arena'
-    : page.value === 'shop'
-    ? 'shop'
-    : 'room'
-)
-const titles = {
-  legacy: '归档旧版试炼',
-  restart: '开启新局',
-  bag: '角色与背包',
-  help: '玩法手册',
-  pause: '已暂停',
-  direct: '直接迎战',
-  prepare: '领取备战专项',
-  forfeit: '放弃专项',
-  abandon: '确认认输',
-  buy: '确认购买',
-  enter: '准备挑战',
-  review: '复习本关',
+const rooms = { elite:'精英', battle:'普通战', boss:'首领', diagnosis:'诊断', rest:'休息', shop:'商店' }
+const states = { locked:'前置关卡尚未完成', available:'可进入', failed:'可重试', cleared:'已通关', disabled:'暂不可用' }
+const route = useRoute()
+const router = useRouter()
+const student = getStudentId()
+const course = getCourseId(route)
+const courseName = courseLabel(course)
+const run = ref(null)
+const active = computed(() => run.value?.status === 'active')
+const legacy = computed(() => route.query.legacy === '1' && active.value && !run.value.rulesVersion && run.value.nodes.length > 0)
+function setLegacy(open) {
+  const query = { ...route.query }
+  if (open) query.legacy = '1'
+  else delete query.legacy
+  router.replace({ name:'TowerMap', query })
 }
-const confirmText = computed(
-  () =>
-    ({
-      legacy: '旧局将归档，不能再继续。学习记录保留。若无法生成新版路线，旧局保持原样。',
-      restart: '重置本局物品与生命，保留学习记录和历史战报。',
-      direct: '直攻后不再领取专项。首次通过精英战额外获得 10 金，失败可重试。',
-      prepare: '领取后锁定专项路线。全对通过并获得 15 金，答对两题获得本关专项盾。',
-      forfeit: '放弃后进入精英战，不能再领专项或获得直攻奖励。',
-      abandon: game.value?.fight?.review ? '结束本次复习，不扣生命。' : '认输扣除 25 生命并中断连胜。',
-      buy: `购买一份${items[item.value]}，消耗 ${item.value === 'light' ? 10 : 20} 金。`,
-      enter: `${node.value?.kpName} · ${node.value?.total} 题。初始体力 30，${
-        node.value?.roomType === 'boss' ? '必须击败首领。' : '答完且存活即可过关。'
-      }`,
-      review: '复习只更新学习记录，不改变生命和金币。',
-    }[panel.value])
-)
-const go = (key) => router.push(destination(key, { courseId: course, from: 'map' })),
-  home = () => go('home')
-function learn(kpId = node.value.kpId) {
-  const source =
-    page.value === 'report'
-      ? { from: 'report', reportId: report.value.id }
-      : { from: 'map', runId: run.value.runId, nodeId: node.value.nodeId }
-  router.push({
-    name: 'KnowledgePointDetail',
-    params: { knowledgePointId: kpId },
-    query: { courseId: course, kpId, ...source },
-  })
+const progress = computed(() => battleProgress(run.value.nodes))
+const overview = computed(() => !active.value && route.query.overview === run.value?.runId)
+function showOverview() {
+  router.push({ name:'TowerMap', query:{ courseId:course, overview:run.value.runId } })
 }
-function reviewMistakes() {
-  const target = destination('mistakes', { courseId: course, from: 'report' })
-  target.query.attempt = target.query.reportId = report.value.id
-  router.push(target)
-}
-function showReport(entry) {
-  report.value = entry
-  page.value = 'report'
-}
-function selectItem(id) {
-  item.value = id
-  panel.value = 'buy'
-}
-function selectNode(id) {
-  selected.value = id
-}
-function backMap() {
-  if (route.query.reportId || route.query.view === 'history')
-    return router.replace(destination('map', { courseId: course }))
-  selected.value = run.value.currentNodeId
-  report.value = game.value.reports[0]
-  page.value = active.value ? 'tower' : report.value ? 'report' : 'history'
-}
-function open() {
-  const n = node.value
-  notice.value = ''
-  if (n.optional || n.roomType === 'event') page.value = n.roomType
-  else panel.value = n.status === 'cleared' ? 'review' : 'enter'
-}
-function path(key) {
-  if (key === 'learn') learn()
-  else {
-    notice.value = ''
-    panel.value = key
-  }
-}
-function confirm() {
-  if (panel.value === 'restart') return start()
-  act(
-    panel.value === 'legacy' ? 'archiveLegacy' : panel.value,
-    panel.value === 'buy' ? { item: item.value } : {}
-  )
-}
-const draftKey = computed(() => `t62:tower:${student}:${course}:${game.value?.training?.drillId}`)
-watch(
-  answers,
-  (data) => {
-    if (game.value?.training) sessionStorage.setItem(draftKey.value, JSON.stringify(data))
-  },
-  { deep: true }
-)
-watch(scene, () => nextTick(() => window.scrollTo(0, 0)))
-function accept(data, target = {}) {
-  run.value = readRun(data, course, target)
-  selected.value = run.value?.selected?.nodeId
-  page.value = 'tower'
-  panel.value = ''
-  notice.value = ''
-  if (game.value?.training)
-    answers.value =
-      stored(draftKey.value) ||
-      Object.fromEntries(
-        game.value.training.questions.map((q) => [q.questionId, q.type === 'multi' ? [] : ''])
-      )
-  if (game.value && !active.value && !target.reportId && target.view !== 'history') backMap()
-}
+const loading = ref(true)
+const busy = ref(false)
+const error = ref('')
+const notice = ref('')
+const rewardPanel = ref(null)
+
+let disposed = false
+onUnmounted(() => { disposed = true })
+
 async function load() {
   loading.value = true
   error.value = ''
+  rewardPanel.value = null
   try {
-    accept(await unwrap(latestRun(student, course)), route.query)
-    if (game.value && (route.query.view === 'history' || route.query.reportId)) {
-      reports.value = await unwrap(reportList(student, course))
-      report.value = reports.value.find((entry) => entry.id === route.query.reportId)
-      page.value = report.value ? 'report' : 'history'
-      if (route.query.reportId && !report.value) ElMessage.warning('未找到这场战报，已打开本课历史记录')
+    const {data} = await latestRun(student, course)
+    if (data.code !== 200) throw new Error(data.msg || '查档失败')
+    run.value = readRun(data.data, course, route.query)
+    if (run.value?.rulesVersion && run.value.status === 'active') notice.value = ''
+    if (run.value && ((route.query.runId && route.query.runId !== run.value?.runId) ||
+        (route.query.nodeId && route.query.nodeId !== run.value?.selected?.nodeId) ||
+        (route.query.kpId && route.query.kpId !== run.value?.selected?.kpId))) {
+      notice.value = '原目标不可用，已按当前课程进度定位。'
     }
-    if (!game.value)
-      preview.value = await unwrap(previewRoute(student, course, route.query.kpId)).catch(() => null)
   } catch (e) {
-    error.value = e.message
-    if (e.code === 401 || e.response?.status === 401)
-      router.replace({ name: 'Login', query: { redirect: route.fullPath } })
-  } finally {
-    loading.value = false
-  }
+    if (!disposed && e.response?.status === 401 && student === getStudentId() && course === getCourseId(router.currentRoute.value)) {
+      clearIdentity()
+      return router.replace({name:'Login',query:{redirect:route.fullPath}})
+    }
+    error.value = e.response?.status === 404 ? '课程不存在，请重新选课。' : '读取失败，请检查网络或重新选择课程。'
+  } finally { loading.value = false }
 }
-async function perform(fn) {
+
+async function act(request) {
   if (busy.value || student !== getStudentId()) return
   busy.value = true
-  notice.value = ''
   try {
-    await fn()
+    const {data} = await request()
+    if (disposed) return
+    if (data.code !== 200) throw new Error(data.msg || '操作失败')
+    if (data.data?.options && !data.data.resolved) {
+      rewardPanel.value = data.data
+    } else {
+      if (data.data?.profile) notice.value = '奖励已领取'
+      await load()
+    }
   } catch (e) {
-    notice.value = e.message
-    ElMessage.warning(e.message)
-    if (!e.code || typeof e.code !== 'number' || /进度已变化/.test(e.message)) await load()
-  } finally {
-    busy.value = false
-  }
-}
-function start() {
-  if (route.query.reportId || route.query.view === 'history')
-    return perform(async () => {
-      await unwrap(startRoute(student, course))
-      await router.replace(destination('map', { courseId: course }))
-    })
-  return perform(async () => accept(await unwrap(startRoute(student, course, route.query.kpId))))
-}
-function act(type, extra = {}) {
-  return perform(async () => {
-    const previous = game.value?.reports[0]?.id,
-      oldPage = page.value,
-      key = draftKey.value
-    const command = {
-      actionId: uid(),
-      revision: game.value?.revision,
-      nodeId: node.value?.nodeId,
-      evaluationId: game.value?.fight?.id,
-      type,
-      ...extra,
-    }
-    const data = await unwrap(sendAction(student, course, run.value.runId, command))
-    accept(data, ['buy', 'potion'].includes(type) ? { nodeId: command.nodeId } : {})
-    if (['submit', 'forfeit'].includes(type)) sessionStorage.removeItem(key)
-    if (['buy', 'potion'].includes(type)) {
-      page.value = oldPage
-      ElMessage.success(type === 'buy' ? '已收入背包' : '已恢复生命')
-    }
-    if (type === 'rest') ElMessage.success('休息完成，生命已恢复')
-    if (game.value?.reports[0]?.id !== previous) {
-      report.value = game.value.reports[0]
-      page.value = 'report'
-    }
-  })
-}
-function submit() {
-  const answer = game.value.training.questions.map((q) => ({
-    questionId: q.questionId,
-    studentAnswer: answers.value[q.questionId],
-  }))
-  if (answer.some((a) => !a.studentAnswer?.length)) return ElMessage.warning('请答完三题')
-  act('submit', { answer })
-}
-function history() {
-  return perform(async () => {
-    reports.value = await unwrap(reportList(student, course))
-    page.value = 'history'
-  })
-}
-function openReward(id) {
-  return perform(async () => {
-    reward.value = await unwrap(getTowerNodeOptions(student, run.value.runId, id))
-  })
-}
-function claim(opt) {
-  return perform(async () => {
-    await unwrap(
-      chooseTowerNodeOption(
-        student,
-        run.value.runId,
-        reward.value.nodeId,
-        opt.optionId,
-        'legacy-' + opt.optionId
-      )
-    )
-    reward.value = null
+    notice.value = e.isAxiosError ? '未收到确认，请核对存档后重试。' : e.message
     await load()
-  })
+  } finally { busy.value = false }
+}
+
+
+const start = () => act(async () => {
+  const response = await startRoute(student, course, route.query.kpId)
+  if (response.data.code === 200 && route.query.overview) {
+    await router.replace({ name:'TowerMap', query:{ courseId:course } })
+  }
+  return response
+})
+const openReward = id => act(() => getTowerNodeOptions(student, run.value.runId, id))
+function claim(option) {
+  const { runId, nodeId } = rewardPanel.value
+  return act(() => chooseTowerNodeOption(student, runId, nodeId, option.optionId, 'legacy-' + option.optionId))
 }
 onMounted(load)
 </script>
+
+<style scoped>
+.legacy-back {width:100%;padding:12px;cursor:pointer;color:#145274;background:white;border:0}
+.archive {height:100%;display:grid;place-items:center;padding:4vh 5vw;background:linear-gradient(#16345710,#16345742),url(./art/terrace.webp) center/cover}
+article {width:min(100%,530px);max-height:92dvh}
+article::before {content:'';display:block;width:48px;height:5px;background:var(--blue);border-radius:5px;margin-bottom:18px}
+.focus {background:#edf7ff;border-radius:14px;padding:18px}
+p {line-height:1.7;color:#466880}
+h1,h2 {margin:8px 0}
+.primary {flex:1}
+@media(max-height:420px){article::before{display:none}h1{font-size:24px}p{margin:6px 0}}
+</style>

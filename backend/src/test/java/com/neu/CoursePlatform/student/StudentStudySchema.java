@@ -19,6 +19,6 @@ public final class StudentStudySchema {
         var file=Files.createTempFile("study-test-", ".sql");
         Files.writeString(file,source);
         file.toFile().deleteOnExit();
-        props.add("spring.sql.init.schema-locations",()->file.toUri()+",classpath:migration-t62-b.sql");
+        props.add("spring.sql.init.schema-locations",()->file.toUri()+",classpath:migration-t62-a.sql,classpath:migration-t62-b.sql,classpath:migration-t62-c.sql");
     }
 }

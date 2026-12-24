@@ -85,6 +85,10 @@ public class TowerDiagnosisAsyncService {
         context.put("answers", answers);
         request.setContext(context);
 
+        return diagnose(request);
+    }
+
+    public Map<String, Object> diagnose(AgenticRequest request) {
         AgenticResponse response = agenticClient.invoke("tower-diagnosis-report", request);
         if (response == null || !response.isSuccess() || response.getData() == null) {
             return envelope("failed", null, "ai_unavailable", "AI 服务暂时不可用", true);
