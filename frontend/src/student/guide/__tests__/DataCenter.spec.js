@@ -44,6 +44,7 @@ vi.mock('../../../data/gameAssetManifest', () => ({
 }))
 
 import { useGuideData } from '../useGuideData'
+import { getProfileSummary } from '../../../api/profile'
 import DataCenter from '../../../views/DataCenter.vue'
 
 const sampleHome = () => ({
@@ -107,6 +108,10 @@ describe('DataCenter 学习驾驶舱', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    getProfileSummary.mockReset()
+    getProfileSummary.mockResolvedValue({
+      data: { code: 200, data: { profile: { level: 2, atk: 80, def: 70, hp: 90 } } }
+    })
     localStorage.clear()
     localStorage.setItem('user', JSON.stringify({ role: 'student', studentNo: '7701' }))
     localStorage.setItem('courseId', '1')
@@ -172,5 +177,34 @@ describe('DataCenter 学习驾驶舱', () => {
     await flushPromises()
     expect(router.currentRoute.value.query.tab).toBe('progress')
     expect(wrapper.text()).toContain('课程推进与远征')
+  })
+
+  it('切课后旧课程的角色属性响应晚到不会覆盖新课程', async () => {
+    const deferred = () => {
+      let resolve
+      const promise = new Promise(r => { resolve = r })
+      return { promise, resolve }
+    }
+    const p1 = deferred()
+    const p2 = deferred()
+    getProfileSummary.mockImplementationOnce(() => p1.promise).mockImplementationOnce(() => p2.promise)
+    const { wrapper, router } = await mountCenter('/data-center?courseId=1&tab=home')
+    await flushPromises()
+    expect(getProfileSummary).toHaveBeenNthCalledWith(1, '7701', '1')
+    await router.push('/data-center?courseId=2&tab=home')
+    await flushPromises()
+    expect(getProfileSummary).toHaveBeenNthCalledWith(2, '7701', '2')
+    p2.resolve({ data: { code: 200, data: { profile: { level: 5, atk: 88, def: 77, hp: 66 } } } })
+    await flushPromises()
+    const card = wrapper.find('[data-testid="role-card"]')
+    expect(card.text()).toContain('Lv.5')
+    expect(card.text()).toContain('88')
+    p1.resolve({ data: { code: 200, data: { profile: { level: 9, atk: 11, def: 22, hp: 33 } } } })
+    await flushPromises()
+    expect(card.text()).toContain('Lv.5')
+    expect(card.text()).toContain('88')
+    expect(card.text()).not.toContain('Lv.9')
+    expect(card.text()).not.toContain('11')
+    wrapper.unmount()
   })
 })

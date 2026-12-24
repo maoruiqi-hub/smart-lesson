@@ -282,14 +282,21 @@ const loadCourses = async () => {
   }
 }
 
+let profileSeq = 0
+
 const loadProfile = async () => {
-  if (!studentNo.value || !courseId.value) {
+  const currentStudentNo = studentNo.value
+  const currentCourseId = courseId.value
+  if (!currentStudentNo || !currentCourseId) {
+    profileSeq++
     profile.value = null
     return
   }
+  const token = ++profileSeq
   profileError.value = ''
   try {
-    const res = await getProfileSummary(studentNo.value, courseId.value)
+    const res = await getProfileSummary(currentStudentNo, currentCourseId)
+    if (token !== profileSeq) return
     if (res?.data?.code === 200) {
       const data = res.data.data || {}
       profile.value = data.profile || data || null
@@ -297,6 +304,7 @@ const loadProfile = async () => {
       profile.value = null
     }
   } catch {
+    if (token !== profileSeq) return
     profile.value = null
     profileError.value = '角色属性暂未获取'
   }
