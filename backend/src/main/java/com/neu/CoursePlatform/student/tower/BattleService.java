@@ -55,7 +55,8 @@ public class BattleService {
 
     Map<String,Object> view(String run) {
         var state=latest(run).view();
-        state.put("externalDrill",receipts.getIfAvailable()!=null);
+        // B's DrillPanel is standalone practice; event rooms run the built-in 3-question drill unless a receipt is supplied.
+        state.put("externalDrill",false);
         return state;
     }
 
@@ -139,7 +140,7 @@ public class BattleService {
                 if (event && !b.rush) {
                     require("drill".equals(a.choice()));
                     var reader=receipts.getIfAvailable();
-                    if (reader==null) {
+                    if (reader==null || a.attemptId()==null) {
                         b.begin(target,packs.select(student,course,plan,target,true,Set.of()),true);
                     } else {
                         receipt=a.attemptId();
