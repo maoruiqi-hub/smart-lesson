@@ -51,10 +51,16 @@ class GuideRecommendationServiceTest {
     private static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse("2026-12-18T04:00:00Z"), ZoneId.of("Asia/Shanghai"));
 
     private static String feedbackVersionOf(List<GuideRecommendationFeedback> rows) {
-        if (rows.isEmpty()) {
+        List<GuideRecommendationFeedback> sorted = new ArrayList<>();
+        for (GuideRecommendationFeedback r : rows) {
+            if (r == null || "open".equalsIgnoreCase(r.getEvent())) {
+                continue;
+            }
+            sorted.add(r);
+        }
+        if (sorted.isEmpty()) {
             return "f0";
         }
-        List<GuideRecommendationFeedback> sorted = new ArrayList<>(rows);
         sorted.sort((a, b) -> {
             if (a.getUpdatedAt() == null && b.getUpdatedAt() == null) return 0;
             if (a.getUpdatedAt() == null) return 1;
@@ -354,6 +360,44 @@ class GuideRecommendationServiceTest {
         GuideModels.HomeResponse second = h.service.home("7701", "1");
         assertEquals("103", second.focus().kpId());
         assertTrue(!first.version().key().equals(second.version().key()));
+    }
+
+    @Test
+    void openFeedbackDoesNotInvalidateRecommendationVersion() {
+        Harness h = new Harness(Runnable::run);
+        h.setInput(GuideTestFixtures.baseInput());
+        GuideModels.HomeResponse home = h.service.home("7701", "1");
+        String recId = home.focus().recId();
+        String versionKey = home.version().key();
+
+        GuideModels.FeedbackResponse feedback = h.service.feedback("7701", recId,
+                new GuideModels.FeedbackRequest("s0", "open", "s0"));
+        assertEquals(versionKey, feedback.version());
+
+        GuideModels.HomeResponse again = h.service.home("7701", "1");
+        assertEquals(versionKey, again.version().key());
+        assertEquals(recId, again.focus().recId());
+        assertEquals(1, h.recs.size());
+
+        GuideModels.RefreshResponse refresh = h.service.refresh("7701", "1",
+                new GuideModels.RefreshRequest("1", versionKey, "s0"));
+        assertEquals(recId, refresh.recId());
+    }
+
+    @Test
+    void nonOpenFeedbackStillChangesFeedbackVersion() {
+        Harness h = new Harness(Runnable::run);
+        h.setInput(GuideTestFixtures.baseInput());
+        GuideModels.HomeResponse home = h.service.home("7701", "1");
+        String recId = home.focus().recId();
+        String versionKey = home.version().key();
+
+        GuideModels.FeedbackResponse feedback = h.service.feedback("7701", recId,
+                new GuideModels.FeedbackRequest("s0", "helpful", "s0"));
+        assertTrue(!versionKey.equals(feedback.version()));
+
+        GuideModels.HomeResponse again = h.service.home("7701", "1");
+        assertTrue(!versionKey.equals(again.version().key()));
     }
 
     @Test

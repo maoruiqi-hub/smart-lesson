@@ -450,16 +450,25 @@ public class GuideRecommendationService {
         } catch (Exception e) {
             return "f0";
         }
-        if (rows == null || rows.isEmpty()) {
+        List<GuideRecommendationFeedback> versioned = new ArrayList<>();
+        if (rows != null) {
+            for (GuideRecommendationFeedback r : rows) {
+                if (r == null || "open".equalsIgnoreCase(r.getEvent())) {
+                    continue;
+                }
+                versioned.add(r);
+            }
+        }
+        if (versioned.isEmpty()) {
             return "f0";
         }
         StringBuilder sb = new StringBuilder();
-        for (GuideRecommendationFeedback r : rows) {
+        for (GuideRecommendationFeedback r : versioned) {
             sb.append(r.getRecId()).append('|').append(r.getActionId()).append('|').append(r.getEvent()).append('|')
                     .append(r.getStepId()).append('|')
                     .append(r.getUpdatedAt() == null ? "" : r.getUpdatedAt().toString()).append(';');
         }
-        return "f" + rows.size() + "-" + GuideSupport.shortHash(sb.toString(), 10);
+        return "f" + versioned.size() + "-" + GuideSupport.shortHash(sb.toString(), 10);
     }
 
     private Set<String> skippedKpIds(String studentNo, String courseCode, GuideModels.VersionInfo version,
@@ -477,7 +486,7 @@ public class GuideRecommendationService {
                 return out;
             }
             for (GuideRecommendationFeedback fb : rows) {
-                if (fb == null || fb.getRecId() == null) {
+                if (fb == null || fb.getRecId() == null || !"skip".equalsIgnoreCase(fb.getEvent())) {
                     continue;
                 }
                 GuideRecommendation rec = findRecById(fb.getRecId());
