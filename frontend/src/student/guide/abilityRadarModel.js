@@ -89,8 +89,10 @@ const normalizeBackendDims = abilityRadar => {
     const before = beforeRaw === null ? null : clampPct(beforeRaw)
     const deltaRaw = pickNumber(item?.deltaScore, item?.delta_score, item?.delta)
     const delta = deltaRaw === null ? (value !== null && before !== null ? round1(value - before) : null) : round1(deltaRaw)
-    const covered = pickNumber(item?.evidencedCount, item?.evidenced_count, item?.coveredCount, item?.covered)
-    const totalLinked = pickNumber(item?.totalCount, item?.total_count, item?.totalLinked, item?.total)
+    const covered = pickNumber(item?.evidenceKnowledgeCount, item?.evidence_knowledge_count,
+      item?.evidencedCount, item?.evidenced_count, item?.coveredCount, item?.covered)
+    const totalLinked = pickNumber(item?.totalKnowledgeCount, item?.total_knowledge_count,
+      item?.totalCount, item?.total_count, item?.totalLinked, item?.total)
     return {
       abilityPointId,
       name: item?.name || item?.abilityPointName || item?.ability_point_name || abilityPointId,

@@ -90,6 +90,58 @@ describe('abilityRadarModel', () => {
     expect(dims[0].source).toBe('none')
   })
 
+  it('后端真实字段 evidenceKnowledgeCount/totalKnowledgeCount 归一化为覆盖数', () => {
+    const input = baseInputs()
+    input.abilityRadar = {
+      mode: 'current',
+      dimensions: [{
+        abilityPointId: 'A1',
+        name: '序列操作',
+        beforeScore: 72.5,
+        afterScore: 72.5,
+        delta: 0,
+        evidenceKnowledgeCount: 2,
+        totalKnowledgeCount: 3,
+        coverageRate: 67,
+        hasEvidence: true,
+        formulaVersion: 'knowledge_mastery_weighted_v1',
+        reason: '本次无有效分数变化'
+      }]
+    }
+    const dims = buildAbilityRadarDims(input)
+    expect(dims[0].source).toBe('backend')
+    expect(dims[0].value).toBe(72.5)
+    expect(dims[0].coverage).toMatchObject({ covered: 2, total: 3, text: '2/3' })
+    expect(dims[0].coverage).not.toBeNull()
+    expect(buildRadarDisplay(dims).rows[0].coverageLabel).toBe('2/3')
+  })
+
+  it('兼容 snake_case 与旧覆盖字段', () => {
+    const snake = baseInputs()
+    snake.abilityRadar = {
+      mode: 'current',
+      dimensions: [{
+        abilityPointId: 'A1',
+        afterScore: 72.5,
+        evidence_knowledge_count: 2,
+        total_knowledge_count: 3
+      }]
+    }
+    expect(buildAbilityRadarDims(snake)[0].coverage).toMatchObject({ covered: 2, total: 3, text: '2/3' })
+
+    const legacy = baseInputs()
+    legacy.abilityRadar = {
+      mode: 'current',
+      dimensions: [{
+        abilityPointId: 'A1',
+        afterScore: 72.5,
+        evidencedCount: 2,
+        totalCount: 3
+      }]
+    }
+    expect(buildAbilityRadarDims(legacy)[0].coverage).toMatchObject({ covered: 2, total: 3, text: '2/3' })
+  })
+
   it('3 个有效维度用雷达图，少于 3 个改横条列表', () => {
     const three = [
       { value: 80 }, { value: 60 }, { value: null }
