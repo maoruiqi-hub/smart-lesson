@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -69,6 +70,32 @@ class GuideAssessmentGatewayTest {
         k.setKnowledgePointId(id);
         k.setName(name);
         return k;
+    }
+
+    private static GuideProperties httpProps() {
+        GuideProperties props = new GuideProperties();
+        props.setAssessmentBaseUrl("http://external.example/");
+        props.setAssessmentToken("secret-token");
+        props.setResultsPath("/api/v1/students/{studentNo}/results");
+        props.setKnowledgeScoresPath("/api/v1/students/{studentNo}/knowledge-scores");
+        return props;
+    }
+
+    private static HttpAssessmentGateway httpGateway(GuideProperties props, RestTemplate rt) {
+        LearningTaskService taskSvc = mock(LearningTaskService.class);
+        when(taskSvc.getById(any())).thenReturn(null);
+        return new HttpAssessmentGateway(props, new ObjectMapper(), taskSvc) {
+            @Override
+            protected RestTemplate buildRestTemplate() {
+                return rt;
+            }
+        };
+    }
+
+    private static void expectGetJson(MockRestServiceServer server, String url, String body) {
+        server.expect(method(org.springframework.http.HttpMethod.GET))
+                .andExpect(requestTo(url))
+                .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
     }
 
     @Test
@@ -236,5 +263,211 @@ class GuideAssessmentGatewayTest {
         assertNotNull(snap.message());
         assertTrue(snap.message().contains("gradeVersion"));
         assertTrue(snap.kpScores().isEmpty(), "gradeVersion 不一致不拼接知识点分数");
+    }
+
+    @Test
+    void httpGatewayRejectsPagedCourseOwnershipMismatch() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"courseCode":"1","gradeVersion":"v9","nextCursor":"p2","results":[
+                  {"taskNo":"501","submissionId":"81","attemptNo":1,"revision":1,"status":"graded","published":true,"score":16,"maxScore":20}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1&cursor=p2", """
+                {"courseCode":"2","gradeVersion":"v9","nextCursor":null,"results":[
+                  {"taskNo":"502","submissionId":"82","attemptNo":1,"revision":1,"status":"graded","published":true,"score":18,"maxScore":20}
+                ]}""");
+        HttpAssessmentGateway.AssessmentValidationException ex = assertThrows(
+                HttpAssessmentGateway.AssessmentValidationException.class,
+                () -> httpGateway(props, rt).fetch("7701", "1", at));
+        assertTrue(ex.getMessage().contains("课程归属不一致"));
+    }
+
+    @Test
+    void httpGatewayRejectsPagedGradeVersionMismatch() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"gradeVersion":"v9","nextCursor":"p2","results":[
+                  {"taskNo":"501","submissionId":"81","attemptNo":1,"revision":1,"status":"graded","published":true,"score":16,"maxScore":20}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1&cursor=p2", """
+                {"gradeVersion":"v10","nextCursor":null,"results":[
+                  {"taskNo":"502","submissionId":"82","attemptNo":1,"revision":1,"status":"graded","published":true,"score":18,"maxScore":20}
+                ]}""");
+        HttpAssessmentGateway.AssessmentValidationException ex = assertThrows(
+                HttpAssessmentGateway.AssessmentValidationException.class,
+                () -> httpGateway(props, rt).fetch("7701", "1", at));
+        assertTrue(ex.getMessage().contains("gradeVersion"));
+    }
+
+    @Test
+    void httpGatewayRejectsStudentOwnershipMismatch() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"courseCode":"1","studentNo":"7799","gradeVersion":"v9","results":[]}""");
+        HttpAssessmentGateway.AssessmentValidationException ex = assertThrows(
+                HttpAssessmentGateway.AssessmentValidationException.class,
+                () -> httpGateway(props, rt).fetch("7701", "1", at));
+        assertTrue(ex.getMessage().contains("学生归属不一致"));
+    }
+
+    @Test
+    void httpGatewayRejectsItemStudentIdOwnershipMismatch() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"gradeVersion":"v9","nextCursor":"p2","results":[
+                  {"taskNo":"501","submissionId":"81","attemptNo":1,"revision":1,"status":"graded","published":true,"score":16,"maxScore":20}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1&cursor=p2", """
+                {"nextCursor":null,"results":[
+                  {"taskNo":"502","studentId":"7799","submissionId":"82","attemptNo":1,"revision":1,"status":"graded","published":true,"score":18,"maxScore":20}
+                ]}""");
+        HttpAssessmentGateway.AssessmentValidationException ex = assertThrows(
+                HttpAssessmentGateway.AssessmentValidationException.class,
+                () -> httpGateway(props, rt).fetch("7701", "1", at));
+        assertTrue(ex.getMessage().contains("学生归属不一致"));
+    }
+
+    @Test
+    void httpGatewayRejectsKnowledgeScoresCourseOwnershipMismatch() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"gradeVersion":"v9","results":[
+                  {"taskNo":"501","submissionId":"81","attemptNo":1,"revision":1,"status":"graded","published":true,"score":16,"maxScore":20}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/knowledge-scores?courseCode=1", """
+                {"courseCode":"2","gradeVersion":"v9","kpScores":[{"kpId":"102","scorePct":40}]}""");
+        HttpAssessmentGateway.AssessmentValidationException ex = assertThrows(
+                HttpAssessmentGateway.AssessmentValidationException.class,
+                () -> httpGateway(props, rt).fetch("7701", "1", at));
+        assertTrue(ex.getMessage().contains("课程归属不一致"));
+    }
+
+    @Test
+    void httpGatewayRejectsKnowledgeScoresStudentOwnershipMismatch() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"gradeVersion":"v9","results":[
+                  {"taskNo":"501","submissionId":"81","attemptNo":1,"revision":1,"status":"graded","published":true,"score":16,"maxScore":20}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/knowledge-scores?courseCode=1", """
+                {"studentNo":"7799","gradeVersion":"v9","kpScores":[{"kpId":"102","scorePct":40}]}""");
+        HttpAssessmentGateway.AssessmentValidationException ex = assertThrows(
+                HttpAssessmentGateway.AssessmentValidationException.class,
+                () -> httpGateway(props, rt).fetch("7701", "1", at));
+        assertTrue(ex.getMessage().contains("学生归属不一致"));
+    }
+
+    @Test
+    void compositeKeepsLastSuccessfulSnapshotOnValidationException() {
+        LocalAssessmentGateway local = mock(LocalAssessmentGateway.class);
+        HttpAssessmentGateway http = mock(HttpAssessmentGateway.class);
+        GuideProperties props = new GuideProperties();
+        props.setAssessmentMode("auto");
+        props.setAssessmentBaseUrl("http://external.example");
+
+        GuideModels.GradeRecord grade = new GuideModels.GradeRecord("81", "501", "任务501", 1, 1, "graded", true,
+                16, 20, 80.0, "2026-12-15T16:00:00+08:00", "good", List.of("102"), "external_formal");
+        GuideModels.KpScoreRecord kpScore = new GuideModels.KpScoreRecord("102", "列表切片", 80.0, 5, 1,
+                "2026-12-15T16:00:00+08:00", "external");
+        GuideModels.AssessmentSnapshot fresh = new GuideModels.AssessmentSnapshot("1", "v9", List.of(grade),
+                List.of(), List.of(kpScore), "external", "ok", "2026-12-18T12:00:00+08:00", null);
+        when(http.fetch("7701", "1", at)).thenReturn(fresh);
+        CompositeAssessmentGateway composite = new CompositeAssessmentGateway(local, http, props);
+        GuideModels.AssessmentSnapshot first = composite.fetch("7701", "1", at);
+        assertEquals("external", first.source());
+
+        when(http.fetch("7701", "1", at)).thenThrow(
+                new HttpAssessmentGateway.AssessmentValidationException("分页 gradeVersion 不一致：v9 != v10"));
+        GuideModels.AssessmentSnapshot stale = composite.fetch("7701", "1", at);
+        assertEquals("cache", stale.source());
+        assertEquals("stale", stale.sourceStatus());
+        assertEquals(first.results(), stale.results());
+        assertEquals(first.kpScores(), stale.kpScores());
+        assertEquals(first.gradeVersion(), stale.gradeVersion());
+        assertEquals(first.updatedAt(), stale.updatedAt());
+        assertEquals("2026-12-18T12:00:00+08:00", stale.updatedAt());
+    }
+
+    @Test
+    void httpGatewaySuppressesPublishedRevisionOnceHigherRevisionWithdrawn() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"gradeVersion":"v9","results":[
+                  {"taskNo":"601","submissionId":"s1","attemptNo":1,"revision":1,"status":"graded","published":true,"score":18,"maxScore":20,"gradedAt":"2026-12-17T16:00:00+08:00"},
+                  {"taskNo":"601","submissionId":"s1","attemptNo":1,"revision":2,"status":"withdrawn","published":false}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/knowledge-scores?courseCode=1",
+                "{\"gradeVersion\":\"v9\",\"kpScores\":[]}");
+        GuideModels.AssessmentSnapshot snap = httpGateway(props, rt).fetch("7701", "1", at);
+        assertTrue(snap.results().isEmpty(), "撤回最高修订号抑制历史已发布版本");
+        assertTrue(snap.pending().isEmpty());
+    }
+
+    @Test
+    void httpGatewayPicksLatestRevisionForSameSubmission() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"gradeVersion":"v9","results":[
+                  {"taskNo":"601","submissionId":"s1","attemptNo":1,"revision":1,"status":"graded","published":true,"score":10,"maxScore":20,"gradedAt":"2026-12-17T16:00:00+08:00"},
+                  {"taskNo":"601","submissionId":"s1","attemptNo":1,"revision":2,"status":"graded","published":true,"score":18,"maxScore":20,"gradedAt":"2026-12-18T10:00:00+08:00"}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/knowledge-scores?courseCode=1",
+                "{\"gradeVersion\":\"v9\",\"kpScores\":[]}");
+        GuideModels.AssessmentSnapshot snap = httpGateway(props, rt).fetch("7701", "1", at);
+        assertEquals(1, snap.results().size());
+        assertEquals(2, snap.results().get(0).revision());
+        assertEquals(18, snap.results().get(0).score());
+    }
+
+    @Test
+    void httpGatewayKeepsOtherSubmissionWhenOneSubmissionWithdrawn() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"gradeVersion":"v9","results":[
+                  {"taskNo":"602","submissionId":"sa","attemptNo":1,"revision":1,"status":"graded","published":true,"score":20,"maxScore":20,"gradedAt":"2026-12-17T10:00:00+08:00"},
+                  {"taskNo":"602","submissionId":"sa","attemptNo":1,"revision":2,"status":"withdrawn","published":false},
+                  {"taskNo":"602","submissionId":"sb","attemptNo":2,"revision":1,"status":"graded","published":true,"score":16,"maxScore":20,"gradedAt":"2026-12-17T12:00:00+08:00"}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/knowledge-scores?courseCode=1",
+                "{\"gradeVersion\":\"v9\",\"kpScores\":[]}");
+        GuideModels.AssessmentSnapshot snap = httpGateway(props, rt).fetch("7701", "1", at);
+        assertEquals(1, snap.results().size());
+        assertEquals("sb", snap.results().get(0).submissionId());
+        assertEquals(16, snap.results().get(0).score());
+    }
+
+    @Test
+    void httpGatewayTreatsWithdrawnFlagAsWithdrawalEvenWhenStatusGraded() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"gradeVersion":"v9","results":[
+                  {"taskNo":"603","submissionId":"s1","attemptNo":1,"revision":1,"status":"graded","published":true,"score":18,"maxScore":20,"gradedAt":"2026-12-17T16:00:00+08:00"},
+                  {"taskNo":"603","submissionId":"s1","attemptNo":1,"revision":2,"status":"graded","published":true,"withdrawn":true,"score":0,"maxScore":20,"gradedAt":"2026-12-18T10:00:00+08:00"}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/knowledge-scores?courseCode=1",
+                "{\"gradeVersion\":\"v9\",\"kpScores\":[]}");
+        GuideModels.AssessmentSnapshot snap = httpGateway(props, rt).fetch("7701", "1", at);
+        assertTrue(snap.results().isEmpty());
+        assertTrue(snap.pending().isEmpty());
     }
 }

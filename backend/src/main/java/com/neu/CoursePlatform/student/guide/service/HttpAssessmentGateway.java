@@ -38,6 +38,17 @@ public class HttpAssessmentGateway {
         }
     }
 
+    public static class AssessmentValidationException extends AssessmentFetchException {
+        public AssessmentValidationException(String message) {
+            super(message);
+        }
+    }
+
+    private record RawResultItem(String taskNo, String submissionId, Integer attemptNo, Integer revision,
+                                 boolean withdrawn, GuideModels.GradeRecord grade,
+                                 GuideModels.PendingRecord pending) {
+    }
+
     private final GuideProperties properties;
     private final ObjectMapper objectMapper;
     private final LearningTaskService learningTaskService;
@@ -55,7 +66,7 @@ public class HttpAssessmentGateway {
             throw new AssessmentFetchException("未配置子项目三成绩服务地址");
         }
         RestTemplate restTemplate = buildRestTemplate();
-        List<GuideModels.GradeRecord> rawResults = new ArrayList<>();
+        List<RawResultItem> rawItems = new ArrayList<>();
         List<GuideModels.PendingRecord> pending = new ArrayList<>();
         String gradeVersion = null;
         String cursor = null;
@@ -81,13 +92,23 @@ public class HttpAssessmentGateway {
                 }
                 JsonNode root = objectMapper.readTree(response.getBody());
                 JsonNode payload = unwrapData(root);
-                if (gradeVersion == null && payload.hasNonNull("gradeVersion")) {
-                    gradeVersion = payload.get("gradeVersion").asText();
+                validateOwnership(payload, studentNo, courseCode);
+                if (payload.hasNonNull("gradeVersion")) {
+                    String pageVersion = payload.get("gradeVersion").asText();
+                    if (pageVersion != null && !pageVersion.isBlank()) {
+                        if (gradeVersion == null) {
+                            gradeVersion = pageVersion;
+                        } else if (!gradeVersion.equals(pageVersion)) {
+                            throw new AssessmentValidationException(
+                                    "分页 gradeVersion 不一致：" + gradeVersion + " != " + pageVersion);
+                        }
+                    }
                 }
                 JsonNode resultsNode = payload.path("results");
                 if (resultsNode.isArray()) {
                     for (JsonNode item : resultsNode) {
-                        parseResultItem(item, rawResults, pending);
+                        validateOwnership(item, studentNo, courseCode);
+                        parseResultItem(item, rawItems);
                     }
                 }
                 cursor = payload.hasNonNull("nextCursor") ? payload.get("nextCursor").asText() : null;
@@ -99,7 +120,9 @@ public class HttpAssessmentGateway {
             throw new AssessmentFetchException("成绩服务请求失败：" + safeMessage(e), e);
         }
 
-        List<GuideModels.GradeRecord> results = dedupeEffective(rawResults);
+        List<GuideModels.GradeRecord> gradeCandidates = new ArrayList<>();
+        resolveEffectiveItems(rawItems, gradeCandidates, pending);
+        List<GuideModels.GradeRecord> results = dedupeEffective(gradeCandidates);
         results.sort(Comparator.comparing((GuideModels.GradeRecord r) -> r.gradedAt() == null ? "" : r.gradedAt()).reversed()
                 .thenComparing(GuideModels.GradeRecord::taskNo, Comparator.nullsLast(String::compareTo)));
 
@@ -107,6 +130,8 @@ public class HttpAssessmentGateway {
         List<GuideModels.KpScoreRecord> kpScores = new ArrayList<>();
         try {
             kpScores = fetchKnowledgeScores(restTemplate, baseUrl, studentNo, courseCode, gradeVersion);
+        } catch (AssessmentValidationException e) {
+            throw e;
         } catch (Exception e) {
             message = "知识点分数暂未获取：" + safeMessage(e);
         }
@@ -135,6 +160,7 @@ public class HttpAssessmentGateway {
             throw new AssessmentFetchException("知识点分数返回 HTTP " + response.getStatusCode().value());
         }
         JsonNode payload = unwrapData(objectMapper.readTree(response.getBody()));
+        validateOwnership(payload, studentNo, courseCode);
         if (payload.hasNonNull("gradeVersion") && gradeVersion != null
                 && !gradeVersion.isBlank() && !gradeVersion.equals(payload.get("gradeVersion").asText())) {
             throw new AssessmentFetchException("gradeVersion 不一致，不拼接知识点分数");
@@ -143,6 +169,7 @@ public class HttpAssessmentGateway {
         List<GuideModels.KpScoreRecord> out = new ArrayList<>();
         if (items.isArray()) {
             for (JsonNode n : items) {
+                validateOwnership(n, studentNo, courseCode);
                 if (!n.hasNonNull("kpId") || !n.hasNonNull("scorePct")) {
                     continue;
                 }
@@ -159,26 +186,27 @@ public class HttpAssessmentGateway {
         return out;
     }
 
-    private void parseResultItem(JsonNode item, List<GuideModels.GradeRecord> results,
-                                 List<GuideModels.PendingRecord> pending) {
+    private void parseResultItem(JsonNode item, List<RawResultItem> rawItems) {
         if (item == null || !item.isObject() || !item.hasNonNull("taskNo")) {
             return;
         }
         String status = item.hasNonNull("status") ? item.get("status").asText().toLowerCase(Locale.ROOT) : "graded";
-        if ("withdrawn".equals(status) || "revoked".equals(status) || "superseded".equals(status)
-                || item.path("withdrawn").asBoolean(false)) {
-            return;
-        }
         String taskNo = item.get("taskNo").asText();
         String submissionId = item.hasNonNull("submissionId") ? item.get("submissionId").asText() : null;
         Integer attemptNo = item.hasNonNull("attemptNo") ? item.get("attemptNo").asInt() : null;
         Integer revision = item.hasNonNull("revision") ? item.get("revision").asInt()
                 : (item.hasNonNull("gradeVersion") && item.get("gradeVersion").isNumber()
                 ? item.get("gradeVersion").asInt() : attemptNo);
+        if ("withdrawn".equals(status) || "revoked".equals(status) || "superseded".equals(status)
+                || item.path("withdrawn").asBoolean(false)) {
+            rawItems.add(new RawResultItem(taskNo, submissionId, attemptNo, revision, true, null, null));
+            return;
+        }
         boolean published = item.has("published") ? item.get("published").asBoolean(true) : "graded".equals(status);
         if (!published || "pending".equals(status) || "submitted".equals(status) || "returned".equals(status)) {
-            pending.add(new GuideModels.PendingRecord(submissionId, taskNo,
-                    status, item.hasNonNull("submittedAt") ? item.get("submittedAt").asText() : null));
+            GuideModels.PendingRecord pending = new GuideModels.PendingRecord(submissionId, taskNo,
+                    status, item.hasNonNull("submittedAt") ? item.get("submittedAt").asText() : null);
+            rawItems.add(new RawResultItem(taskNo, submissionId, attemptNo, revision, false, null, pending));
             return;
         }
         Integer score = item.hasNonNull("score") && item.get("score").isNumber() ? item.get("score").asInt() : null;
@@ -214,12 +242,71 @@ public class HttpAssessmentGateway {
                 // 任务元数据仅用于补充展示，缺失不阻断正式成绩
             }
         }
-        results.add(new GuideModels.GradeRecord(
+        GuideModels.GradeRecord grade = new GuideModels.GradeRecord(
                 submissionId, taskNo, taskName == null ? ("任务 " + taskNo) : taskName,
                 attemptNo, revision, status, true, score, maxScore, scorePct,
                 item.hasNonNull("gradedAt") ? item.get("gradedAt").asText() : null,
                 item.hasNonNull("feedback") ? item.get("feedback").asText() : null,
-                kpIds, "external_formal"));
+                kpIds, "external_formal");
+        rawItems.add(new RawResultItem(taskNo, submissionId, attemptNo, revision, false, grade, null));
+    }
+
+    private void validateOwnership(JsonNode node, String expectedStudentNo, String expectedCourseCode) {
+        if (node == null || !node.isObject()) {
+            return;
+        }
+        for (String field : List.of("courseCode", "course_code")) {
+            JsonNode value = node.get(field);
+            if (value != null && !value.isNull()) {
+                String actual = value.asText();
+                if (actual != null && !actual.isBlank() && !actual.equals(expectedCourseCode)) {
+                    throw new AssessmentValidationException(
+                            "成绩响应课程归属不一致：期望 " + expectedCourseCode + "，实际 " + actual);
+                }
+            }
+        }
+        for (String field : List.of("studentNo", "student_no", "studentId", "student_id")) {
+            JsonNode value = node.get(field);
+            if (value != null && !value.isNull()) {
+                String actual = value.asText();
+                if (actual != null && !actual.isBlank() && !actual.equals(expectedStudentNo)) {
+                    throw new AssessmentValidationException(
+                            "成绩响应学生归属不一致：期望 " + expectedStudentNo + "，实际 " + actual);
+                }
+            }
+        }
+    }
+
+    private void resolveEffectiveItems(List<RawResultItem> rawItems, List<GuideModels.GradeRecord> gradeCandidates,
+                                       List<GuideModels.PendingRecord> pending) {
+        // 同一任务同一提交按 revision 取有效状态；撤回的最高 revision 会抑制该提交的全部历史版本
+        Map<String, RawResultItem> effective = new LinkedHashMap<>();
+        for (RawResultItem item : rawItems) {
+            String submissionKey = item.submissionId() != null && !item.submissionId().isBlank()
+                    ? "sub:" + item.submissionId() : "attempt:" + item.attemptNo();
+            String key = item.taskNo() + "|" + submissionKey;
+            RawResultItem existing = effective.get(key);
+            if (existing == null) {
+                effective.put(key, item);
+                continue;
+            }
+            int cmp = Integer.compare(item.revision() == null ? 0 : item.revision(),
+                    existing.revision() == null ? 0 : existing.revision());
+            if (cmp > 0 || (cmp == 0 && (!existing.withdrawn() || item.withdrawn()))) {
+                // 同 revision 后出现者覆盖先出现者，但撤回优先于非撤回
+                effective.put(key, item);
+            }
+        }
+        for (RawResultItem item : effective.values()) {
+            if (item.withdrawn()) {
+                continue;
+            }
+            if (item.pending() != null) {
+                pending.add(item.pending());
+            } else if (item.grade() != null) {
+                gradeCandidates.add(item.grade());
+            }
+        }
     }
 
     private List<GuideModels.GradeRecord> dedupeEffective(List<GuideModels.GradeRecord> raw) {
