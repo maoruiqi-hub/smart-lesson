@@ -23,3 +23,23 @@ export const getCourseId = (route, { required = false } = {}) => {
 
 export const hasStudentContext = (route, user = getCurrentUser()) =>
   Boolean(getStudentId(user) && getCourseId(route, { required: true }))
+
+export function clearCourse() {
+  for (const key of ['courseId', 'courseName', 'courseStudentNo']) localStorage.removeItem(key)
+  for (const key of Object.keys(sessionStorage)) {
+    if (key.startsWith('t62:tower:')) sessionStorage.removeItem(key)
+  }
+}
+
+export function rememberCourse(course, user = getCurrentUser()) {
+  const id = String(course.courseCode)
+  if (id !== localStorage.getItem('courseId') || getStudentId(user) !== localStorage.getItem('courseStudentNo')) clearCourse()
+  localStorage.setItem('courseId', id)
+  localStorage.setItem('courseName', course.courseName || '')
+  if (user.role === 'student') localStorage.setItem('courseStudentNo', getStudentId(user))
+}
+
+export function clearIdentity() {
+  clearCourse()
+  localStorage.removeItem('user')
+}

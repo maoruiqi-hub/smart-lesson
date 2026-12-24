@@ -422,6 +422,7 @@ public class TowerQuestionPackServiceImpl implements TowerQuestionPackService {
 
     private StudentTowerRun requireRun(String studentNo, String runId) {
         StudentTowerRun run = runMapper.selectById(runId);
+        if (run != null && "t62".equals(run.getRouteSource())) throw new IllegalStateException("请使用新版试炼入口");
         if (run == null || !studentNo.equals(run.getStudentNo())) throw new IllegalArgumentException("路线不存在");
         return run;
     }

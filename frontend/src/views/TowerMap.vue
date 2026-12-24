@@ -1,6 +1,6 @@
 <template>
   <div class="tower-page" v-loading="loading" :style="pageStyle">
-    <GameHud :profile="profile" :course-name="courseName" compact :show-hp="false" />
+    <GameHud :profile="profile" :course-name="courseName" compact :show-hp="profile.hp != null" />
 
     <main class="tower-shell">
       <section class="map-stage" aria-label="路线地图">
@@ -73,7 +73,7 @@
           <p class="panel-copy">{{ previewCopy }}</p>
           <div v-if="selectedNode" class="intel-list">
             <span>知识点 <b>{{ selectedNode.kpName }}</b></span>
-            <span>掌握度 <b>{{ nodeMastery(selectedNode) }}%</b></span>
+            <span>掌握度 <b>{{ nodeMastery(selectedNode) }}</b></span>
             <span v-if="nodeMasterySource(selectedNode)">来源 <b>{{ masterySourceLabel(nodeMasterySource(selectedNode)) }}</b></span>
             <span v-if="selectedNode.abilityPointName">课程要点 <b>{{ selectedNode.abilityPointName }}</b></span>
             <span>房间 <b>{{ roomLabel(selectedNode.roomType) }}</b></span>
@@ -162,7 +162,7 @@ import { ElMessage } from 'element-plus'
 import { Aim, Refresh, SwitchButton } from '@element-plus/icons-vue'
 import GameHud from '../components/GameHud.vue'
 import { gameBackgrounds, mapLegendIcons, referenceTokenIcons } from '../data/gameAssetManifest'
-import { chooseTowerNodeOption, enterTowerNode, getKnowledgeMastery, getLeaderboard, getStudentProfile, getTowerNodeOptions, getTowerRun, useTowerInventory } from '../api'
+import { chooseTowerNodeOption, enterTowerNode, getKnowledgeMastery, getLeaderboard, getStudentProfile, getTowerNodeOptions, useTowerInventory } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -170,6 +170,8 @@ const user = getCurrentUser()
 
 const loading = ref(false)
 const mapError = ref('')
+import { latestRun, logout as endSession } from '../student/tower/api'
+const props = defineProps({ initialNode: String })
 const profile = ref({})
 const floors = ref([])
 const towerRun = ref(null)
@@ -199,14 +201,11 @@ const courseId = computed(() =>
 )
 const courseName = computed(() => normalizeCourseName(route.query.courseName || localStorage.getItem('courseName') || 'Python 程序设计'))
 
-const normalizeStatus = (floor, index) => {
+const normalizeStatus = floor => {
   const raw = String(floor.floorStatus || floor.floor_status || floor.status || '').toLowerCase()
-  const mastery = Number(floor.masteryRate ?? floor.mastery_rate ?? floor.mastery ?? 0)
-  const accessible = floor.isAccessible ?? floor.is_accessible
-  if (['cleared', 'cleared_by_diagnosis', 'mastered', 'passed', 'done'].includes(raw) || mastery >= 80) return 'cleared'
-  if (['weak', 'review', 'remedial'].includes(raw) || (mastery > 0 && mastery < 60)) return 'weak'
-  if (raw === 'locked' || accessible === false) return 'locked'
-  if (raw === 'available' || raw === 'open' || accessible === true || index === 0) return 'available'
+  if (['locked','disabled'].includes(raw)) return 'locked'
+  if (['cleared','cleared_by_diagnosis','passed','done'].includes(raw)) return 'cleared'
+  if (['available','failed','open'].includes(raw)) return 'available'
   return 'locked'
 }
 
@@ -224,12 +223,12 @@ const normalizeFloors = list => {
       kpId: item.kpId || item.knowledgePointId || item.knowledge_point_id || item.id || String(index + 1),
       kpName: item.kpName || item.knowledgePointName || item.name || item.title || `Floor ${index + 1}`,
       level,
-      masteryRate: Number(item.masteryRate ?? item.mastery_rate ?? item.mastery ?? 0),
+      masteryRate: item.masteryRate ?? item.mastery_rate ?? item.mastery ?? null,
       masterySource: item.masterySource || item.mastery_source || '',
       abilityPointId: item.abilityPointId || item.ability_point_id || '',
       abilityPointName: item.abilityPointName || item.ability_point_name || '',
       statusReason: item.statusReason || item.status_reason || '',
-      status: normalizeStatus(item, index),
+      status: normalizeStatus(item),
       roomType: item.boss || item.isBoss || item.is_boss ? 'boss' : roomType
     }
   })
@@ -330,10 +329,10 @@ const actTitle = computed(() => ['基础路线', '数据城堡', '最终高塔']
 
 const allVisualNodes = computed(() => routeRows.value.flatMap(row => row.nodes))
 const backendReadyRoomTypes = new Set(['diagnosis', 'battle', 'elite', 'boss', 'treasure', 'rest', 'shop', 'event'])
-const canEnterSelected = computed(() => selectedNode.value && selectedNode.value.status !== 'locked'
+const canEnterSelected = computed(() => selectedNode.value && !['locked','cleared'].includes(selectedNode.value.status)
   && backendReadyRoomTypes.has(selectedNode.value.roomType)
   && !enteringNode.value)
-const enterButtonText = computed(() => '进入房间')
+const enterButtonText = computed(() => selectedNode.value?.status === 'cleared' ? '已通关' : '进入房间')
 const nodeOptions = computed(() => optionEnvelope.value.options || [])
 const nodeInventory = computed(() => optionEnvelope.value.inventory || [])
 const optionDialogTitle = computed(() => optionNode.value ? `${roomLabel(optionNode.value.roomType)}·${optionNode.value.kpName}` : '节点选择')
@@ -432,7 +431,8 @@ const masterySourceLabel = source => ({
 
 const nodeMastery = node => {
   const score = masteryMap.value[node?.kpId]
-  return score === null || score === undefined ? Number(node?.masteryRate || 0) : score
+  const value = score ?? node?.masteryRate
+  return value == null ? '暂无记录' : value + '%'
 }
 
 const nodeMasterySource = node => {
@@ -473,7 +473,7 @@ const loadData = async () => {
   try {
     const [profileRes, mapRes, rankRes, masteryRes] = await Promise.allSettled([
       getStudentProfile(studentId.value, courseId.value),
-      getTowerRun(studentId.value, courseId.value),
+      latestRun(studentId.value, courseId.value),
       getLeaderboard(courseId.value, 'progress'),
       getKnowledgeMastery(studentId.value, courseId.value)
     ])
@@ -494,7 +494,13 @@ const loadData = async () => {
     }
     if (mapRes.status === 'fulfilled' && mapRes.value.data.code === 200) {
       towerRun.value = mapRes.value.data.data || null
-      floors.value = towerRun.value?.nodes || []
+      if (towerRun.value?.status !== 'active') {
+        floors.value = []
+        selectedNode.value = null
+        mapError.value = '该局已结束，请返回营地查看进度'
+        return
+      }
+      floors.value = towerRun.value?.nodes.map(n => ({ ...n, runId: towerRun.value.runId })) || []
       if (!floors.value.length) mapError.value = '当前课程尚未生成可用路线'
     } else {
       towerRun.value = null
@@ -508,6 +514,7 @@ const loadData = async () => {
     }
 
     selectedNode.value =
+      allVisualNodes.value.find(node => node.nodeId === props.initialNode) ||
       allVisualNodes.value.find(node => ['available', 'weak'].includes(node.status)) ||
       allVisualNodes.value.find(node => node.status === 'cleared') ||
       allVisualNodes.value[0] ||
@@ -531,7 +538,6 @@ const handleNodeClick = node => {
     return
   }
   selectedNode.value = node
-  enterSelected()
 }
 
 const openActivityChallenges = () => {
@@ -633,8 +639,7 @@ const useSupply = async item => {
 }
 
 const logout = () => {
-  localStorage.removeItem('user')
-  router.push('/login')
+  endSession(router).catch(() => ElMessage.error('退出失败，请重试'))
 }
 
 onMounted(async () => {

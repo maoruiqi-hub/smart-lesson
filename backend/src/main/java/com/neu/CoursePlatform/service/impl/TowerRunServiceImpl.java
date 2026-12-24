@@ -120,6 +120,7 @@ public class TowerRunServiceImpl implements TowerRunService {
     @Transactional
     public Map<String, Object> generateRun(String studentNo, String courseCode, boolean force) {
         StudentTowerRun current = activeRun(studentNo, courseCode);
+        if (current != null && "t62".equals(current.getRouteSource())) throw new IllegalStateException("请使用新版试炼入口");
         if (current != null && !force) return toRunDto(current, nodes(current.getRunId()));
         if (current != null) {
             current.setStatus("archived");
@@ -919,6 +920,7 @@ public class TowerRunServiceImpl implements TowerRunService {
 
     private StudentTowerRun requireRun(String studentNo, String runId) {
         StudentTowerRun run = runMapper.selectById(runId);
+        if (run != null && "t62".equals(run.getRouteSource())) throw new IllegalStateException("请使用新版试炼入口");
         if (run == null || !studentNo.equals(run.getStudentNo())) throw new IllegalArgumentException("路线不存在");
         return run;
     }

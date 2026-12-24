@@ -43,6 +43,7 @@ public class TeacherController {
         if (req == null) return Result.fail("账号或密码错误");
         Teacher teacher = teacherService.login(req.getUsername(), req.getPassword());
         if (teacher == null) return Result.fail("账号或密码错误");
+        session.removeAttribute("student");
         session.setAttribute("teacher", sessionTeacher(teacher));
         return Result.ok(LoginResponse.fromTeacher(teacher));
     }

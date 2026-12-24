@@ -4,8 +4,8 @@
 
     <main class="floor-shell" :class="{ 'scene-shell': scenePhase }">
       <header class="floor-header" :class="{ 'scene-header': scenePhase }">
-        <el-button class="ghost-button icon-only" aria-label="返回地图" @click="backToMap">
-          <el-icon><ArrowLeft /></el-icon>
+        <el-button class="ghost-button" aria-label="返回地图" @click="backToMap">
+          <el-icon><ArrowLeft /></el-icon>返回地图
         </el-button>
         <div class="floor-title">
           <p class="kicker">{{ roomKicker }}</p>
@@ -183,7 +183,7 @@
 <script setup>
 import { getCurrentUser, getCourseId, getStudentId } from '../utils/authContext'
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Aim, ArrowLeft, ChatLineRound } from '@element-plus/icons-vue'
 import AiTutorPanel from '../components/AiTutorPanel.vue'
@@ -196,7 +196,7 @@ import RewardDraft from '../components/RewardDraft.vue'
 import StudentAbilityMapPanel from '../components/StudentAbilityMapPanel.vue'
 import { gameBackgrounds } from '../data/gameAssetManifest'
 import { correctRateOr, correctRatePercent, firstCorrectRate } from '../utils/correctRate'
-import { chooseTowerNodeOption, completeTowerNode, diagnoseTowerNode, enterTowerNode, getStudentProfile, getTowerAttemptReport, getTowerMap, getTowerNode, getTowerNodeOptions } from '../api'
+import { chooseTowerNodeOption, completeTowerNode, diagnoseTowerNode, enterTowerNode, getStudentProfile, getTowerAttemptReport, getTowerNode, getTowerNodeOptions } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -375,44 +375,30 @@ const refreshProfile = async () => {
   }
 }
 
-const loadFloor = async () => {
-  if (!studentId.value || !courseId.value) {
-    ElMessage.warning('缺少学生或课程信息，请先登录并选择课程')
-    return
-  }
-  try {
-    if (runId.value && nodeId.value) {
-      const nodeRes = await getTowerNode(studentId.value, runId.value, nodeId.value)
-      if (nodeRes.data.code === 200) {
-        run.value = nodeRes.data.data?.run || null
-        node.value = nodeRes.data.data?.node || null
-        floor.value = node.value || { kpId: kpId.value, kpName: floorName.value }
-        return
-      }
-    }
-    const res = await getTowerMap(studentId.value, courseId.value)
-    if (res.data.code === 200 && Array.isArray(res.data.data)) {
-      const match = res.data.data.find(item =>
-        String(item.kpId || item.knowledgePointId || item.id) === String(kpId.value)
-      )
-      floor.value = match || { kpId: kpId.value, kpName: floorName.value }
-    }
-  } catch {
-    floor.value = { kpId: kpId.value, kpName: floorName.value }
-  }
-}
-
 const loadData = async () => {
   loading.value = true
   try {
-    await Promise.all([refreshProfile(), loadFloor()])
+    const { data } = await getTowerNode(studentId.value, runId.value, nodeId.value)
+    const snapshot = data.data
+    if (data.code !== 200 || snapshot?.run?.status !== 'active' ||
+        snapshot.run.courseCode !== courseId.value || snapshot.run.currentNodeId !== nodeId.value ||
+        snapshot.node?.kpId !== kpId.value || !['available','failed'].includes(snapshot.node.status)) {
+      throw new Error('节点已失效')
+    }
+    run.value = snapshot.run
+    node.value = snapshot.node
+    floor.value = snapshot.node
+    await refreshProfile()
     phase.value = initialPhase.value
     if (phase.value === 'diagnosis') {
       profile.value = { ...profile.value, hp: playerMaxHp.value }
     }
-  } finally {
-    loading.value = false
+  } catch {
+    ElMessage.warning('无法恢复原战斗，请从地图核对进度')
+    await router.replace({ name:'TowerMap', query:{ courseId: courseId.value } })
+    return
   }
+  if (node.value) loading.value = false
 }
 
 const startBattle = () => {
@@ -726,6 +712,12 @@ const backToMap = () => {
   })
 }
 
+onBeforeRouteLeave(() => {
+  if (diagnosisSyncing.value || rewardSubmitting.value || rewardLoading.value) {
+    ElMessage.warning('正在保存，请稍后离开')
+    return false
+  }
+})
 onMounted(loadData)
 </script>
 
