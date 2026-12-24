@@ -126,7 +126,13 @@ class StudyTasks {
         require(t!=null,404,"任务已下架");
         for (var item:list(student,t.getCourseCode(),Set.of()))
             if (taskNo.equals(item.path("taskNo").asText())) return (ObjectNode)item;
-        throw new Problem(403,"任务尚未发布、未分配或分配已撤销");
+        // Only disclose assignment history for the session student.
+        var statuses=s.db.queryForList(
+                "select status from task_assignment where task_no=? and student_no=?",
+                String.class,taskNo,student);
+        require(!statuses.isEmpty(),403,"你未获分配这项任务");
+        require(!statuses.stream().allMatch("cancelled"::equals),403,"这项任务的分配已撤销");
+        throw new Problem(403,"任务尚未发布或已失效");
     }
 
     ArrayNode quiz(String student,String taskNo) {

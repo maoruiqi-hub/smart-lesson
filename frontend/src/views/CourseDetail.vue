@@ -1,5 +1,6 @@
 <template>
-  <div>
+  <StudyCourse v-if="userRole==='student'" :key="$route.params.code" />
+  <div v-else>
     <el-button @click="$router.back()" style="margin-bottom:10px">← 返回</el-button>
     <div style="display:flex;align-items:center;justify-content:space-between">
       <h3>{{ courseName }}</h3>
@@ -184,6 +185,7 @@
 </template>
 
 <script setup>
+import StudyCourse from '../student/study/StudyCourse.vue'
 import { getCurrentUser } from '../utils/authContext'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -384,6 +386,7 @@ onMounted(async () => {
     localStorage.setItem('courseId', String(code))
     if (userRole === 'student' && user.studentNo) localStorage.setItem('courseStudentNo', String(user.studentNo))
   }
+  if (userRole === 'student') return
   try {
     const [lRes, cRes] = await Promise.all([getCourseLessons(code), searchCourse(code)])
     if (lRes.data.code === 200) lessons.value = lRes.data.data

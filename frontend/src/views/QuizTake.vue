@@ -1,6 +1,8 @@
 <template>
-  <div v-loading="loading">
-    <el-button @click="$router.back()" style="margin-bottom:20px">← 返回</el-button>
+  <StudyShell title="正式测验" :course="task?.courseCode">
+    <template #summary><router-link :to="{name:'TaskDetail',params:{taskNo},query:context(route)}">← 返回委托详情</router-link></template>
+    <div class="page-form" v-loading="loading">
+
     <el-result v-if="pageState === 'not_found'" icon="warning" title="测验不存在" :sub-title="pageError || '请检查测验编号是否正确。'">
       <template #extra><el-button type="primary" @click="$router.back()">返回任务列表</el-button></template>
     </el-result>
@@ -12,8 +14,11 @@
     </el-result>
     <template v-else-if="pageState === 'ready'">
       <el-button v-if="submitted" @click="$router.replace({name:'TaskDetail',params:{taskNo},query:context(route,{courseId:task.courseCode})})">查看提交记录</el-button>
-      <h3>{{ task?.description || '测验' }}</h3>
-      <el-divider />
+      <div class="st-panel st-stack">
+       <div class="st-row spread"><h2>{{task.taskName||'课程测验'}}</h2><span class="st-tag" :class="submitted?'completed':'learning'">{{submitted?'已提交':'共 '+questions.length+' 题'}}</span></div>
+       <p>{{task.description}}</p>
+       <small>满分 {{task.score??'待定'}} 分 · {{submitted?'已提交本次答卷':'本次为第 '+(task.attempts+1)+' 次作答，最多 '+task.maxAttempts+' 次'}}</small>
+      </div>
       <el-alert v-if="questionError" type="error" :closable="false" show-icon title="题目加载失败" :description="questionError" />
       <el-form v-else-if="questions.length" label-width="60px">
       <el-card v-for="(q, i) in questions" :id="`quiz-question-${q.questionId}`" :key="i" style="margin-bottom:16px">
@@ -43,14 +48,16 @@
           <el-input v-model="getAns[q.questionId]" type="textarea" :rows="q.type==='program' ? 8 : 4" :placeholder="q.type==='program' ? '请输入代码或解题思路' : '请输入答案'" :disabled="submitted || submitting" />
         </template>
       </el-card>
-      <el-button type="success" @click="submitQuiz" :disabled="submitted || submitting || confirming" :loading="submitting" style="width:100%" size="large">{{ submitted ? '已提交' : submitting ? '提交中' : confirming ? '等待确认' : '提交答卷' }}</el-button>
+      <el-button type="primary" @click="submitQuiz" :disabled="submitted || submitting || confirming" :loading="submitting" style="width:100%" size="large">{{ submitted ? '已提交' : submitting ? '提交中' : confirming ? '等待确认' : '提交答卷' }}</el-button>
     </el-form>
       <el-empty v-else-if="!loading" description="暂无题目，请联系教师检查测验组卷。" />
     </template>
   </div>
+</StudyShell>
 </template>
 
 <script setup>
+import StudyShell from '../student/study/StudyShell.vue'
 import { ref, reactive, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

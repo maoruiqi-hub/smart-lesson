@@ -130,6 +130,17 @@ class StudyIntegrationTest {
         assertThrows(StudySupport.Problem.class,()->tasks.detail("7701","502"));
     }
 
+    @Test void distinguishCancelledFromUnassignedWithoutExposingOtherStudents() {
+        teacherUpdate("update task_assignment set status='cancelled' where task_no='502'");
+        var cancelled=assertThrows(StudySupport.Problem.class,()->tasks.detail("7701","502"));
+        var absent=assertThrows(StudySupport.Problem.class,()->tasks.detail("7702","502"));
+        assertEquals(403,cancelled.code);
+        assertEquals(403,absent.code);
+        assertTrue(cancelled.getMessage().contains("撤销"));
+        assertTrue(absent.getMessage().contains("未获分配"));
+        assertFalse(absent.getMessage().contains("撤销"));
+    }
+
     @Test void noHandInForMaterialsAndLateRules() throws Exception {
         mvc.perform(multipart("/api/tasks/503/submit").param("content","watched").session(session))
                 .andExpect(jsonPath("$.code").value(500));
@@ -152,6 +163,8 @@ class StudyIntegrationTest {
             var batch=new StudyEvents.Batch("1",kind,kind.equals("lesson")?"8":"701","s",null,items);
             var result=events.record("7701",batch);
             assertEquals(30,result.path("uniqueSec").asDouble());
+            assertEquals(2,result.at("/replayWindows/0/replays").asInt());
+            assertEquals(120,result.at("/replayWindows/0/startSec").asInt());
             assertEquals(90000,result.path("activeMs").asLong());
             assertEquals(0,events.record("7701",batch).path("added").asInt());
         }

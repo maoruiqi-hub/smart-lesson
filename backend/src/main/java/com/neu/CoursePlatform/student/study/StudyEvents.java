@@ -95,10 +95,20 @@ class StudyEvents {
             finish |= "finish_reading".equals(item.type);
         }
         var rows=history(student,b.courseCode,b.kind,b.id).getOrDefault(List.of(b.kind,b.id),List.of());
-        var summary=Playback.summarize(rows,s.obj().put("durationSec",duration>0?duration:86400),0);
+        var summary=Playback.summarize(rows,s.obj().put("durationSec",duration>0?duration:86400),
+                Instant.now().minus(Duration.ofDays(7)).toEpochMilli());
         if (finish) require(rows.stream().anyMatch(e->e.type().equals("open") && e.session().equals(b.sessionId)),
                 409,"请先打开指定文档再完成阅读");
         var result=s.obj().put("added",added).put("uniqueSec",summary.uniqueSec()).put("activeMs",summary.activeMs());
+        if (video) {
+            // Return only windows with actual replays, without refetching the whole course on pause.
+            var replayWindows=result.putArray("replayWindows");
+            for (var window : summary.windows()) {
+                if (window.passes()>1) replayWindows.addObject()
+                        .put("startSec",window.start()).put("endSec",window.end())
+                        .put("replays",window.passes()-1);
+            }
+        }
         if (added>0 && (finish || (video && duration>0 && summary.uniqueSec()>=duration*tasks.ratio(b.courseCode))))
             result.set("completed",tasks.complete(student,b.courseCode,b.kind,b.id,video));
         return result;

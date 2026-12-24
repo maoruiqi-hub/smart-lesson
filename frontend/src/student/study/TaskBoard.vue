@@ -1,62 +1,102 @@
 <template>
-  <StudyShell :course="course" title="课程任务" :error="error" @retry="load">
-    <div class="st-stack">
-      <div class="st-row spread">
-        <div class="st-actions">
-          <button :class="{ chosen: !mistakes }" @click="tab(false)">我的任务</button>
-          <button :class="{ chosen: mistakes }" @click="tab(true)">错题本</button>
-        </div>
-        <strong>已交或完成 {{ items.filter(done).length }} / {{ items.length }}</strong>
+  <StudyShell :course="course" :title="mistakes ? '错题本' : '课程委托板'" :error="error" @retry="load">
+    <template #summary
+      ><div class="st-stat" v-if="!mistakes && !loading && !error">
+        已交或完成 <strong>{{ finished }} / {{ items.length }}</strong>
+        <div class="meter"><i :style="{ width: progress(finished, items.length) + '%' }" /></div></div
+    ></template>
+    <WrongBook v-if="mistakes" :course="course" />
+    <div v-else class="st-stack">
+      <div class="field-banner">
+        <h2>
+          {{
+            loading
+              ? '正在读取任务'
+              : error
+              ? '任务暂不可用'
+              : urgent.length
+              ? '有 ' + urgent.length + ' 项委托将在 48 小时内截止'
+              : items.length === finished && items.length
+              ? '已交或完成全部委托'
+              : '本课还有 ' + (items.length - finished) + ' 项未完成'
+          }}
+        </h2>
+        <p v-if="urgent.length">
+          请优先处理「{{ visibleUrgent.taskName || visibleUrgent.taskType }}」，截止时间
+          {{ dateLabel(visibleUrgent.deadline) }}。
+        </p>
+        <p v-else>测验和作业单独提交，视频与阅读按学习记录完成。</p>
       </div>
-      <WrongBook v-if="mistakes" :course="course" />
-      <template v-else>
-        <div class="st-row">
-          <button v-for="s in filters" :key="s" :class="{ chosen: filter === s }" @click="filter = s">
-            {{ labels[s] || '全部' }} {{ s ? items.filter((t) => t.state === s).length : items.length }}
-          </button>
-        </div>
-        <p v-if="loading">正在读取任务…</p>
-        <p v-else-if="!visible.length && !error" class="st-panel">暂无符合条件的任务。</p>
-        <article v-for="t in visible" :key="t.taskNo" class="st-panel">
-          <div class="st-row spread">
-            <h2>
+      <div class="filters" aria-label="筛选任务">
+        <button
+          v-for="s in filters"
+          :key="s"
+          :aria-pressed="filter === s"
+          :class="{ chosen: filter === s }"
+          @click="filter = s"
+        >
+          {{ labels[s] || '全部' }}　{{ s ? items.filter((t) => t.state === s).length : items.length }}
+        </button>
+      </div>
+      <p v-if="loading">正在读取任务…</p>
+      <p v-else-if="!visible.length && !error" class="st-panel">暂无符合条件的任务。</p>
+      <article
+        v-for="t in visible"
+        :key="t.taskNo"
+        class="st-panel mission"
+        :class="{ urgent: dueSoon(t, now) }"
+      >
+        <span class="badge-icon" :data-kind="taskIcon(t)"><Icon :name="taskIcon(t)" /></span>
+        <div class="mission-body">
+          <div class="st-row">
+            <h3>
               <router-link :to="taskLink(route, t.taskNo)">{{
                 t.taskName || t.description || t.taskType
               }}</router-link>
-            </h2>
+            </h3>
             <span :class="['st-tag', t.state]">{{ labels[t.state] }}</span>
-          </div>
-          <p class="muted">
-            {{ typeName(t.taskType) }}　{{
-              t.deadline ? '截止 ' + new Date(t.deadline).toLocaleString() : '不限时'
-            }}　{{ t.automatic ? '按学习记录完成' : '满分 ' + (t.score ?? '待定') + ' 分' }}
-          </p>
-          <p v-if="t.state === 'returned'">{{ t.records[0]?.feedback }}</p>
-          <div class="st-row spread">
-            <small>{{
-              reason(t) ||
-              (t.automatic ? '学习进度自动保存' : '已提交 ' + t.attempts + ' / ' + t.maxAttempts + ' 次')
-            }}</small>
-            <router-link :to="taskLink(route, t.taskNo)"
-              >{{
-                done(t) ? '查看记录' : t.state === 'returned' && t.canSubmit ? '按反馈修改' : '查看任务'
-              }}
-              →</router-link
+            <span v-if="dueSoon(t, now)" class="st-tag weak">即将截止</span>
+            <strong v-if="t.state === 'graded' && t.records[0]?.score != null"
+              >得分 {{ t.records[0].score }} 分</strong
             >
           </div>
-        </article>
-      </template>
+          <div class="st-row muted">
+            <span>{{ typeName(t.taskType) }}</span
+            ><span>{{ t.automatic ? '按学习记录完成' : '满分 ' + (t.score ?? '待定') + ' 分' }}</span>
+            <span v-if="!t.automatic">已提交 {{ t.attempts }} / {{ t.maxAttempts }} 次</span>
+            <span><Icon name="clock" /> {{ t.deadline ? '截止 ' + dateLabel(t.deadline) : '不限时' }}</span>
+          </div>
+          <div v-if="reason(t)" class="end-note">{{ reason(t) }}</div>
+          <p v-if="t.state === 'returned' && t.records[0]?.feedback">退回意见　{{ t.records[0].feedback }}</p>
+        </div>
+        <router-link
+          :class="!done(t) && (t.canSubmit || (t.automatic && t.material)) ? 'primary' : 'secondary'"
+          :to="taskLink(route, t.taskNo)"
+        >
+          {{
+            done(t)
+              ? t.automatic
+                ? '回看材料'
+                : '查看记录'
+              : t.state === 'returned' && t.canSubmit
+              ? '按反馈修改'
+              : '查看任务'
+          }}
+          <Icon name="arrow" />
+        </router-link>
+      </article>
     </div>
   </StudyShell>
 </template>
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import Icon from './TrailIcon.vue'
+import { taskIcon, dateLabel, dueSoon, progress } from './presentation'
+import { computed, onMounted, ref, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
 import StudyShell from './StudyShell.vue'
 import WrongBook from '../../views/WrongBook.vue'
 import { taskList, labels, taskLink, done, typeName, reason } from './api'
 const route = useRoute(),
-  router = useRouter(),
   course = route.params.courseCode
 const filters = ['', 'pending', 'returned', 'submitted', 'graded', 'completed']
 const filter = ref(filters.includes(route.query.state) ? route.query.state : ''),
@@ -64,14 +104,33 @@ const filter = ref(filters.includes(route.query.state) ? route.query.state : '')
   error = ref(''),
   loading = ref(false)
 const mistakes = computed(() => route.query.tab === 'mistakes')
-const visible = computed(() => items.value.filter((t) => !filter.value || filter.value === t.state))
-function tab(show) {
-  router.replace({
-    name: 'TaskList',
-    params: { courseCode: course },
-    query: { ...route.query, tab: show ? 'mistakes' : undefined },
-  })
-}
+const now = ref(Date.now())
+const clock = setInterval(() => (now.value = Date.now()), 30000)
+onBeforeUnmount(() => clearInterval(clock))
+const finished = computed(() => items.value.filter(done).length)
+const priority = (t) =>
+  dueSoon(t, now.value)
+    ? 0
+    : t.state === 'returned' && t.canSubmit
+    ? 1
+    : done(t)
+    ? 3
+    : t.canSubmit || t.automatic
+    ? 2
+    : 4
+const urgent = computed(() => items.value.filter((t) => dueSoon(t, now.value)))
+const visibleUrgent = computed(
+  () => [...urgent.value].sort((a, b) => Date.parse(a.deadline) - Date.parse(b.deadline))[0]
+)
+const visible = computed(() =>
+  items.value
+    .filter((t) => !filter.value || t.state === filter.value)
+    .sort(
+      (a, b) =>
+        priority(a) - priority(b) ||
+        (Date.parse(a.deadline) || Infinity) - (Date.parse(b.deadline) || Infinity)
+    )
+)
 async function load() {
   error.value = ''
   loading.value = true
@@ -86,3 +145,41 @@ async function load() {
 }
 onMounted(load)
 </script>
+
+<style scoped>
+.mission {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 21px 26px;
+}
+.mission.urgent {
+  border-left: 4px solid #c47427;
+}
+.mission-body {
+  flex: 1;
+  display: grid;
+  gap: 7px;
+}
+.mission h3 {
+  font-size: 18px;
+}
+.mission .end-note {
+  color: #984a0d;
+  font-size: 13px;
+}
+@media (max-width: 680px) {
+  .mission {
+    padding: 16px;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: start;
+  }
+  .mission > a {
+    width: 100%;
+  }
+  .mission .muted {
+    font-size: 12px;
+  }
+}
+</style>

@@ -1,66 +1,124 @@
 <template>
-  <StudyShell :title="title || '学习材料'" :course="course" :error="error" @retry="load">
+  <StudyShell :title="title || '学习材料'" :course="course" :point="kp" :error="error" @retry="load">
     <div class="st-stack">
       <p v-if="warning" class="st-alert" role="status">{{ warning }}</p>
       <div v-if="loading">正在打开材料…</div>
-      <article class="st-panel st-stack" v-else-if="src">
-        <div v-if="range" class="st-row">
-          <span class="st-tag learning">推荐片段 {{ time(start) }} – {{ time(end) }}</span>
-          <button @click="jump">重新看这段</button>
-        </div>
-        <video
-          v-if="type === 'video'"
-          :key="src"
-          ref="video"
-          controls
-          playsinline
-          preload="metadata"
-          :src="src"
-          v-on="handlers"
-          @error="error = '视频暂时无法播放，可下载或返回知识地图。'"
-        ></video>
-        <iframe
-          v-else-if="['text', 'pdf'].includes(type)"
-          :src="src"
-          title="学习文档"
-          sandbox="allow-same-origin allow-downloads"
-          @load="open"
-        ></iframe>
-        <img v-else-if="['image', 'img'].includes(type)" :src="src" alt="课程图片" @load="open" />
-        <p v-else>当前格式不支持在线预览，可下载后阅读。</p>
-        <div class="st-row spread">
-          <small v-if="type === 'video'"
-            >已覆盖 {{ Math.floor(unique) }} 秒{{
-              duration ? ' / ' + Math.ceil(duration) + ' 秒' : ''
-            }}</small
-          >
-          <a :href="fileUrl" target="_blank" rel="noopener" @click="download">下载原文件</a>
-          <a
-            v-if="!['video', 'text', 'pdf', 'img', 'image'].includes(type)"
-            :href="fileUrl"
-            target="_blank"
-            rel="noopener"
-            @click="open"
-            >打开文档</a
-          >
-        </div>
-        <div v-for="t in bound" :key="t.taskNo" class="st-row">
-          <router-link :to="taskLink(local, t.taskNo)">{{ t.taskName || t.taskType }}</router-link>
-          <span v-if="t.state === 'completed'" class="st-tag completed">已完成</span>
-          <small v-else-if="t.videoRatio">{{
-            duration
-              ? '有效覆盖 ' + Math.round(t.videoRatio * 100) + '% 自动完成'
-              : '缺少已核验视频时长，暂不自动完成'
-          }}</small>
-          <button class="primary" v-else-if="opened" @click="finish">完成阅读</button>
-          <small v-else>请先打开文档</small>
-        </div>
-      </article>
-      <div class="st-panel st-row" v-if="kp">
-        <strong v-if="reached">已看完推荐内容</strong>
-        <router-link :to="pointLink(local, kp, true)" class="primary">去练三题</router-link>
-        <button v-if="reached && video" @click="video.play()">继续观看</button>
-        <router-link :to="graphLink(local, kp)">返回知识地图</router-link>
+      <div v-else-if="src" class="st-grid">
+        <article class="st-panel st-stack">
+          <div v-if="range" class="st-row">
+            <span class="st-tag learning">推荐片段 {{ time(start) }} – {{ time(end) }}</span>
+            <button @click="jump">重新看这段</button>
+          </div>
+          <video
+            v-if="type === 'video'"
+            :key="src"
+            ref="video"
+            controls
+            playsinline
+            preload="metadata"
+            :src="src"
+            v-on="handlers"
+            @timeupdate="current = $event.target.currentTime"
+            @loadedmetadata="mediaLength = $event.target.duration"
+            @error="error = '视频暂时无法播放，可下载或返回知识地图。'"
+          ></video>
+          <iframe
+            v-else-if="['text', 'pdf'].includes(type)"
+            :src="src"
+            title="学习文档"
+            sandbox="allow-same-origin allow-downloads"
+            @load="open"
+          ></iframe>
+          <img v-else-if="['image', 'img'].includes(type)" :src="src" alt="课程图片" @load="open" />
+          <p v-else>当前格式不支持在线预览，可下载后阅读。</p>
+          <div v-if="type === 'video' && lengthSec" class="time-area">
+            <div class="time-rail">
+              <button
+                v-if="range"
+                class="interval"
+                :style="{
+                  left: (100 * start) / lengthSec + '%',
+                  width: (100 * (end - start)) / lengthSec + '%',
+                }"
+                aria-label="跳到推荐区间"
+                @click="jump"
+              />
+              <i :style="{ left: Math.min(100, (current * 100) / lengthSec) + '%' }" />
+            </div>
+            <div class="st-row spread">
+              <small>{{ time(current) }} / {{ time(lengthSec) }}</small
+              ><small v-if="range">金色为推荐片段 · 点击可定位</small>
+            </div>
+          </div>
+          <div class="st-row spread">
+            <small v-if="type === 'video'"
+              >已覆盖 {{ Math.floor(unique) }} 秒{{
+                duration ? ' / ' + Math.ceil(duration) + ' 秒' : ''
+              }}</small
+            >
+            <a :href="fileUrl" target="_blank" rel="noopener" @click="download">下载原文件</a>
+            <a
+              v-if="!['video', 'text', 'pdf', 'img', 'image'].includes(type)"
+              :href="fileUrl"
+              target="_blank"
+              rel="noopener"
+              @click="open"
+              >打开文档</a
+            >
+          </div>
+        </article>
+        <aside class="st-stack">
+          <div class="st-panel st-stack">
+            <h3><Icon name="compass" />学习进度</h3>
+            <div v-if="type === 'video'" class="st-stack">
+              <div class="st-row spread">
+                <span>有效覆盖</span
+                ><strong>{{
+                  duration ? progress(unique, duration) + '%' : Math.floor(unique) + ' 秒'
+                }}</strong>
+              </div>
+              <div v-if="duration" class="meter">
+                <i :style="{ width: progress(unique, duration) + '%' }" />
+              </div>
+              <small>跳过的部分不计入进度，重复观看只计算一次覆盖。</small>
+              <div v-if="replays.length" class="st-line">
+                <h3><Icon name="clock" />近七天回看</h3>
+                <button
+                  v-for="row in replays"
+                  :key="row.startSec"
+                  class="review-window"
+                  @click="seek(row.startSec)"
+                >
+                  {{ segmentText(row) }} <b>回看 {{ row.replays }} 次</b>
+                </button>
+              </div>
+            </div>
+            <div v-for="t in bound" :key="t.taskNo" class="st-row">
+              <router-link :to="taskLink(local, t.taskNo)">{{ t.taskName || t.taskType }}</router-link>
+              <span v-if="t.state === 'completed'" class="st-tag completed">已完成</span>
+              <small v-else-if="t.videoRatio">{{
+                duration
+                  ? '有效覆盖 ' + Math.round(t.videoRatio * 100) + '% 自动完成'
+                  : '缺少已核验视频时长，暂不自动完成'
+              }}</small>
+              <button class="primary" v-else-if="opened" @click="finish">完成阅读</button>
+              <small v-else>请先打开文档</small>
+            </div>
+          </div>
+          <div class="st-panel st-stack" v-if="kp">
+            <h3><Icon name="flag" />{{ point?.name || '关联知识点' }}</h3>
+            <p v-if="point?.description">{{ point.description }}</p>
+            <strong v-if="reached">已到片段末尾</strong>
+            <router-link v-if="point?.canDrill" :to="pointLink(local, kp, true)" class="primary"
+              ><Icon name="sword" />去练三题</router-link
+            >
+            <small v-else-if="point">目前练习题不足三道，可以继续复习材料。</small>
+            <button v-if="reached && video && !video.ended" class="secondary" @click="video.play()">
+              继续观看
+            </button>
+            <router-link :to="graphLink(local, kp)">← 返回知识地图</router-link>
+          </div>
+        </aside>
       </div>
     </div>
   </StudyShell>
@@ -71,6 +129,8 @@ import { useRoute } from 'vue-router'
 import { getCourseResourcePreview, getLessonDetail, recordCourseResourceView } from '../../api'
 import { snapshot, unwrap, context, taskLink, pointLink, graphLink } from './api'
 import { useStudyPlayback } from './useStudyPlayback'
+import { timeLabel as time, segmentText, progress } from './presentation'
+import Icon from './TrailIcon.vue'
 import StudyShell from './StudyShell.vue'
 const route = useRoute(),
   course = context(route).courseId
@@ -89,13 +149,22 @@ const bound = ref([]),
   kp = ref(route.query.kpId)
 const start = Number(route.query.startSec),
   end = Number(route.query.endSec)
-const range = computed(
-  () => type.value === 'video' && start >= 0 && end > start && (!duration.value || end <= duration.value)
+const current = ref(0),
+  mediaLength = ref(0),
+  point = ref(),
+  replays = ref([])
+const lengthSec = computed(() =>
+  Number.isFinite(mediaLength.value) && mediaLength.value > 0 ? mediaLength.value : duration.value
 )
-const time = (n) =>
-  String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(Math.floor(n % 60)).padStart(2, '0')
-const jump = () => {
-  if (video.value && start < video.value.duration) video.value.currentTime = start
+const range = computed(
+  () => type.value === 'video' && start >= 0 && end > start && (!lengthSec.value || end <= lengthSec.value)
+)
+const seek = (sec) => {
+  if (video.value && sec >= 0 && sec < video.value.duration) video.value.currentTime = sec
+}
+const jump = () => seek(start)
+function collectWindows(data) {
+  replays.value = (data.behavior || []).filter((w) => w.id === id && w.kind === kind && w.replays > 0)
 }
 const { video, handlers, warning, reached, opened, open, finish, download } = useStudyPlayback({
   courseCode: course,
@@ -105,7 +174,8 @@ const { video, handlers, warning, reached, opened, open, finish, download } = us
   startSec: route.query.startSec,
   endSec: route.query.endSec,
   onProgress(result, event) {
-    unique.value = result.uniqueSec
+    unique.value = Math.max(unique.value, result.uniqueSec || 0)
+    if (Array.isArray(result.replayWindows)) replays.value = result.replayWindows
     if (result.completed?.length)
       bound.value.forEach((t) => {
         if (result.completed.includes(t.taskNo)) t.state = 'completed'
@@ -137,10 +207,12 @@ async function load() {
       .then((data) => {
         const material = data.resources.find((r) => r.kind === kind && r.id === id)
         if (!material) return
+        collectWindows(data)
         title.value = material.title || title.value
         if (kp.value && !material.kpIds.includes(kp.value)) kp.value = null
         if (!kp.value && material.kpIds.length === 1) kp.value = material.kpIds[0]
         unique.value = Math.max(unique.value, material.uniqueSec || 0)
+        point.value = data.nodes?.find((p) => p.kpId === kp.value)
         duration.value = material.durationSec || 0
         bound.value = data.tasks.filter((t) => t.material?.id === id && t.material?.kind === kind)
       })
@@ -174,5 +246,37 @@ iframe {
 }
 video {
   background: #152624;
+  aspect-ratio: 16/9;
+}
+.time-rail {
+  margin: 6px 0 11px;
+  height: 10px;
+  background: #dce3d7;
+  border-radius: 4px;
+  position: relative;
+}
+.time-rail .interval {
+  position: absolute;
+  top: -2px;
+  height: 14px;
+  border-radius: 4px;
+  background: #d79735;
+  border: 1px solid #aa7123;
+}
+.time-rail i {
+  position: absolute;
+  top: -5px;
+  height: 20px;
+  width: 4px;
+  transform: translateX(-2px);
+  background: #0c554d;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.review-window {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
 }
 </style>

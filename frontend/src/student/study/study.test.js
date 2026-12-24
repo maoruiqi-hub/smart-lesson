@@ -4,6 +4,10 @@ import { routeLocationKey, routerKey } from 'vue-router'
 import router from '../../router'
 import { backToRun, context, materialLink, pointLink, sendWork, reason } from './api'
 import StudyMap from './StudyMap.vue'
+import { positions, nearestRoom, roomFor, trailOptions } from './trailMap'
+import { dateLabel, dueSoon, progress, segmentText } from './presentation'
+import StudyShell from './StudyShell.vue'
+import StudyMaterials from './StudyMaterials.vue'
 import TaskBoard from './TaskBoard.vue'
 import StudyPlayer from './StudyPlayer.vue'
 import DrillPanel from './DrillPanel.vue'
@@ -18,6 +22,7 @@ vi.mock('../../data/gameAssetManifest', () => ({
 }))
 vi.mock('../../api', () => ({
   default: { get: vi.fn(), post: vi.fn() },
+  getCourseByCode: vi.fn(async () => ({ data: { code: 200, data: { courseName: '示例课' } } })),
   submitTask: vi.fn(),
   getCourseResourcePreview: vi.fn(async () => ({
     data: { code: 200, data: { previewType: 'video', previewUrl: '/api/resources/701/stream' } },
@@ -37,7 +42,12 @@ const render = (component, route, props = {}) =>
     props,
     global: {
       provide: { [routeLocationKey]: route, [routerKey]: router },
-      stubs: { RouterLink: { props: ['to'], template: '<a :href="to.name"><slot /></a>' } },
+      stubs: {
+        RouterLink: {
+          props: ['to'],
+          template: '<a :href="to.name" :data-kp="to.query?.kpId" :data-run="to.query?.runId"><slot /></a>',
+        },
+      },
     },
   })
 beforeEach(() => {
@@ -220,7 +230,11 @@ describe('B learning flow', () => {
       JSON.stringify({ time: '10:32', nodes: [{ kpId: '102', name: '切片', state: 'weak' }], edges: [] })
     )
     api.get.mockRejectedValueOnce(new Error('offline'))
-    const w = render(StudyMap, { params: { knowledgePointId: '102' }, query: { courseId: '1' } }, { detail: true })
+    const w = render(
+      StudyMap,
+      { params: { knowledgePointId: '102' }, query: { courseId: '1' } },
+      { detail: true }
+    )
     await flushPromises()
     expect(w.text()).toContain('10:32')
     expect(w.text()).toContain('切片')
@@ -254,5 +268,129 @@ describe('B learning flow', () => {
     expect(api.get).toHaveBeenCalledWith('/api/student/study/tasks/502/receipt', {
       params: { submissionKey: form.get('submissionKey') },
     })
+  })
+})
+
+describe('B study navigation and feedback', () => {
+  it('uses the selected point in navigation and forgets a cleared filter without losing the run', async () => {
+    const w = render(StudyShell, course, { title: '地图', point: '104' })
+    await flushPromises()
+    const link = w.get('a[href="CourseResources"]')
+    expect(link.attributes('data-kp')).toBe('104')
+    expect(w.get('a[href="CourseDetail"]').text()).toBe('示例课')
+    await w.setProps({ point: '' })
+    expect(link.attributes('data-kp')).toBeUndefined()
+    expect(link.attributes('data-run')).toBe('R7')
+    w.unmount()
+  })
+  it('orders prerequisites, including in portrait layout, ignoring unrelated links', () => {
+    const points = ['C', 'B', 'A'].map((kpId) => ({ kpId, name: kpId, state: 'unknown' }))
+    const edges = [
+      { from: 'A', to: 'B', type: 'prerequisite' },
+      { from: 'B', to: 'C', type: 'prerequisite' },
+      { from: 'C', to: 'A', type: 'related' },
+    ]
+    for (const portrait of [true, false]) {
+      const rows = positions(points, edges, portrait)
+      expect(rows.map((r) => r.p.kpId)).toEqual(['A', 'B', 'C'])
+      expect(rows.map((r) => (portrait ? r.y : r.x))).toEqual([0, 0.5, 1])
+    }
+    const options = trailOptions(points.slice(0, 2), edges, 'C', [], 340, 450)
+    expect(options.series[0].links).toHaveLength(1)
+    expect(positions([], [], false)).toEqual([])
+  })
+  it('finds a reachable prerequisite, stops at cycles and prefers a battle over a shop', () => {
+    const rooms = [
+      { nodeId: '1', kpId: '101', status: 'available', type: 'shop' },
+      { nodeId: '2', kpId: '101', status: 'available', roomType: 'elite' },
+      { nodeId: '3', kpId: '102', status: 'locked', requires: ['4', '2'] },
+      { nodeId: '4', kpId: '103', status: 'locked', requires: ['3'] },
+    ]
+    expect(roomFor(rooms, '101').nodeId).toBe('2')
+    expect(nearestRoom(rooms, '103').nodeId).toBe('2')
+    expect(nearestRoom(rooms.slice(2), '102')).toBeNull()
+    expect(nearestRoom(rooms, '999')).toBeNull()
+  })
+  it('does not urge students to submit closed, exhausted, completed or past-due tasks', () => {
+    const now = Date.parse('2026-05-02T08:00:00Z')
+    const task = { status: 'published', state: 'returned', canSubmit: true, deadline: '2026-05-04T08:00:00Z' }
+    expect(dueSoon(task, now)).toBe(true)
+    expect(dueSoon(task, now - 1)).toBe(false)
+    for (const changes of [
+      { status: 'closed' },
+      { state: 'submitted' },
+      { state: 'completed' },
+      { canSubmit: false },
+      { deadline: '2026-04-01', allowLate: true },
+    ])
+      expect(dueSoon({ ...task, ...changes }, now)).toBeFalsy()
+    expect(dueSoon({ ...task, state: 'pending', automatic: true, canSubmit: false, material: {} }, now)).toBe(
+      true
+    )
+    expect(dateLabel('invalid')).toBe('时间待确认')
+    expect(progress(190, 180)).toBe(100)
+    expect(progress(10, 0)).toBe(0)
+    expect(segmentText({ startSec: 120, endSec: 150 })).toBe('02:00 – 02:30')
+  })
+  it('keeps unavailable material out of player links and shows only resumable videos on request', async () => {
+    const video = {
+      kind: 'upload',
+      id: '701',
+      kpIds: ['102'],
+      media: 'video',
+      durationSec: 180,
+      lastSec: 123,
+      lastAt: 100,
+      title: '示例视频',
+      canOpen: true,
+    }
+    api.get.mockResolvedValueOnce(
+      ok({
+        nodes: [{ kpId: '102', name: '切片' }],
+        resources: [video, { ...video, id: '702', title: '已下架', canOpen: false, lastSec: 0 }],
+      })
+    )
+    const w = render(StudyMaterials, course)
+    await flushPromises()
+    expect(w.findAll('.supply')).toHaveLength(2)
+    expect(w.findAll('a.cover')).toHaveLength(1)
+    await w.get('[aria-label="学习记录"]').setValue('resume')
+    expect(w.findAll('.supply')).toHaveLength(1)
+    expect(w.text()).toContain('从 02:03 继续')
+    w.unmount()
+  })
+  it('updates replay windows from an acknowledged event and seeks without counting the jump', async () => {
+    const interval = { startSec: 120, endSec: 150, replays: 1 }
+    api.get.mockResolvedValueOnce(
+      ok({
+        nodes: [],
+        resources: [{ kind: 'upload', id: '701', kpIds: [], durationSec: 180 }],
+        tasks: [],
+        behavior: [
+          { ...interval, kind: 'upload', id: '701' },
+          { ...interval, kind: 'lesson', id: '701' },
+        ],
+      })
+    )
+    api.post.mockResolvedValueOnce(ok({ uniqueSec: 30, replayWindows: [{ ...interval, replays: 2 }] }))
+    const w = render(StudyPlayer, {
+      params: { resourceId: '701' },
+      query: { courseId: '1', startSec: '20', endSec: '80' },
+    })
+    await flushPromises()
+    const v = w.get('video')
+    Object.defineProperty(v.element, 'duration', { value: 180 })
+    await v.trigger('loadedmetadata')
+    expect(w.findAll('.review-window')).toHaveLength(1)
+    await w.get('.review-window').trigger('click')
+    expect(v.element.currentTime).toBe(120)
+    await w.get('.interval').trigger('click')
+    expect(v.element.currentTime).toBe(20)
+    expect(api.post).not.toHaveBeenCalled()
+    w.get('a[target="_blank"]').element.addEventListener('click', (e) => e.preventDefault())
+    await w.get('a[target="_blank"]').trigger('click')
+    await flushPromises()
+    expect(w.get('.review-window').text()).toContain('回看 2 次')
+    w.unmount()
   })
 })

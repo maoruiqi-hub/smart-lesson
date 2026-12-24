@@ -1,202 +1,555 @@
+/* Only unwrap the shared layout around B pages. Teacher and tower routes keep their own shell. */
+.student-page-shell.student-learning-shell:has(.study),
+.student-page-shell .student-learning-content:has(.study) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  width: 100%;
+  max-width: none;
+  box-shadow: none;
+}
 .study {
-  --ink: #193733;
-  --muted: #516964;
-  --line: #dce5e0;
-  --accent: #096e60;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: clamp(14px, 2.4vw, 32px);
-  color: var(--ink);
-  background: #f4f7f4;
+  --ink: #183c36;
+  --muted: #64756d;
+  --line: #dedfce;
+  --accent: #126252;
+  --gold: #b77c32;
+  --paper: #fffef8;
+  --el-color-primary: var(--accent);
+  --el-color-success: var(--accent);
   font: 15px/1.6 'Microsoft YaHei', sans-serif;
-  min-height: 85vh;
+  color: var(--ink);
+  background: linear-gradient(145deg, #edf1e7, transparent 54%), #f6f3e9;
+  min-height: 100vh;
   overflow-wrap: anywhere;
+  text-align: left;
 }
 .study * {
   box-sizing: border-box;
+  min-width: 0;
+}
+.study :is(h1, h2, h3, p) {
+  margin: 0;
 }
 .study h1,
 .study h2,
-.study h3,
-.study p {
-  margin: 0 0 8px;
+.trail-brand {
+  font-family: 'STZhongsong', 'Songti SC', SimSun, serif;
+  font-weight: 700;
 }
 .study h1 {
-  font-size: 26px;
-  letter-spacing: 0.03em;
+  font-size: clamp(24px, 2vw, 32px);
+  letter-spacing: 0.055em;
+  line-height: 1.3;
 }
 .study h2 {
-  font-size: 18px;
+  font-size: 22px;
+  line-height: 1.45;
 }
 .study h3 {
   font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.study h3 .trail-icon {
+  color: var(--gold);
 }
 .study small,
 .study .muted {
-  color: var(--muted);
   font-size: 13px;
+  color: var(--muted);
 }
 .study a,
-.study button:not(.el-button) {
-  cursor: pointer;
-  text-decoration: none;
+.study :where(button:not([class*='el-'])) {
   color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.study :where(button:not([class*='el-'])) {
+  background: none;
   font: inherit;
-  border: none;
-  background: transparent;
-  padding: 4px 0;
+  padding: 0;
+  border: 0;
   text-align: left;
 }
 .study a:hover,
-.study button:not(.el-button):hover {
-  text-decoration: underline;
+.study :where(button:not([class*='el-'])):hover {
+  color: #a75c19;
 }
 .study button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 .study :focus-visible {
-  outline: 3px solid #cd821f;
-  outline-offset: 2px;
+  outline: 3px solid #db9632;
+  outline-offset: 3px;
 }
 .study .primary,
-.study button.primary {
-  background: var(--accent);
-  color: white;
-  padding: 8px 16px;
-  border-radius: 6px;
+.study button.primary,
+.study .secondary,
+.study button.secondary {
   display: inline-flex;
+  align-items: center;
   justify-content: center;
+  gap: 8px;
+  background: #135a4e;
+  color: white;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 10px 17px;
+  border: 1px solid #135a4e;
+  border-radius: 9px;
+  min-height: 42px;
 }
-.study .st-head,
+.study .primary:hover,
+.study button.primary:hover {
+  background: #0b443b;
+  color: white;
+  box-shadow: 0 3px 9px #0d473025;
+}
+.study .secondary,
+.study button.secondary {
+  background: #fffef8;
+  color: #185f51;
+  border-color: #bfcfc4;
+}
+.study .secondary:hover,
+.study button.secondary:hover {
+  background: #edf4ec;
+  color: #135a4e;
+  border-color: var(--accent);
+}
+.study .trail-width {
+  width: min(92%, 1440px);
+  margin: auto;
+}
+.study .trail-bar {
+  background: #113d36;
+  border-bottom: 3px solid #cb9d54;
+  color: #fff9e4;
+  box-shadow: 0 4px 16px #2d443019;
+}
+.study .trail-bar .trail-width,
+.study .trail-brand,
+.study nav,
+.study nav a,
+.study .tower-return,
+.study .trail-course,
+.study .trail-heading,
 .study .st-row,
-.study nav {
+.study .st-actions {
   display: flex;
   align-items: center;
-  gap: 10px 18px;
+}
+.study .trail-bar .trail-width {
+  min-height: 68px;
+  gap: clamp(24px, 4vw, 75px);
+}
+.study .trail-brand {
+  gap: 11px;
+  letter-spacing: 0.08em;
+  font-size: 23px;
+  white-space: nowrap;
+}
+.study .trail-brand svg {
+  color: #f6ce86;
+  width: 38px;
+  height: 38px;
+  stroke-width: 1.3;
+}
+.study nav {
+  align-self: stretch;
+  gap: clamp(15px, 2.5vw, 45px);
+}
+.study nav a {
+  gap: 7px;
+  color: #d3e6da;
+  font-size: 15px;
+  position: relative;
+  white-space: nowrap;
+  height: 100%;
+}
+.study nav a.active,
+.study nav a:hover {
+  color: #ffdb95;
+}
+.study nav a.active:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  background: currentColor;
+  left: 0;
+  right: 0;
+}
+.study a.tower-return {
+  margin-left: auto;
+  color: #ffdda0;
+  font-size: 14px;
+  border: 1px solid #deb56c80;
+  border-radius: 8px;
+  padding: 7px 13px;
+  gap: 7px;
+  white-space: nowrap;
+}
+.study a.tower-return:hover {
+  background: #ffffff14;
+}
+.study .trail-body {
+  padding-bottom: 46px;
+}
+.study .trail-heading {
+  justify-content: space-between;
+  gap: 14px;
+  padding: 25px 0 21px;
   flex-wrap: wrap;
 }
-.study .st-head,
+.study .trail-course {
+  font-size: 14px;
+  color: #526860;
+  border-left: 1px solid #c4cbbb;
+  padding-left: 17px;
+  gap: 8px;
+}
+.study .st-panel {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: clamp(17px, 1.7vw, 27px);
+  box-shadow: 0 3px 8px #203f3107, 0 12px 38px #203f3104;
+}
+.study .st-row,
+.study .st-actions {
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+.study .st-actions {
+  gap: 10px;
+}
 .study .spread {
   justify-content: space-between;
 }
-.study .st-head {
-  padding-bottom: 14px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid #cddbd6;
-}
-.study nav a.router-link-active,
-.study .chosen {
-  font-weight: bold;
-  border-bottom: 2px solid currentColor;
-}
-.study .st-panel {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 18px;
-  min-width: 0;
-}
-.study .st-stack {
+.study .st-stack,
+.study .st-grid,
+.study .st-cards {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   align-content: start;
-  min-width: 0;
 }
 .study .st-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(290px, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) clamp(352px, 30%, 430px);
   align-items: start;
+  gap: 20px;
+}
+.study .st-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
 }
 .study .st-alert {
-  background: #fff4db;
-  color: #764416;
-  padding: 10px 14px;
-  border-radius: 8px;
+  background: #fff1d6;
+  color: #824917;
+  border-radius: 9px;
+  padding: 12px 16px;
   margin-bottom: 12px;
 }
 .study .st-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 13px;
-  display: inline-block;
-  padding: 2px 9px;
-  border-radius: 5px;
-  background: #edf2ef;
-  color: #516964;
+  font-weight: 500;
+  color: #566864;
+  background: #e9ede7;
+  border-radius: 6px;
+  padding: 3px 9px;
+  white-space: nowrap;
 }
 .study .mastered,
 .study .graded,
 .study .completed {
-  background: #dff3e6;
-  color: #11653a;
+  background: #e0f0e5;
+  color: #146448;
 }
 .study .learning,
 .study .submitted {
-  background: #e7effd;
-  color: #27579a;
+  background: #e1ecf9;
+  color: #285f9e;
 }
 .study .weak,
 .study .returned {
-  background: #ffead2;
-  color: #994508;
+  background: #fbe8d2;
+  color: #a04a15;
 }
 .study .st-input {
-  min-width: 0;
-  max-width: 100%;
   font: inherit;
+  font-size: 14px;
+  max-width: 100%;
   color: var(--ink);
-  border-radius: 6px;
-  border: 1px solid #b1c6bf;
-  background: white;
-  padding: 6px 10px;
+  background: #fffef9;
+  border: 1px solid #cbd2c4;
+  border-radius: 9px;
+  padding: 8px 11px;
+  height: 40px;
 }
 .study .st-line {
-  padding: 12px 0;
+  padding-top: 15px;
   border-top: 1px solid var(--line);
-}
-.study .st-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px 14px;
-  flex-wrap: wrap;
-}
-.study .st-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 14px;
 }
 .study .st-choice {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  margin: 8px 0;
-  border: 1px solid var(--line);
-  padding: 9px 12px;
-  border-radius: 6px;
+  border: 1px solid #d3dbcf;
+  border-radius: 9px;
+  background: white;
+  padding: 12px 15px;
   cursor: pointer;
 }
-.study .st-choice:has(input:checked) {
-  background: #ecf8f3;
-  border-color: var(--accent);
+.study .st-choice:hover {
+  background: #fffbf1;
+  border-color: #c3a16c;
 }
-.study .st-choice input {
-  margin-top: 5px;
+.study .st-choice:has(input:checked) {
+  background: #e9f3ec;
+  border-color: #348573;
+}
+.study input {
   accent-color: var(--accent);
 }
-@media (max-width: 820px) {
-  .study .st-grid {
-    grid-template-columns: 1fr;
+.study .st-stat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.study .st-stat strong {
+  color: var(--accent);
+  font: bold 19px Georgia, serif;
+}
+.study .meter {
+  background: #e5e9de;
+  height: 7px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.study .meter > i {
+  display: block;
+  height: 100%;
+  background: #24836a;
+  border-radius: inherit;
+}
+.study .st-stat .meter {
+  width: 130px;
+}
+.study .filters {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.study .filters button {
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  color: #53655d;
+}
+.study .filters button:hover {
+  background: #e9eee5;
+}
+.study .filters button.chosen {
+  background: #185b4f;
+  color: white;
+}
+.study .badge-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #e1eee5;
+  color: var(--accent);
+  font-size: 19px;
+}
+.study .badge-icon[data-kind='task'],
+.study .badge-icon[data-kind='play'] {
+  background: #f9e9ce;
+  color: #9c5e1d;
+}
+.study .badge-icon[data-kind='pen'] {
+  background: #e6ebf5;
+  color: #41618b;
+}
+.study .page-form {
+  width: min(100%, 940px);
+  margin: auto;
+  display: grid;
+  gap: 16px;
+}
+.study .page-form .el-card {
+  --el-card-border-color: var(--line);
+  border-radius: 14px;
+  box-shadow: none;
+  background: var(--paper);
+}
+.study .page-form .el-card__header {
+  background: #f5f6ee;
+}
+.study .page-form .el-checkbox__label,
+.study .page-form .el-radio__label {
+  white-space: normal;
+  line-height: 1.6;
+}
+.study .page-form .option-item {
+  height: auto;
+  padding: 6px 0;
+}
+@media (max-width: 1080px) {
+  .study .trail-width {
+    width: 95%;
   }
-  .study .st-panel {
-    padding: 13px;
-  }
-  .study .st-head {
-    gap: 4px;
+  .study .trail-bar .trail-width {
+    gap: 21px;
   }
   .study nav {
-    gap: 6px 13px;
+    gap: 18px;
   }
-  .study h1 {
-    font-size: 22px;
+  .study .trail-brand {
+    font-size: 20px;
+  }
+  .study .st-grid {
+    grid-template-columns: minmax(0, 1fr) 343px;
+    gap: 12px;
+  }
+}
+@media (max-width: 940px) {
+  .study .trail-bar .trail-width {
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 10px;
+  }
+  .study nav {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .study nav a {
+    font-size: 14px;
+    height: 46px;
+  }
+  .study .trail-brand svg {
+    width: 31px;
+    height: 31px;
+  }
+  .study .trail-heading {
+    padding: 18px 0 15px;
+    gap: 10px;
+  }
+  .study .st-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .study .st-panel {
+    padding: 16px;
+  }
+  .study .st-stat {
+    font-size: 13px;
+  }
+}
+@media (max-width: 620px) {
+  .study .trail-width {
+    width: calc(100% - 28px);
+  }
+  .study .trail-course {
+    font-size: 12px;
+    padding-left: 11px;
+  }
+  .study nav a {
+    font-size: 13px;
+    gap: 0;
+  }
+  .study nav a .trail-icon {
+    display: none;
+  }
+  .study .st-row {
+    gap: 9px;
+  }
+  .study .filters {
+    gap: 4px;
+  }
+  .study .filters button {
+    padding: 7px 9px;
+    font-size: 13px;
+  }
+  .study .tower-return {
+    font-size: 13px;
+  }
+  .study .st-input {
+    flex-grow: 1;
+  }
+  .study .el-form-item {
+    display: block;
+  }
+  .study .el-form-item__content {
+    margin-left: 0 !important;
+  }
+  .study .el-form-item__label {
+    width: auto !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .study * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.study .field-banner {
+  background: linear-gradient(95deg, #153e35 3%, #16483f 33%, #1f513dc9 54%, transparent 82%),
+    url('./valley.webp') right 31% / cover;
+  color: #f5f6e8;
+  border-radius: 15px;
+  border-bottom: 3px solid #b99150;
+  padding: 27px 32px;
+}
+.study .field-banner h2 {
+  color: #ffdfa2;
+  font-size: 24px;
+  margin-bottom: 6px;
+}
+.study .field-banner p {
+  font-size: 14px;
+  max-width: 58%;
+}
+@media (max-width: 680px) {
+  .study .field-banner {
+    padding: 18px;
+    background-size: cover;
+    background-position: center, right top;
+  }
+  .study .field-banner p {
+    max-width: 74%;
+    text-shadow: 0 1px 4px #0e342d;
+  }
+  .study .field-banner h2 {
+    font-size: 20px;
+    text-shadow: 0 1px 4px #0e342d;
+  }
+}
+
+@media (max-width: 375px) {
+  .study nav a {
+    font-size: 12px;
+  }
+  .study .trail-brand {
+    font-size: 16px;
+  }
+  .study .trail-course {
+    border: 0;
+    padding: 0;
+  }
+  .study .trail-body {
+    width: calc(100% - 20px);
   }
 }
