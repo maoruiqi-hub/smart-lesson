@@ -109,12 +109,12 @@ const openDataCenter = () => {
   align-items: center;
   min-height: 88px;
   padding: 14px 20px;
-  color: #fff7df;
+  color: #183c61;
   background:
-    linear-gradient(90deg, rgba(13, 9, 9, .96), rgba(46, 22, 15, .9) 48%, rgba(11, 18, 25, .96)),
+    linear-gradient(155deg,#fffffffa,#e6f4ffed),
     radial-gradient(circle at 28% 0%, rgba(224, 137, 54, .22), transparent 34%);
   border-bottom: 1px solid rgba(241, 181, 77, .36);
-  box-shadow: 0 14px 28px rgba(0, 0, 0, .38);
+  box-shadow: 0 14px 28px rgba(24, 74, 120, .14);
 }
 
 .game-hud.compact {
@@ -139,7 +139,7 @@ const openDataCenter = () => {
   border: 2px solid #e2ad57;
   border-radius: 12px 12px 7px 7px;
   padding: 0;
-  background: linear-gradient(180deg, #6d2f1f, #1c1210);
+  background: #d9efff;
   box-shadow: inset 0 0 0 4px rgba(255, 236, 187, .08), 0 0 24px rgba(208, 88, 33, .22);
   cursor: pointer;
   transition: transform .18s ease, filter .18s ease;
@@ -153,7 +153,7 @@ const openDataCenter = () => {
   height: 50px;
   object-fit: contain;
   object-position: center bottom;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .45));
+  filter: drop-shadow(0 4px 6px rgba(24, 74, 120, .14));
 }
 
 .brand-copy {
@@ -162,7 +162,7 @@ const openDataCenter = () => {
 
 .eyebrow {
   margin: 0 0 3px;
-  color: #dba257;
+  color: #285f91;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0;
@@ -172,7 +172,7 @@ const openDataCenter = () => {
 h1 {
   overflow: hidden;
   margin: 0;
-  color: #fff8df;
+  color: #183c61;
   font-size: 22px;
   line-height: 1.2;
   text-overflow: ellipsis;
@@ -197,8 +197,8 @@ h1 {
   min-height: 56px;
   border: 1px solid rgba(240, 184, 93, .28);
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(255, 239, 197, .12), rgba(70, 35, 22, .34));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 8px 18px rgba(0, 0, 0, .2);
+  background: linear-gradient(180deg, rgba(255, 239, 197, .12), rgba(249, 253, 255, .34));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 8px 18px rgba(24, 74, 120, .14);
 }
 
 .level-chip,
@@ -211,7 +211,7 @@ h1 {
 .level-chip span,
 .resource-chip small,
 .hp-meta span {
-  color: #c7a976;
+  color: #285f91;
   font-size: 12px;
   font-weight: 800;
 }
@@ -219,7 +219,7 @@ h1 {
 .level-chip strong,
 .resource-chip strong,
 .hp-meta strong {
-  color: #fff5ce;
+  color: #183c61;
   font-size: 18px;
   line-height: 1.2;
 }
@@ -243,7 +243,7 @@ h1 {
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, .1);
   border-radius: 999px;
-  background: rgba(22, 10, 9, .84);
+  background: rgba(249, 253, 255, .94);
 }
 
 .hp-fill {
@@ -294,14 +294,14 @@ h1 {
   display: grid;
   place-items: center;
   border-radius: 6px;
-  color: #c7a976;
+  color: #285f91;
   font-size: 12px;
   font-weight: 800;
   background: rgba(255, 255, 255, .06);
 }
 
 .mini-stats b {
-  color: #fff5ce;
+  color: #183c61;
   font-size: 15px;
 }
 

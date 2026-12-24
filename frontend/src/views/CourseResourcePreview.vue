@@ -1,6 +1,6 @@
 <template>
   <div v-loading="loading" style="min-height:300px">
-    <el-button @click="$router.back()" style="margin-bottom:12px">← 返回资源列表</el-button>
+    <el-button @click="backToSection($router, 'resources')" style="margin-bottom:12px">← 返回资源列表</el-button>
     <el-alert v-if="error" :title="error" type="error" :closable="false" />
     <template v-else-if="preview">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -17,6 +17,7 @@
 </template>
 
 <script setup>
+import { backToSection } from '../student/tower/navigation'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { getCourseResourcePreview, recordCourseResourceView } from '../api'

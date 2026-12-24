@@ -1,5 +1,5 @@
 <template>
-  <div class="floor-page" v-loading="loading" :style="pageStyle">
+  <div class="floor-page" v-loading="loading">
     <GameHud :profile="profile" :course-name="courseName" compact :show-hp="false" />
 
     <main class="floor-shell" :class="{ 'scene-shell': scenePhase }">
@@ -27,7 +27,7 @@
         </div>
       </header>
 
-      <section class="room-frame" :class="{ 'scene-frame': scenePhase }" :style="roomFrameStyle">
+      <section class="room-frame" :class="{ 'scene-frame': scenePhase }">
         <div v-if="loading" class="room-loading" role="status">正在进入房间</div>
         <div v-if="!scenePhase" class="room-progress" aria-label="Room progress">
           <span
@@ -181,7 +181,7 @@
 </template>
 
 <script setup>
-import { getCurrentUser, getCourseId, getStudentId } from '../utils/authContext'
+import { courseLabel, getCurrentUser, getCourseId, getStudentId } from '../utils/authContext'
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -194,7 +194,6 @@ import GameHud from '../components/GameHud.vue'
 import KnowledgeContextPanel from '../components/KnowledgeContextPanel.vue'
 import RewardDraft from '../components/RewardDraft.vue'
 import StudentAbilityMapPanel from '../components/StudentAbilityMapPanel.vue'
-import { gameBackgrounds } from '../data/gameAssetManifest'
 import { correctRateOr, correctRatePercent, firstCorrectRate } from '../utils/correctRate'
 import { chooseTowerNodeOption, completeTowerNode, diagnoseTowerNode, enterTowerNode, getStudentProfile, getTowerAttemptReport, getTowerNode, getTowerNodeOptions } from '../api'
 
@@ -239,7 +238,7 @@ const normalizeCourseName = name => {
   const value = String(name || '').trim()
   return value === 'Python Program Design' ? 'Python 程序设计' : value
 }
-const courseName = computed(() => normalizeCourseName(route.query.courseName || localStorage.getItem('courseName') || 'Python 程序设计'))
+const courseName = computed(() => normalizeCourseName(courseLabel(courseId.value)))
 const floorName = computed(() => route.query.floorName || floor.value.kpName || floor.value.knowledgePointName || `第 ${kpId.value} 层`)
 const studentId = computed(() =>
   getStudentId(user)
@@ -255,24 +254,6 @@ const scenePhase = computed(() => ['diagnosis', 'battle', 'boss', 'reward'].incl
 const showAbilityRadar = computed(() => phase.value === 'settlement')
 const playerInitialHp = computed(() => Number(profile.value.hp || profile.value.currentHp || profile.value.current_hp || 100))
 const playerMaxHp = computed(() => Number(profile.value.maxHp || profile.value.max_hp || 100))
-
-const backgroundForPhase = computed(() => {
-  if (phase.value === 'diagnosis') return gameBackgrounds.diagnosis
-  if (phase.value === 'boss') return gameBackgrounds.boss
-  if (phase.value === 'settlement') return gameBackgrounds.mapAct1
-  if (phase.value === 'reward') return gameBackgrounds.reward
-  return activeRoomType.value === 'boss' ? gameBackgrounds.boss : gameBackgrounds.combat
-})
-
-const pageStyle = computed(() => ({
-  backgroundImage: `linear-gradient(180deg, rgba(6, 8, 12, .56), rgba(6, 8, 12, .9)), url(${backgroundForPhase.value})`
-}))
-
-const roomFrameStyle = computed(() => ({
-  backgroundImage: scenePhase.value
-    ? `linear-gradient(180deg, rgba(8, 10, 14, .08), rgba(8, 10, 14, .28)), url(${backgroundForPhase.value})`
-    : `linear-gradient(180deg, rgba(8, 10, 14, .18), rgba(8, 10, 14, .72)), url(${backgroundForPhase.value})`
-}))
 
 const roomKicker = computed(() => {
   if (phase.value === 'diagnosis') return '诊断房'
@@ -707,8 +688,8 @@ const handleRewardPicked = async reward => {
 
 const backToMap = () => {
   router.push({
-    path: '/tower-map',
-    query: { courseId: courseId.value, courseName: courseName.value }
+    name: 'TowerMap',
+    query: { courseId: courseId.value, legacy:'1', nodeId:route.query.nodeId }
   })
 }
 
@@ -723,13 +704,14 @@ onMounted(loadData)
 
 <style scoped>
 .floor-page {
+  background-image:linear-gradient(#e7f6ffad,#d7ecff9c),url('../student/tower/art/terrace.webp');
   min-height: 100vh;
-  color: #f8edcf;
+  color: #183c61;
   background-position: center;
   background-size: cover;
   background-attachment: fixed;
 }
-.room-loading { display:grid; min-height:420px; place-items:center; color:#f8edcf; font-size:18px; }
+.room-loading { display:grid; min-height:420px; place-items:center; color:#183c61; font-size:18px; }
 
 .floor-shell {
   position: relative;
@@ -764,7 +746,7 @@ onMounted(loadData)
   top: 22px;
   left: 24px;
   right: 24px;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   padding: 0;
   pointer-events: none;
@@ -773,18 +755,24 @@ onMounted(loadData)
 .scene-header .ghost-button,
 .scene-header .spire-button {
   pointer-events: auto;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .34);
+  box-shadow: 0 12px 28px rgba(24, 74, 120, .14);
   backdrop-filter: blur(6px);
 }
 
 .scene-header .floor-title {
   align-self: start;
-  padding-top: 3px;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, .68);
+  width:fit-content;
+  max-width:100%;
+  padding:5px 12px;
+  border-radius:10px;
+  background:#f5fbfff2;
 }
 
 .scene-header h1 {
-  font-size: clamp(24px, 2.3vw, 34px);
+  font-size:clamp(17px,1.6vw,22px);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
 }
 
 .floor-title {
@@ -793,7 +781,7 @@ onMounted(loadData)
 
 .kicker {
   margin: 0 0 6px;
-  color: #dfa54f;
+  color: #285f91;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0;
@@ -803,7 +791,7 @@ onMounted(loadData)
 h1,
 h2 {
   margin: 0;
-  color: #fff6dc;
+  color: #183c61;
 }
 
 h1 {
@@ -825,6 +813,7 @@ h2 {
 }
 
 .room-frame {
+  background-image:url('../student/tower/art/terrace.webp');
   position: relative;
   overflow: hidden;
   min-height: 690px;
@@ -832,7 +821,7 @@ h2 {
   border-radius: 8px;
   background-position: center;
   background-size: cover;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, .48);
+  box-shadow: 0 24px 70px rgba(24, 74, 120, .14);
 }
 
 .room-frame.scene-frame {
@@ -857,18 +846,18 @@ h2 {
   padding: 6px 10px;
   border: 1px solid rgba(238, 181, 91, .22);
   border-radius: 999px;
-  color: #cdb894;
-  background: rgba(8, 10, 14, .62);
+  color: #285f91;
+  background: rgba(249, 253, 255, .94);
   backdrop-filter: blur(4px);
 }
 
 .room-progress span.active {
   border-color: #e4ad58;
-  color: #fff4d6;
+  color: #183c61;
 }
 
 .room-progress span.done {
-  color: #bfe4b0;
+  color: #087062;
 }
 
 .intel-dock {
@@ -881,8 +870,8 @@ h2 {
 .settlement-panel {
   border: 1px solid rgba(232, 184, 92, .28);
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(60, 31, 20, .9), rgba(14, 12, 13, .94));
-  box-shadow: 0 18px 44px rgba(0, 0, 0, .36);
+  background: linear-gradient(155deg,#fffffffa,#e6f4ffed);
+  box-shadow: 0 18px 44px rgba(24, 74, 120, .14);
 }
 
 .intel-dock section {
@@ -905,15 +894,15 @@ h2 {
   min-height: 36px;
   padding: 8px 10px;
   border-radius: 6px;
-  color: #d9c4a2;
-  background: rgba(255, 255, 255, .07);
+  color: #285f91;
+  background: #edf6ff;
 }
 
 .info-list b,
 .report-grid b {
   overflow: hidden;
   max-width: 160px;
-  color: #fff4d4;
+  color: #183c61;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -924,21 +913,21 @@ h2 {
   margin-top: 14px;
   padding: 14px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, .07);
+  background: #edf6ff;
 }
 
 .diagnosis-card strong {
-  color: #fff3d2;
+  color: #183c61;
 }
 
 .diagnosis-card span {
-  color: #bcdba3;
+  color: #183c61;
   font-size: 28px;
   font-weight: 900;
 }
 
 .diagnosis-card.weak span {
-  color: #e17a5e;
+  color: #285f91;
 }
 
 .settlement-room {
@@ -948,7 +937,7 @@ h2 {
   padding: 28px;
   background:
     radial-gradient(circle at 50% 40%, rgba(232, 184, 92, .14), transparent 32%),
-    linear-gradient(180deg, rgba(8, 10, 14, .12), rgba(8, 10, 14, .78));
+    linear-gradient(180deg, rgba(249, 253, 255, .12), rgba(249, 253, 255, .94));
 }
 
 .settlement-panel {
@@ -961,7 +950,7 @@ h2 {
 }
 
 .settlement-copy {
-  color: #dec8a4;
+  color: #285f91;
   line-height: 1.7;
 }
 
@@ -981,14 +970,14 @@ h2 {
 
 .spire-button {
   border-color: #da9a4d;
-  color: #fff5d6;
-  background: linear-gradient(180deg, #b75b28, #73301f);
+  color: white;
+  background: linear-gradient(180deg, #317dcc, #1859a4);
 }
 
 .ghost-button {
   border-color: rgba(238, 181, 91, .36);
-  color: #f8ebcb;
-  background: rgba(255, 255, 255, .08);
+  color: #183c61;
+  background: rgba(211, 234, 255, .86);
 }
 
 .icon-only {

@@ -123,6 +123,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getStudentWrongQuestions } from '../api'
 
+const props = defineProps({ courseCode:String })
 const user = getCurrentUser()
 const loading = ref(false)
 const filters = reactive({ taskNo: '', knowledgePointId: '', type: '' })
@@ -183,6 +184,7 @@ async function loadWrongBook() {
   loading.value = true
   try {
     const res = await getStudentWrongQuestions(studentId, {
+      courseCode: props.courseCode,
       taskNo: filters.taskNo || undefined,
       knowledgePointId: filters.knowledgePointId || undefined,
       type: filters.type || undefined

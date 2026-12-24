@@ -18,11 +18,13 @@ public class TowerArchiveController {
     private final JdbcTemplate db;
     private final Auth auth;
     private final TowerRoutes routes;
+    private final BattleService battles;
 
-    public TowerArchiveController(JdbcTemplate db, Auth auth, TowerRoutes routes) {
+    public TowerArchiveController(JdbcTemplate db, Auth auth, TowerRoutes routes, BattleService battles) {
         this.db = db;
         this.auth = auth;
         this.routes = routes;
+        this.battles = battles;
     }
 
     @PostMapping("/session/logout")
@@ -39,6 +41,14 @@ public class TowerArchiveController {
             @RequestParam("course_id") String course, HttpServletRequest request) {
         check(studentNo, course, request);
         return Result.ok(read(studentNo,course));
+    }
+
+    @GetMapping("/students/{studentNo}/tower-run/v2/{runId}/attempts/{evaluationId}/report")
+    @Transactional(readOnly = true)
+    public Result<Map<String,Object>> report(@PathVariable String studentNo, @PathVariable String runId,
+            @PathVariable String evaluationId, @RequestParam("course_id") String course, HttpServletRequest request) {
+        check(studentNo,course,request);
+        return Result.ok(battles.report(studentNo,course,runId,evaluationId));
     }
 
     public record Start(String courseCode, String focusKpId) {}
@@ -62,8 +72,27 @@ public class TowerArchiveController {
     public Result<Map<String,Object>> visit(@PathVariable String studentNo, @PathVariable String runId,
             @PathVariable String nodeId, @RequestParam("course_id") String course, HttpServletRequest request) {
         check(studentNo,course,request);
+        // Serialize visiting a room with starting a battle before checking its phase.
+        if (db.queryForList("""
+            select run_id from student_tower_run where run_id=? and student_no=? and course_code=?
+              and route_source='t62' and status='active' for update
+            """,runId,studentNo,course).isEmpty()) throw new ResponseStatusException(NOT_FOUND);
+        if (!"map".equals(battles.view(runId).get("phase"))) return Result.conflict("请先恢复当前挑战");
         routes.enter(studentNo,course,runId,nodeId);
         return Result.ok(read(studentNo,course));
+    }
+
+    @PostMapping("/students/{studentNo}/tower-run/v2/{runId}/nodes/{nodeId}/{op:enter|event|turns|repair|abandon|dismiss|actions|review}")
+    public Result<Map<String,Object>> battle(@PathVariable String studentNo, @PathVariable String runId,
+            @PathVariable String nodeId, @PathVariable String op, @RequestParam("course_id") String course,
+            @RequestBody BattleService.Action action,HttpServletRequest request) {
+        check(studentNo,course,request);
+        if (!nodeId.equals(action.nodeId())) throw new ResponseStatusException(BAD_REQUEST);
+        try {
+            return Result.ok(battles.apply(studentNo,course,runId,op,action));
+        } catch (IllegalArgumentException invalid) {
+            return Result.conflict(invalid.getMessage());
+        }
     }
 
     private void check(String studentNo,String course,HttpServletRequest request) {
@@ -95,6 +124,7 @@ public class TowerArchiveController {
         snapshot.put("status", row.get("status"));
         snapshot.put("version",row.get("version"));
         if ("t62".equals(row.get("route_source"))) {
+            snapshot.put("battle",battles.view(run));
             snapshot.putAll(routes.snapshot(run,(String)row.get("ai_snapshot_json")));
             return snapshot;
         }

@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(properties={
     "spring.datasource.url=jdbc:h2:mem:tower_archive;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
     "spring.datasource.driver-class-name=org.h2.Driver","spring.sql.init.mode=always",
-    "spring.sql.init.schema-locations=classpath:profile-projection-chain-schema.sql",
+    "spring.sql.init.schema-locations=classpath:profile-projection-chain-schema.sql,classpath:migration-t62-a.sql",
     "app.performance-indexes.enabled=false"})
 @AutoConfigureMockMvc
 class TowerArchiveTest {
@@ -29,6 +29,7 @@ class TowerArchiveTest {
         db.update("insert into course(course_code) values ('1'),('01')");
         String url="/api/students/7701/tower-run/latest?course_id=1";
         var session=new MockHttpSession();
+        db.update("insert into student(student_no,name) values ('7701','D4')");
         var student=new Student();
         student.setStudentNo("7701");
         session.setAttribute("student",student);
@@ -78,6 +79,33 @@ class TowerArchiveTest {
         mvc.perform(post(visit).session(session)).andExpect(status().isConflict());
         db.update("update student_tower_node set status='cleared' where run_id=? and knowledge_point_id='102' and room_type='battle'",run);
         mvc.perform(post(visit).session(session)).andExpect(jsonPath("$.data.currentNodeId").value(target));
+        String battle=prefix+run+"/nodes/"+target+"/";
+        var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
+        var entry=mapper.createObjectNode().put("actionId","enter").put("nodeId",target).put("revision",0);
+        var started=mvc.perform(post(battle+"enter?course_id=1").session(session).contentType("application/json")
+                .content(entry.toString())).andExpect(jsonPath("$.data.question.answer").doesNotExist())
+                .andExpect(jsonPath("$.data.pack").doesNotExist()).andReturn();
+        var state=mapper.readTree(started.getResponse().getContentAsString()).get("data");
+        var turn=entry.put("revision",1).put("actionId","submit").put("turnIndex",1)
+                .put("questionId","105").put("studentAnswer","A")
+                .put("evaluationId",state.get("evaluationId").asText()).put("packId",state.get("packId").asText());
+        db.update("delete from question where question_id='105'");
+        mvc.perform(post(battle+"turns?course_id=1").session(session).contentType("application/json")
+                .content(turn.toString())).andExpect(jsonPath("$.code").value(409));
+        db.update("insert into question(question_id,course_code,knowledge_point_id,type,stem,options,answer) values ('new105','1','105','multi','replacement','[1,2,3]','A,C')");
+        var repair=turn.deepCopy().put("actionId","repair");
+        var repaired=mvc.perform(post(battle+"repair?course_id=1").session(session).contentType("application/json")
+                .content(repair.toString())).andExpect(jsonPath("$.data.question.questionId").value("new105"))
+                .andExpect(jsonPath("$.data.turnIndex").value(1)).andReturn();
+        turn.put("packId",mapper.readTree(repaired.getResponse().getContentAsString()).at("/data/packId").asText())
+            .put("questionId","new105").put("revision",2).putArray("studentAnswer").add("C").add("A");
+        for(int i=0;i<2;i++) mvc.perform(post(battle+"turns?course_id=1").session(session)
+                .contentType("application/json").content(turn.toString()))
+                .andExpect(jsonPath("$.data.phase").value("settled")).andExpect(jsonPath("$.data.coins").value(15));
+        mvc.perform(post(battle+"turns?course_id=1").session(session).contentType("application/json")
+                .content(turn.put("actionId","stale").toString())).andExpect(status().isConflict());
+        mvc.perform(get(url).session(session)).andExpect(jsonPath("$.data.battle.coins").value(15));
+        assertThat(db.queryForObject("select count(*) from learning_answer_evidence where question_id='new105'",Integer.class)).isOne();
         mvc.perform(post("/api/session/logout").session(session)).andExpect(status().isOk());
         assertThat(session.isInvalid()).isTrue();
     }

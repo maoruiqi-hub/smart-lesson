@@ -452,7 +452,7 @@ onMounted(loadQuestions)
   position: relative;
   overflow: hidden;
   min-height: min(760px, calc(100vh - 96px));
-  color: #fff4d8;
+  color: #183c61;
 }
 
 .scene-loading {
@@ -460,16 +460,13 @@ onMounted(loadQuestions)
   min-height: inherit;
   place-items: center;
   padding: 40px;
-  background: rgba(6, 8, 12, .54);
+  background: rgba(249, 253, 255, .94);
 }
 
 .scene-vignette {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(circle at 50% 46%, rgba(255, 230, 170, .08), transparent 34%),
-    linear-gradient(180deg, rgba(6, 8, 12, .08), rgba(6, 8, 12, .74) 78%),
-    linear-gradient(90deg, rgba(4, 6, 10, .62), transparent 32%, transparent 68%, rgba(4, 6, 10, .62));
+  background: linear-gradient(180deg, #f5fbff22, #f5fbff88);
   pointer-events: none;
 }
 
@@ -487,8 +484,8 @@ onMounted(loadQuestions)
   padding: 10px 12px;
   border: 1px solid rgba(245, 203, 118, .38);
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(30, 19, 17, .72), rgba(9, 10, 14, .54));
-  box-shadow: 0 14px 32px rgba(0, 0, 0, .34);
+  background: linear-gradient(155deg,#fffffffa,#e6f4ffed);
+  box-shadow: 0 14px 32px rgba(24, 74, 120, .14);
   backdrop-filter: blur(5px);
 }
 
@@ -499,14 +496,14 @@ onMounted(loadQuestions)
 }
 
 .hud-pill span {
-  color: #e8c884;
+  color: #285f91;
   font-size: 12px;
   font-weight: 900;
 }
 
 .hud-pill b {
   float: right;
-  color: #fff4d6;
+  color: #183c61;
 }
 
 .hud-pill i {
@@ -515,7 +512,7 @@ onMounted(loadQuestions)
   height: 10px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(25, 10, 9, .74);
+  background: rgba(249, 253, 255, .94);
 }
 
 .hud-pill em {
@@ -554,8 +551,8 @@ onMounted(loadQuestions)
   padding: 10px 12px;
   border: 1px solid rgba(245, 203, 118, .42);
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(30, 19, 17, .78), rgba(9, 10, 14, .6));
-  box-shadow: 0 14px 32px rgba(0, 0, 0, .34);
+  background: linear-gradient(155deg,#fffffffa,#e6f4ffed);
+  box-shadow: 0 14px 32px rgba(24, 74, 120, .14);
   transform: translateX(-50%);
   backdrop-filter: blur(5px);
   pointer-events: none;
@@ -568,14 +565,14 @@ onMounted(loadQuestions)
 }
 
 .enemy-overhead-hp span {
-  color: #e8c884;
+  color: #285f91;
   font-size: 12px;
   font-weight: 900;
 }
 
 .enemy-overhead-hp b {
   float: right;
-  color: #fff4d6;
+  color: #183c61;
 }
 
 .enemy-overhead-hp i {
@@ -584,7 +581,7 @@ onMounted(loadQuestions)
   height: 10px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(25, 10, 9, .74);
+  background: rgba(249, 253, 255, .94);
 }
 
 .enemy-overhead-hp em {
@@ -612,7 +609,7 @@ onMounted(loadQuestions)
   width: 220px;
   height: 268px;
   place-items: center;
-  filter: drop-shadow(0 28px 30px rgba(0, 0, 0, .56));
+  filter: drop-shadow(0 28px 30px rgba(24, 74, 120, .14));
 }
 
 .player-sprite img {
@@ -635,7 +632,7 @@ onMounted(loadQuestions)
   object-position: center bottom;
   filter:
     drop-shadow(0 0 22px rgba(224, 84, 48, .34))
-    drop-shadow(0 20px 24px rgba(0, 0, 0, .48));
+    drop-shadow(0 20px 24px rgba(24, 74, 120, .14));
 }
 
 .boss .enemy-sprite img {
@@ -653,17 +650,17 @@ onMounted(loadQuestions)
   border: 1px solid rgba(244, 202, 118, .36);
   border-radius: 999px;
   text-align: center;
-  background: rgba(9, 10, 14, .56);
+  background: rgba(249, 253, 255, .94);
   backdrop-filter: blur(4px);
 }
 
 .actor-nameplate strong {
-  color: #fff3d0;
+  color: #183c61;
 }
 
 .actor-nameplate span {
   overflow: hidden;
-  color: #d7c09a;
+  color: #285f91;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -710,19 +707,19 @@ onMounted(loadQuestions)
   padding: 12px 16px;
   border: 1px solid rgba(246, 205, 126, .34);
   border-radius: 18px 18px 4px 18px;
-  background: rgba(28, 18, 17, .68);
-  box-shadow: 0 16px 32px rgba(0, 0, 0, .32);
+  background: rgba(249, 253, 255, .94);
+  box-shadow: 0 16px 32px rgba(24, 74, 120, .14);
   backdrop-filter: blur(5px);
 }
 
 .intent-bubble span {
-  color: #ffe2a0;
+  color: #183c61;
   font-size: 13px;
   font-weight: 900;
 }
 
 .intent-bubble b {
-  color: #ff856c;
+  color: #a4313a;
   font-size: 18px;
 }
 
@@ -735,20 +732,20 @@ onMounted(loadQuestions)
   padding: 12px 22px;
   border: 1px solid rgba(255, 244, 210, .42);
   border-radius: 999px;
-  color: #fff9df;
+  color: #183c61;
   font-size: 22px;
   font-weight: 900;
-  background: rgba(8, 10, 14, .6);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, .4);
+  background: rgba(249, 253, 255, .94);
+  box-shadow: 0 18px 44px rgba(24, 74, 120, .14);
   backdrop-filter: blur(8px);
 }
 
 .result-float.correct {
-  color: #d6ffc0;
+  color: #087062;
 }
 
 .result-float.wrong {
-  color: #ffb49d;
+  color: #a4313a;
 }
 
 .dialogue-layer {
@@ -779,7 +776,7 @@ onMounted(loadQuestions)
 }
 
 .speaker-line span {
-  color: #e6d1a9;
+  color: #285f91;
   font-size: 13px;
 }
 
@@ -789,14 +786,14 @@ onMounted(loadQuestions)
   padding: 22px 26px;
   border-top: 1px solid rgba(255, 238, 183, .42);
   border-bottom: 1px solid rgba(255, 238, 183, .3);
-  background: linear-gradient(90deg, rgba(6, 8, 12, .82), rgba(6, 8, 12, .64), rgba(6, 8, 12, .28));
-  box-shadow: 0 -18px 60px rgba(0, 0, 0, .34);
+  background: linear-gradient(90deg, rgba(249, 253, 255, .94), rgba(249, 253, 255, .94), rgba(249, 253, 255, .28));
+  box-shadow: 0 -18px 60px rgba(24, 74, 120, .14);
   backdrop-filter: blur(7px);
 }
 
 .dialogue-box p {
   margin: 0;
-  color: #fff7df;
+  color: #183c61;
   font-size: clamp(20px, 2.1vw, 30px);
   line-height: 1.45;
 }
@@ -804,7 +801,7 @@ onMounted(loadQuestions)
 .dialogue-box small {
   display: block;
   margin-top: 10px;
-  color: #d4c29f;
+  color: #285f91;
 }
 
 .choice-stack {
@@ -818,8 +815,8 @@ onMounted(loadQuestions)
 .choice-button,
 .confirm-choice {
   border: 1px solid rgba(255, 239, 198, .22);
-  color: #fff7dd;
-  background: linear-gradient(90deg, rgba(18, 22, 28, .78), rgba(18, 22, 28, .46));
+  color: #183c61;
+  background: linear-gradient(155deg,#fffffffa,#e6f4ffed);
   backdrop-filter: blur(8px);
   cursor: pointer;
   transition: transform .16s ease, border-color .16s ease, background .16s ease;
@@ -840,7 +837,7 @@ onMounted(loadQuestions)
 .confirm-choice:hover {
   border-color: rgba(255, 229, 159, .62);
   transform: translateX(-4px);
-  background: linear-gradient(90deg, rgba(43, 48, 58, .86), rgba(18, 22, 28, .56));
+  background: linear-gradient(155deg,#fffffffa,#e6f4ffed);
 }
 
 .choice-button:disabled,
@@ -852,7 +849,7 @@ onMounted(loadQuestions)
 
 .choice-button.selected {
   border-color: rgba(121, 226, 213, .76);
-  background: linear-gradient(90deg, rgba(20, 78, 78, .82), rgba(18, 22, 28, .54));
+  background: linear-gradient(90deg, rgba(169, 236, 233, .96), rgba(249, 253, 255, .94));
 }
 
 .choice-icon {
@@ -876,14 +873,14 @@ onMounted(loadQuestions)
   min-height: 48px;
   border-radius: 999px;
   font-weight: 900;
-  background: linear-gradient(90deg, rgba(151, 74, 37, .9), rgba(97, 42, 28, .72));
+  background: linear-gradient(90deg, rgba(255, 222, 209, .96), rgba(255, 222, 209, .96));
 }
 
 .free-answer :deep(.el-textarea__inner),
 .free-answer :deep(.el-input__inner) {
   border-color: rgba(255, 239, 198, .26);
-  color: #fff7dd;
-  background: rgba(8, 10, 14, .62);
+  color: #183c61;
+  background: rgba(249, 253, 255, .94);
   box-shadow: none;
 }
 

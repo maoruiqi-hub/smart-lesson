@@ -1,6 +1,6 @@
 <template>
   <div>
-    <el-button @click="$router.back()" style="margin-bottom:12px">← 返回课程</el-button>
+    <el-button @click="backToSection($router, 'home')" style="margin-bottom:12px">← 返回课程</el-button>
     <div class="page-head">
       <h3>课程资源</h3>
       <div v-if="userRole!=='student'" class="head-actions">
@@ -108,6 +108,7 @@
 </template>
 
 <script setup>
+import { backToSection } from '../student/tower/navigation'
 import { getCurrentUser } from '../utils/authContext'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

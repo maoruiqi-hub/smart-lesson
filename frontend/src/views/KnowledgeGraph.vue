@@ -1,6 +1,6 @@
 <template>
   <div v-loading="loading">
-    <el-button @click="$router.back()" style="margin-bottom:12px">← 返回课程</el-button>
+    <el-button @click="backToSection($router, 'home')" style="margin-bottom:12px">← 返回课程</el-button>
     <h3>课程知识图谱</h3>
     <el-empty v-if="!nodes.length && !loading" description="暂无知识点" />
     <div v-show="nodes.length" ref="chartRef" :style="chartStyle" />
@@ -8,6 +8,7 @@
   </div>
 </template>
 <script setup>
+import { backToSection } from '../student/tower/navigation'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'

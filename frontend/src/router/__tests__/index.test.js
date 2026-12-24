@@ -66,3 +66,23 @@ it('拒绝外部链接、无权限链接及过期上下文', () => {
   expect(guard('/tower-map').name).toBe('CourseList')
   expect(localStorage.getItem('courseId')).toBeNull()
 })
+
+it('课程路径优先，切换任务课程时保留错题标签', () => {
+  const next = router.resolve(guard('/task/2?courseId=1&course_id=3&tab=mistakes'))
+  expect(next.query).toEqual({ courseId:'2', tab:'mistakes' })
+  expect(entryGuard(next)).toBe(true)
+})
+it.each(['teacher','admin'])('保留 %s 课程路径', role => {
+  as(role)
+  expect(guard('/task/2')).toBe(true)
+})
+it.each([['quiz','/quiz/take/7'], ['submit','/task/2/submit/7']])('任务入口 %s 保持同一课程', (action,path) => {
+  const next = router.resolve(destination(action, { courseId:'2', taskNo:'7' }))
+  expect(next.path).toBe(path)
+  expect(next.query.courseId).toBe('2')
+  expect(entryGuard(next)).toBe(true)
+})
+it('从课程资源进入预览保留路径中的课程', () => {
+  const next = entryGuard(router.resolve('/course-resource/42/preview'), router.resolve('/course/2/resources'))
+  expect(router.resolve(next).query.courseId).toBe('2')
+})

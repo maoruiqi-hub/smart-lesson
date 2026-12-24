@@ -22,7 +22,6 @@ body,
   --app-text-secondary: #64748b;
   --app-surface-radius: 12px;
   --app-surface-shadow: 0 10px 30px rgba(31, 50, 73, 0.07);
-  --game-page-background: #050609;
 }
 
 body {
@@ -35,7 +34,7 @@ body {
   box-sizing: border-box;
 }
 
-/* Keep Element Plus loading states consistent with the dark student game UI. */
+/* Legacy trial loading states */
 .tower-page,
 .floor-page,
 .run-room-dialog,
@@ -43,9 +42,9 @@ body {
 .shop-room-dialog,
 .rest-room-dialog,
 .supply-dialog {
-  --el-mask-color: rgba(5, 6, 9, 0.72);
-  --el-skeleton-color: rgba(248, 237, 207, 0.07);
-  --el-skeleton-to-color: rgba(218, 154, 77, 0.13);
+  --el-mask-color: rgba(242, 249, 255, 0.84);
+  --el-skeleton-color: #eaf3fd;
+  --el-skeleton-to-color: #d1e6ff;
 }
 
 .tower-page .el-loading-mask,
@@ -60,7 +59,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: rgba(248, 237, 207, 0.72);
+  color: #20598b;
 }
 
 .game-loading-indicator.compact {
@@ -70,7 +69,7 @@ body {
 .game-loading-indicator span {
   width: 24px;
   height: 24px;
-  border: 2px solid rgba(248, 237, 207, 0.18);
+  border: 2px solid #d1e7ff;
   border-top-color: #d99a4d;
   border-radius: 50%;
   animation: game-loading-spin 0.8s linear infinite;

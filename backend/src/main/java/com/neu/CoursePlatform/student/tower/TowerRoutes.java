@@ -26,11 +26,33 @@ public class TowerRoutes {
         catch (JsonProcessingException e) { throw new IllegalStateException(e); }
     }
 
+    // Replaying a failed route keeps its first room even if learning changed mastery.
+    // Node IDs are global primary keys, so remap all references together.
+    private TowerPlanner.Plan resetPlan(String raw) {
+        TowerPlanner.Plan old;
+        try { old=json.readValue(raw,TowerPlanner.Plan.class); }
+        catch (JsonProcessingException e) { throw new ResponseStatusException(CONFLICT,"旧路线不可读取"); }
+        var ids=new HashMap<String,String>();
+        old.nodes().forEach(n -> ids.put(n.nodeId(),UUID.randomUUID().toString()));
+        var rooms=old.nodes().stream().map(n -> new TowerPlanner.Room(ids.get(n.nodeId()),n.kpId(),
+                n.kpName(),n.roomType(),n.row(),n.col(),n.requires().stream().map(ids::get).toList(),
+                n.optional(),ids.get(n.boundEliteId()),n.reason(),n.mastery(),n.total(),n.enemyHp())).toList();
+        return new TowerPlanner.Plan(old.graphVersion(),old.rulesVersion(),old.focusKpId(),
+                rooms,old.remaining(),old.warnings());
+    }
+
     void start(String student, String course, String focus) {
         db.queryForList("select student_no from student where student_no=? for update",student);
         if (!db.queryForList("select run_id from student_tower_run where student_no=? and course_code=? and status='active'",
                 student,course).isEmpty()) return;
-        var plan = new TowerPlanner().build(studies.read(student,course),studies.counts(student,course),focus);
+        var previous = db.queryForList("""
+            select route_source,status,ai_snapshot_json from student_tower_run
+            where student_no=? and course_code=? order by version desc,updated_at desc limit 1
+            """,student,course);
+        boolean restart = !previous.isEmpty() && "t62".equals(previous.get(0).get("route_source"))
+                && "failed".equals(previous.get(0).get("status"));
+        var plan = restart ? resetPlan((String)previous.get(0).get("ai_snapshot_json"))
+                : new TowerPlanner().build(studies.read(student,course),studies.counts(student,course),focus);
         if (plan.nodes().isEmpty()) throw new ResponseStatusException(CONFLICT,
                 plan.warnings().isEmpty() ? "暂无待挑战知识点，请查看知识地图" : "本课程暂缺有效练习");
         String run = UUID.randomUUID().toString();

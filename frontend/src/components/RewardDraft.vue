@@ -1,5 +1,5 @@
 <template>
-  <section class="reward-room" :style="roomStyle" aria-label="战斗奖励">
+  <section class="reward-room" aria-label="战斗奖励">
     <div class="reward-scrim">
       <header class="reward-header">
         <p class="kicker">奖励选择</p>
@@ -38,7 +38,6 @@
 <script setup>
 import { computed } from 'vue'
 import { Coin, FirstAidKit, Lightning, Lock } from '@element-plus/icons-vue'
-import { gameBackgrounds } from '../data/gameAssetManifest'
 
 const props = defineProps({
   battleResult: { type: Object, default: () => ({}) },
@@ -50,9 +49,6 @@ const props = defineProps({
 
 const emit = defineEmits(['reward-picked'])
 
-const roomStyle = computed(() => ({
-  backgroundImage: `linear-gradient(180deg, rgba(8, 10, 14, .2), rgba(8, 10, 14, .78)), url(${gameBackgrounds.reward})`
-}))
 
 const rewards = computed(() => props.options.map(option => {
   const code = String(option.optionCode || '')
@@ -80,10 +76,10 @@ const pickReward = reward => {
   overflow: hidden;
   border: 1px solid rgba(232, 184, 92, .28);
   border-radius: 8px;
-  color: #fff3d6;
+  color: #183c61;
   background-position: center;
   background-size: cover;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, .48);
+  box-shadow: 0 24px 70px rgba(24, 74, 120, .14);
 }
 
 .reward-scrim {
@@ -93,7 +89,7 @@ const pickReward = reward => {
   padding: 32px;
   background:
     radial-gradient(circle at 50% 44%, rgba(242, 188, 89, .18), transparent 34%),
-    linear-gradient(90deg, rgba(6, 8, 12, .62), rgba(6, 8, 12, .18), rgba(6, 8, 12, .62));
+    linear-gradient(90deg, rgba(249, 253, 255, .94), rgba(249, 253, 255, .18), rgba(249, 253, 255, .94));
 }
 
 .reward-header {
@@ -104,7 +100,7 @@ const pickReward = reward => {
 
 .kicker {
   margin: 0 0 6px;
-  color: #e3ad5d;
+  color: #285f91;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0;
@@ -113,13 +109,13 @@ const pickReward = reward => {
 
 h2 {
   margin: 0;
-  color: #fff7de;
+  color: #183c61;
   font-size: 34px;
 }
 
 .reward-header p {
   margin: 10px 0 0;
-  color: #e5d1aa;
+  color: #285f91;
 }
 
 .reward-grid {
@@ -136,12 +132,12 @@ h2 {
   padding: 18px;
   border: 2px solid rgba(233, 184, 92, .42);
   border-radius: 8px;
-  color: #fff4d2;
+  color: #183c61;
   text-align: left;
   background:
-    linear-gradient(180deg, rgba(250, 231, 184, .18), rgba(42, 24, 20, .92)),
+    linear-gradient(180deg, rgba(250, 231, 184, .18), rgba(249, 253, 255, .94)),
     linear-gradient(145deg, #63301f, #17100f);
-  box-shadow: 0 18px 34px rgba(0, 0, 0, .42);
+  box-shadow: 0 18px 34px rgba(24, 74, 120, .14);
   cursor: pointer;
   transition: transform .18s ease-out, border-color .18s ease-out, filter .18s ease-out;
 }
@@ -168,7 +164,7 @@ h2 {
   color: #331b10;
   font-weight: 900;
   background: radial-gradient(circle, #ffe9a8, #d28f39);
-  box-shadow: 0 0 0 3px rgba(55, 27, 17, .8);
+  box-shadow: 0 0 0 3px rgba(249, 253, 255, .94);
 }
 
 .reward-art {
@@ -178,7 +174,7 @@ h2 {
   place-items: center;
   border: 1px solid rgba(255, 241, 197, .18);
   border-radius: 8px;
-  color: #f6d284;
+  color: #285f91;
   background: radial-gradient(circle, rgba(247, 208, 121, .2), rgba(255, 255, 255, .04));
 }
 
@@ -187,19 +183,19 @@ h2 {
 }
 
 .reward-card strong {
-  color: #fff7dd;
+  color: #183c61;
   font-size: 22px;
 }
 
 .reward-card small {
   margin-top: 4px;
-  color: #e3ad5d;
+  color: #285f91;
   font-weight: 800;
 }
 
 .reward-card p {
   margin: 14px 0 0;
-  color: #e4d0a8;
+  color: #285f91;
   line-height: 1.7;
 }
 
@@ -213,8 +209,8 @@ h2 {
   min-height: 44px;
   border-color: rgba(238, 181, 91, .44);
   border-radius: 6px;
-  color: #f8ebcb;
-  background: rgba(255, 255, 255, .08);
+  color: #183c61;
+  background: rgba(211, 234, 255, .86);
 }
 
 @media (max-width: 900px) {

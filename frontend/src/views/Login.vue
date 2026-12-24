@@ -57,7 +57,7 @@ import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { searchCourse, studentLogin, teacherLogin } from '../api'
-import { clearCourse, rememberCourse, getStudentId } from '../utils/authContext'
+import { cacheCourseNames, clearCourse, rememberCourse, getStudentId } from '../utils/authContext'
 import { resolveLink, explicitCourse, destination } from '../student/tower/navigation'
 import { validateLoginForm } from '../utils/authFormValidation'
 
@@ -92,8 +92,8 @@ const handleLogin = async () => {
       const user = res.data.data
       user.role = role === 'student' ? 'student' : (res.data.data.role || 'teacher')
       localStorage.setItem('user', JSON.stringify(user))
-      ElMessage.success('登录成功')
       const link = resolveLink(router, route.query.redirect, user.role)
+      if (link?.name !== 'TowerMap') ElMessage.success('登录成功')
       if (user.role !== 'student') {
         clearCourse()
         return await router.replace(link?.fullPath || '/dashboard')
@@ -103,6 +103,7 @@ const handleLogin = async () => {
       const response = await searchCourse('').catch(() => null)
       if (!response || response.data.code !== 200) ElMessage.warning('课程列表加载失败，请重新查询')
       const courses = response?.data.code === 200 ? response.data.data || [] : []
+      cacheCourseNames(courses)
       const course = courses.find(c => String(c.courseCode) === requested) ||
         (!requested && courses.length === 1 ? courses[0] : null)
       if (!course || link?.name === 'CourseList') {

@@ -116,12 +116,17 @@ public class ProfileServiceImpl implements ProfileService {
                 null, null, null, null, null);
     }
 
+    // Both columns in the unique index are VARCHAR. Numeric comparisons can miss '4' after '10'.
+    private static LambdaQueryWrapper<StudentProfile> profileKey(Integer studentNo, Integer courseCode) {
+        return new LambdaQueryWrapper<StudentProfile>()
+                .eq(StudentProfile::getStudentNo, Objects.toString(studentNo, null))
+                .eq(StudentProfile::getCourseCode, Objects.toString(courseCode, null));
+    }
+
     @Override
     @Transactional
     public StudentProfile getOrCreateProfile(Integer studentNo, Integer courseCode) {
-        LambdaQueryWrapper<StudentProfile> q = new LambdaQueryWrapper<>();
-        q.eq(StudentProfile::getStudentNo, studentNo)
-         .eq(StudentProfile::getCourseCode, courseCode);
+        var q = profileKey(studentNo, courseCode);
         StudentProfile profile = profileMapper.selectOne(q);
         if (profile != null) return profile;
 
@@ -629,10 +634,7 @@ public class ProfileServiceImpl implements ProfileService {
             }
 
             // 查询画像
-            LambdaQueryWrapper<StudentProfile> pq = new LambdaQueryWrapper<>();
-            pq.eq(StudentProfile::getStudentNo, numericStudentNo)
-              .eq(StudentProfile::getCourseCode, courseCode);
-            StudentProfile profile = profileMapper.selectOne(pq);
+            StudentProfile profile = profileMapper.selectOne(profileKey(numericStudentNo, courseCode));
             if (profile != null) {
                 entry.put("hasProfile", true);
                 entry.put("hp", profile.getHp());

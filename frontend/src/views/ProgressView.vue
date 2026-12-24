@@ -1,10 +1,10 @@
 <template>
   <div>
-    <h3>学习进度</h3>
+    <h3 v-if="!props.courseId">学习进度</h3>
 
     <!-- ========== 学生端 ========== -->
     <template v-if="userRole === 'student'">
-      <el-select v-model="selectedCourse" placeholder="选择课程" @change="loadStudentProgress" style="width:300px;margin-bottom:20px">
+      <el-select v-if="!props.courseId" v-model="selectedCourse" placeholder="选择课程" @change="loadStudentProgress" style="width:300px;margin-bottom:20px">
         <el-option v-for="c in courses" :key="c.courseCode" :label="c.courseName" :value="c.courseCode" />
       </el-select>
 
@@ -59,7 +59,7 @@
             </el-table-column>
             <el-table-column label="操作" width="80">
               <template #default="{ row }">
-                <el-button v-if="row.submitted" size="small" @click="$router.push(`/task/${selectedCourse}/submit/${row.taskNo}`)">查看</el-button>
+                <el-button v-if="row.submitted" size="small" @click="$router.push(destination('submit', { courseId:selectedCourse, taskNo:row.taskNo }))">查看</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -167,12 +167,14 @@
 </template>
 
 <script setup>
+import { destination } from '../student/tower/navigation'
 import { ref, onMounted, nextTick, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { searchCourse, getStudentProgress, getCourseProgress, getStudentCourseStats } from '../api'
 import { echarts } from '../utils/echarts'
 import { getCurrentUser, getStudentId } from '../utils/authContext'
 
+const props = defineProps({ courseId: String })
 const user = getCurrentUser()
 const studentId = getStudentId(user)
 const userRole = user.role
@@ -297,6 +299,10 @@ const drawBarChart = (data) => {
 }
 
 onMounted(async () => {
+  if (userRole === 'student' && props.courseId) {
+    selectedCourse.value = props.courseId
+    return loadStudentProgress()
+  }
   await loadCourses()
   // 默认选中第一个课程
   if (courses.value.length) {

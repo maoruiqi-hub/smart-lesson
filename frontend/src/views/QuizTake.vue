@@ -1,11 +1,11 @@
 <template>
   <div v-loading="loading">
-    <el-button @click="$router.back()" style="margin-bottom:20px">← 返回</el-button>
+    <el-button @click="returnToTasks()" style="margin-bottom:20px">← 返回</el-button>
     <el-result v-if="pageState === 'not_found'" icon="warning" title="测验不存在" :sub-title="pageError || '请检查测验编号是否正确。'">
-      <template #extra><el-button type="primary" @click="$router.back()">返回任务列表</el-button></template>
+      <template #extra><el-button type="primary" @click="returnToTasks()">返回任务列表</el-button></template>
     </el-result>
     <el-result v-else-if="pageState === 'forbidden'" icon="warning" title="无权访问该测验" :sub-title="pageError || '该测验未分配给当前学生。'">
-      <template #extra><el-button type="primary" @click="$router.back()">返回任务列表</el-button></template>
+      <template #extra><el-button type="primary" @click="returnToTasks()">返回任务列表</el-button></template>
     </el-result>
     <el-result v-else-if="pageState === 'error'" icon="error" title="测验加载失败" :sub-title="pageError || '请稍后重试。'">
       <template #extra><el-button type="primary" @click="loadQuiz">重新加载</el-button></template>
@@ -50,13 +50,19 @@
 </template>
 
 <script setup>
+import { destination } from '../student/tower/navigation'
+import { getCourseId } from '../utils/authContext'
 import { ref, reactive, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getTaskDetail, getTaskQuestions, getQuestionById, submitTask } from '../api'
 import { buildQuizContent, unansweredQuestionIds } from '../utils/quizAnswers'
 
 const route = useRoute()
+const router = useRouter()
+const returnToTasks = () => getCourseId(route)
+  ? router.push(destination('tasks', { courseId:getCourseId(route) }))
+  : router.back()
 const taskNo = route.params.taskNo
 const task = ref(null)
 const questions = ref([])

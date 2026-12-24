@@ -1,6 +1,6 @@
 <template>
   <div>
-    <el-button @click="$router.back()" style="margin-bottom:20px">← 返回</el-button>
+    <el-button @click="backToSection($router, 'resources')" style="margin-bottom:20px">← 返回</el-button>
     <div v-loading="loading" style="min-height:200px">
       <el-card v-if="lesson" class="detail-card">
         <template #header>
@@ -48,6 +48,7 @@
 </template>
 
 <script setup>
+import { backToSection } from '../student/tower/navigation'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { getLessonDetail, reportBehaviorLog } from '../api'

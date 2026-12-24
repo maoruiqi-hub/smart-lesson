@@ -1,14 +1,14 @@
 <template>
   <div class="task-submit-page" :style="taskPageStyle">
     <div class="task-submit-shell">
-    <el-button class="task-back" @click="$router.back()">← 返回活动挑战</el-button>
+    <el-button class="task-back" @click="returnToTasks()">← {{ user.role === 'student' ? '返回任务大厅' : '返回活动挑战' }}</el-button>
 
     <el-skeleton v-if="taskState === 'loading'" :rows="6" animated />
     <el-result v-else-if="taskState === 'not_found'" icon="warning" title="任务不存在" :sub-title="taskError || '请检查任务编号是否正确。'">
-      <template #extra><el-button type="primary" @click="$router.back()">返回任务列表</el-button></template>
+      <template #extra><el-button type="primary" @click="returnToTasks()">返回任务列表</el-button></template>
     </el-result>
     <el-result v-else-if="taskState === 'forbidden'" icon="warning" title="无权访问该任务" :sub-title="taskError || '该任务未分配给当前学生。'">
-      <template #extra><el-button type="primary" @click="$router.back()">返回任务列表</el-button></template>
+      <template #extra><el-button type="primary" @click="returnToTasks()">返回任务列表</el-button></template>
     </el-result>
     <el-result v-else-if="taskState === 'error'" icon="error" title="任务加载失败" :sub-title="taskError || '请稍后重试。'">
       <template #extra><el-button type="primary" @click="loadTask">重新加载</el-button></template>
@@ -47,7 +47,7 @@
       <!-- 视频/阅读类：自动记录提示 -->
       <el-result v-if="isAutoType" icon="info" title="系统自动记录学习进度" sub-title="请前往课程资源进行学习，系统将自动记录您的学习时长和完成状态">
         <template #extra>
-          <el-button type="primary" @click="$router.push(`/course/${task?.courseCode || route.params.courseCode}`)">前往课程</el-button>
+          <el-button type="primary" @click="$router.push(destination('resources', { courseId:route.params.courseCode }))">前往课程</el-button>
         </template>
       </el-result>
 
@@ -221,6 +221,8 @@
 </template>
 
 <script setup>
+import { destination } from '../student/tower/navigation'
+import { getCourseId } from '../utils/authContext'
 import { getCurrentUser, getStudentId } from '../utils/authContext'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -232,8 +234,11 @@ const route = useRoute()
 const router = useRouter()
 const taskNo = route.params.taskNo
 const user = getCurrentUser()
+const returnToTasks = () => user.role === 'student'
+  ? router.push(destination('tasks', { courseId:route.params.courseCode || task.value?.courseCode || getCourseId(route) }))
+  : router.back()
 const userRole = user.role
-const taskPageStyle = computed(() => ({
+const taskPageStyle = computed(() => user.role === 'student' ? undefined : ({
   backgroundImage: `linear-gradient(180deg, rgba(6, 8, 12, .2), rgba(6, 8, 12, .82)), url(${gameBackgrounds.mapAct1})`
 }))
 const task = ref(null)
@@ -330,7 +335,7 @@ const loadTask = async () => {
       task.value = res.data.data
       taskState.value = 'ready'
       if (userRole === 'student' && isQuizType(task.value.taskType)) {
-        await router.replace(`/quiz/take/${taskNo}`)
+        await router.replace(destination('quiz', { courseId:getCourseId(route), taskNo }))
       }
     } else {
       taskError.value = res.data.msg || '任务不存在'
@@ -496,7 +501,16 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.task-submit-page {
+.task-submit-shell { max-width:980px; margin:auto }
+.task-back { margin-bottom:16px }
+.submit-panel,.submission-record,.grade-question,.non-quiz-note { margin-top:16px }
+.submission-record,.grade-question { padding:14px; background:#f2f8ff; border-radius:10px }
+.submission-time,.teacher-visible,.attachment-hint { font-size:13px; margin-left:8px }
+.student-answer,.correct-answer { margin-top:8px }
+.student-answer .correct { color:#127556 }
+.student-answer .incorrect { color:#ab362b }
+
+:where(.main-view) .task-submit-page {
   min-height: 100vh;
   margin: -20px;
   padding: 28px 28px 56px;
@@ -505,91 +519,91 @@ onMounted(async () => {
   background-size: cover;
   background-attachment: fixed;
 }
-.task-submit-shell { width: min(980px, 100%); margin: 0 auto; }
-.task-back {
+:where(.main-view) .task-submit-shell { width: min(980px, 100%); margin: 0 auto; }
+:where(.main-view) .task-back {
   margin-bottom: 18px;
   border-color: rgba(238, 181, 91, .36);
   color: #f8ebcb;
   background: rgba(255, 255, 255, .08);
 }
-.task-submit-page :deep(.el-card) {
+:where(.main-view) .task-submit-page :deep(.el-card) {
   border: 1px solid rgba(232, 184, 91, .3);
   border-radius: 10px;
   color: #f8edcf;
   background: linear-gradient(145deg, rgba(55, 29, 21, .92), rgba(9, 11, 15, .92));
   box-shadow: 0 18px 44px rgba(0, 0, 0, .34);
 }
-.task-brief :deep(.el-card__header) { border-bottom-color: rgba(232, 184, 91, .22); }
-.task-brief :deep(.el-card__header b) { color: #fff1c9; font-family: Georgia, serif; font-size: 25px; }
-.task-brief :deep(.el-descriptions__body),
-.task-brief :deep(.el-descriptions__table) { background: transparent; }
-.task-brief :deep(.el-descriptions__cell) { border-color: rgba(232, 184, 91, .26) !important; }
-.task-brief :deep(.el-descriptions__label),
-.task-brief :deep(.el-descriptions__label.is-bordered-label) { color: #e0b968; background: rgba(125, 71, 35, .34); }
-.task-brief :deep(.el-descriptions__content),
-.task-brief :deep(.el-descriptions__content.is-bordered-content) { color: #fff1d0; background: rgba(20, 15, 15, .72); }
-.submit-panel { max-width: 760px !important; margin-top: 18px; }
-.submit-panel h4 { color: #fff1c9; font-family: Georgia, serif; }
-.submit-panel :deep(.el-form-item__label) { color: #d8c39f; }
-.submit-panel :deep(.el-textarea__inner),
-.submit-panel :deep(.el-input__wrapper) { color: #f8edcf; background: rgba(255, 255, 255, .08); box-shadow: 0 0 0 1px rgba(232, 184, 91, .22) inset; }
-.submit-panel :deep(.el-textarea__inner)::placeholder { color: #9d8b70; }
-.submit-panel :deep(.el-upload-list__item-name) { color: #e9bd6d; }
-.task-submit-page :deep(.el-alert) { border-color: rgba(232, 184, 91, .25); background: rgba(232, 184, 91, .1); }
-.task-submit-page :deep(.el-tag--info) { color: #d8c39f; border-color: rgba(189, 168, 131, .38); background: rgba(189, 168, 131, .12); }
-.task-submit-page :deep(.el-tag--warning) { color: #ffda85; border-color: rgba(232, 184, 91, .42); background: rgba(232, 184, 91, .14); }
-.task-submit-page :deep(.el-tag--success) { color: #a7d7a9; border-color: rgba(118, 191, 122, .42); background: rgba(118, 191, 122, .14); }
-.task-submit-page :deep(.el-tag--danger) { color: #ff9d83; border-color: rgba(220, 86, 62, .42); background: rgba(220, 86, 62, .14); }
-.task-submit-page :deep(.el-table) { color: #eadfc8; background: rgba(8, 10, 14, .42); }
-.task-submit-page :deep(.el-table th.el-table__cell) { color: #d8b779; background: rgba(232, 184, 91, .1); }
-.task-submit-page :deep(.el-table tr),
-.task-submit-page :deep(.el-table td.el-table__cell) { color: #eadfc8; background: transparent; border-bottom-color: rgba(232, 184, 91, .14); }
-.task-submit-page :deep(.el-table::before) { background-color: rgba(232, 184, 91, .2); }
-.submission-count { color: #d8b779; }
-.submission-record {
+:where(.main-view) .task-brief :deep(.el-card__header) { border-bottom-color: rgba(232, 184, 91, .22); }
+:where(.main-view) .task-brief :deep(.el-card__header b) { color: #fff1c9; font-family: Georgia, serif; font-size: 25px; }
+:where(.main-view) .task-brief :deep(.el-descriptions__body),
+:where(.main-view) .task-brief :deep(.el-descriptions__table) { background: transparent; }
+:where(.main-view) .task-brief :deep(.el-descriptions__cell) { border-color: rgba(232, 184, 91, .26) !important; }
+:where(.main-view) .task-brief :deep(.el-descriptions__label),
+:where(.main-view) .task-brief :deep(.el-descriptions__label.is-bordered-label) { color: #e0b968; background: rgba(125, 71, 35, .34); }
+:where(.main-view) .task-brief :deep(.el-descriptions__content),
+:where(.main-view) .task-brief :deep(.el-descriptions__content.is-bordered-content) { color: #fff1d0; background: rgba(20, 15, 15, .72); }
+:where(.main-view) .submit-panel { max-width: 760px !important; margin-top: 18px; }
+:where(.main-view) .submit-panel h4 { color: #fff1c9; font-family: Georgia, serif; }
+:where(.main-view) .submit-panel :deep(.el-form-item__label) { color: #d8c39f; }
+:where(.main-view) .submit-panel :deep(.el-textarea__inner),
+:where(.main-view) .submit-panel :deep(.el-input__wrapper) { color: #f8edcf; background: rgba(255, 255, 255, .08); box-shadow: 0 0 0 1px rgba(232, 184, 91, .22) inset; }
+:where(.main-view) .submit-panel :deep(.el-textarea__inner)::placeholder { color: #9d8b70; }
+:where(.main-view) .submit-panel :deep(.el-upload-list__item-name) { color: #e9bd6d; }
+:where(.main-view) .task-submit-page :deep(.el-alert) { border-color: rgba(232, 184, 91, .25); background: rgba(232, 184, 91, .1); }
+:where(.main-view) .task-submit-page :deep(.el-tag--info) { color: #d8c39f; border-color: rgba(189, 168, 131, .38); background: rgba(189, 168, 131, .12); }
+:where(.main-view) .task-submit-page :deep(.el-tag--warning) { color: #ffda85; border-color: rgba(232, 184, 91, .42); background: rgba(232, 184, 91, .14); }
+:where(.main-view) .task-submit-page :deep(.el-tag--success) { color: #a7d7a9; border-color: rgba(118, 191, 122, .42); background: rgba(118, 191, 122, .14); }
+:where(.main-view) .task-submit-page :deep(.el-tag--danger) { color: #ff9d83; border-color: rgba(220, 86, 62, .42); background: rgba(220, 86, 62, .14); }
+:where(.main-view) .task-submit-page :deep(.el-table) { color: #eadfc8; background: rgba(8, 10, 14, .42); }
+:where(.main-view) .task-submit-page :deep(.el-table th.el-table__cell) { color: #d8b779; background: rgba(232, 184, 91, .1); }
+:where(.main-view) .task-submit-page :deep(.el-table tr),
+:where(.main-view) .task-submit-page :deep(.el-table td.el-table__cell) { color: #eadfc8; background: transparent; border-bottom-color: rgba(232, 184, 91, .14); }
+:where(.main-view) .task-submit-page :deep(.el-table::before) { background-color: rgba(232, 184, 91, .2); }
+:where(.main-view) .submission-count { color: #d8b779; }
+:where(.main-view) .submission-record {
   padding: 10px 12px;
   margin-bottom: 8px;
   border: 1px solid rgba(232, 184, 91, .3);
   border-radius: 7px;
   background: linear-gradient(90deg, rgba(232, 184, 91, .12), rgba(28, 20, 18, .72));
 }
-.submission-record.graded { border-color: rgba(118, 191, 122, .42); background: linear-gradient(90deg, rgba(118, 191, 122, .12), rgba(28, 20, 18, .72)); }
-.submission-record.superseded { opacity: .58; border-color: rgba(151, 112, 70, .26); background: rgba(20, 16, 16, .55); }
-.submission-time { margin-left: 8px; color: #bda883; font-size: 13px; }
-.teacher-visible { margin-left: 8px; color: #ffda85; font-size: 12px; }
-.attachment-hint { color: #bda883; font-size: 12px; }
-.grade-question { margin-bottom: 12px; padding: 12px; border: 1px solid rgba(232, 184, 91, .24); border-radius: 7px; color: #eadfc8; text-align: left; background: rgba(232, 184, 91, .08); }
-.question-score { color: #d8b779; font-size: 12px; }
-.student-answer { margin-top: 8px; color: #d8c39f; }
-.student-answer span { color: #eadfc8; }
-.student-answer span.correct { color: #a7d7a9; }
-.student-answer span.incorrect { color: #ff9d83; }
-.correct-answer { margin-top: 5px; color: #e9bd6d; }
-.non-quiz-note { margin-top: 16px; padding: 22px; color: #d8c39f; text-align: center; border: 1px dashed rgba(232, 184, 91, .3); border-radius: 7px; background: rgba(232, 184, 91, .08); }
-.ai-review-panel {
+:where(.main-view) .submission-record.graded { border-color: rgba(118, 191, 122, .42); background: linear-gradient(90deg, rgba(118, 191, 122, .12), rgba(28, 20, 18, .72)); }
+:where(.main-view) .submission-record.superseded { opacity: .58; border-color: rgba(151, 112, 70, .26); background: rgba(20, 16, 16, .55); }
+:where(.main-view) .submission-time { margin-left: 8px; color: #bda883; font-size: 13px; }
+:where(.main-view) .teacher-visible { margin-left: 8px; color: #ffda85; font-size: 12px; }
+:where(.main-view) .attachment-hint { color: #bda883; font-size: 12px; }
+:where(.main-view) .grade-question { margin-bottom: 12px; padding: 12px; border: 1px solid rgba(232, 184, 91, .24); border-radius: 7px; color: #eadfc8; text-align: left; background: rgba(232, 184, 91, .08); }
+:where(.main-view) .question-score { color: #d8b779; font-size: 12px; }
+:where(.main-view) .student-answer { margin-top: 8px; color: #d8c39f; }
+:where(.main-view) .student-answer span { color: #eadfc8; }
+:where(.main-view) .student-answer span.correct { color: #a7d7a9; }
+:where(.main-view) .student-answer span.incorrect { color: #ff9d83; }
+:where(.main-view) .correct-answer { margin-top: 5px; color: #e9bd6d; }
+:where(.main-view) .non-quiz-note { margin-top: 16px; padding: 22px; color: #d8c39f; text-align: center; border: 1px dashed rgba(232, 184, 91, .3); border-radius: 7px; background: rgba(232, 184, 91, .08); }
+:where(.main-view) .ai-review-panel {
   margin-top: 16px;
   padding: 12px;
   border: 1px solid rgba(232, 184, 91, .28);
   border-radius: 6px;
   background: rgba(232, 184, 91, .08);
 }
-.ai-review-head {
+:where(.main-view) .ai-review-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
 }
-.ai-review-head h4 {
+:where(.main-view) .ai-review-head h4 {
   margin: 0;
   color: #fff1c9;
 }
-.ai-suggestions {
+:where(.main-view) .ai-suggestions {
   margin: 10px 0;
   line-height: 1.8;
   color: #d8c39f;
 }
-.manual-grade-row {
+:where(.main-view) .manual-grade-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -600,7 +614,7 @@ onMounted(async () => {
   color: #d8c39f;
 }
 @media (max-width: 760px) {
-  .task-submit-page { margin: -16px; padding: 20px 16px 40px; }
-  .task-brief :deep(.el-card__header b) { font-size: 21px; }
+  :where(.main-view) .task-submit-page { margin: -16px; padding: 20px 16px 40px; }
+  :where(.main-view) .task-brief :deep(.el-card__header b) { font-size: 21px; }
 }
 </style>

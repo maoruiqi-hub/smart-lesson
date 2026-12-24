@@ -1,5 +1,5 @@
 <template>
-  <div class="tower-page" v-loading="loading" :style="pageStyle">
+  <div class="tower-page" v-loading="loading">
     <GameHud :profile="profile" :course-name="courseName" compact :show-hp="profile.hp != null" />
 
     <main class="tower-shell">
@@ -60,11 +60,11 @@
       </section>
 
       <aside class="node-panel" aria-label="节点详情">
-        <button class="activity-challenge" type="button" aria-label="打开活动挑战，完成老师布置的作业" @click="openActivityChallenges">
+        <button class="activity-challenge" type="button" aria-label="打开任务大厅，完成老师布置的作业" @click="openActivityChallenges">
           <span class="activity-challenge-icon">
             <img :src="referenceTokenIcons.magicOrb" alt="" />
           </span>
-          <strong>活动挑战</strong>
+          <strong>任务大厅</strong>
           <small>完成作业</small>
         </button>
         <section class="panel-card primary">
@@ -155,13 +155,13 @@
 </template>
 
 <script setup>
-import { getCurrentUser, getCourseId, getStudentId } from '../utils/authContext'
+import { courseLabel, getCurrentUser, getCourseId, getStudentId } from '../utils/authContext'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Aim, Refresh, SwitchButton } from '@element-plus/icons-vue'
 import GameHud from '../components/GameHud.vue'
-import { gameBackgrounds, mapLegendIcons, referenceTokenIcons } from '../data/gameAssetManifest'
+import { mapLegendIcons, referenceTokenIcons } from '../data/gameAssetManifest'
 import { chooseTowerNodeOption, enterTowerNode, getKnowledgeMastery, getLeaderboard, getStudentProfile, getTowerNodeOptions, useTowerInventory } from '../api'
 
 const route = useRoute()
@@ -189,17 +189,13 @@ const masteryMap = ref({})
 const roomPattern = ['diagnosis', 'battle', 'treasure', 'battle', 'rest', 'elite', 'event', 'shop', 'battle', 'treasure', 'battle', 'rest', 'elite', 'boss']
 const normalizeCourseName = name => String(name || '').trim() === 'Python Program Design' ? 'Python 程序设计' : name
 
-const pageStyle = computed(() => ({
-  backgroundImage: `linear-gradient(180deg, rgba(6, 8, 12, .28), rgba(6, 8, 12, .68)), url(${gameBackgrounds.mapAct1})`
-}))
-
 const studentId = computed(() =>
   getStudentId(user)
 )
 const courseId = computed(() =>
   getCourseId(route)
 )
-const courseName = computed(() => normalizeCourseName(route.query.courseName || localStorage.getItem('courseName') || 'Python 程序设计'))
+const courseName = computed(() => normalizeCourseName(courseLabel(courseId.value)))
 
 const normalizeStatus = floor => {
   const raw = String(floor.floorStatus || floor.floor_status || floor.status || '').toLowerCase()
@@ -542,8 +538,7 @@ const handleNodeClick = node => {
 
 const openActivityChallenges = () => {
   router.push({
-    path: `/task/${courseId.value}`,
-    query: { courseName: courseName.value }
+    name:'TaskList', params:{courseCode:courseId.value}, query:{courseId:courseId.value}
   })
 }
 
@@ -578,7 +573,7 @@ const enterSelected = async () => {
     const nodeId = enteredNode.nodeId || node.nodeId
     const roomType = enteredNode.roomType || node.roomType
     router.push({
-      path: `/floor/${enteredNode.kpId || enteredNode.knowledgePointId || node.kpId}`,
+      name:'FloorView', params:{ kpId:enteredNode.kpId || enteredNode.knowledgePointId || node.kpId },
       query: {
         courseId: courseId.value,
         courseName: courseName.value,
@@ -719,7 +714,7 @@ onMounted(async () => {
   font-size: 28px;
   font-weight: 900;
   background: linear-gradient(135deg, #6cc24a, #3f9b3f);
-  box-shadow: 0 8px 20px rgba(63, 155, 63, .36);
+  box-shadow: 0 8px 20px rgba(169, 236, 233, .96);
 }
 
 .option-result-body { display: grid; gap: 8px; justify-items: center; max-width: 420px; }
@@ -767,8 +762,9 @@ onMounted(async () => {
 }
 
 .tower-page {
+  background-image:linear-gradient(#e7f6ff99,#d7ecff80),url('../student/tower/art/island.webp');
   min-height: 100vh;
-  color: #f8edcf;
+  color: #183c61;
   background-position: center;
   background-size: cover;
   background-attachment: fixed;
@@ -785,8 +781,8 @@ onMounted(async () => {
 .panel-card {
   border: 1px solid rgba(232, 184, 92, .28);
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(24, 16, 13, .76), rgba(8, 10, 14, .84));
-  box-shadow: 0 24px 70px rgba(0, 0, 0, .42);
+  background: linear-gradient(155deg,#fffffffa,#e6f4ffed);
+  box-shadow: 0 24px 70px rgba(24, 74, 120, .14);
   backdrop-filter: blur(2px);
 }
 
@@ -809,7 +805,7 @@ onMounted(async () => {
   gap: 18px;
   padding-bottom: 0;
   pointer-events: none;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, .78);
+  text-shadow: 0 4px 18px rgba(24, 74, 120, .14);
 }
 
 .activity-challenge {
@@ -823,9 +819,9 @@ onMounted(async () => {
   place-items: center;
   border: 1px solid rgba(232, 184, 91, .52);
   border-radius: 12px;
-  color: #fff1c9;
-  background: linear-gradient(180deg, rgba(72, 42, 22, .9), rgba(17, 15, 17, .9));
-  box-shadow: 0 12px 30px rgba(0, 0, 0, .42), 0 0 18px rgba(232, 184, 91, .14);
+  color: #183c61;
+  background: linear-gradient(155deg,#fffffffa,#e6f4ffed);
+  box-shadow: 0 12px 30px rgba(24, 74, 120, .14), 0 0 18px rgba(232, 184, 91, .14);
   cursor: pointer;
   transform: translateY(-50%);
   transition: transform .18s ease, border-color .18s ease, filter .18s ease;
@@ -853,7 +849,7 @@ onMounted(async () => {
   width: 72px;
   height: 72px;
   object-fit: contain;
-  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .5));
+  filter: drop-shadow(0 8px 10px rgba(24, 74, 120, .14));
 }
 
 .activity-challenge strong {
@@ -863,7 +859,7 @@ onMounted(async () => {
 
 .activity-challenge small {
   margin-top: 4px;
-  color: #d8b779;
+  color: #285f91;
   font-size: 12px;
 }
 
@@ -875,7 +871,7 @@ onMounted(async () => {
 
 .kicker {
   margin: 0 0 6px;
-  color: #dfa54f;
+  color: #285f91;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0;
@@ -885,7 +881,7 @@ onMounted(async () => {
 h1,
 h2 {
   margin: 0;
-  color: #fff6dc;
+  color: #183c61;
 }
 
 h1 {
@@ -929,7 +925,7 @@ h2 {
 
 .route-path {
   fill: none;
-  stroke: rgba(232, 184, 91, .62);
+  stroke: #5c88ac;
   stroke-width: 1.25;
   stroke-dasharray: 2.8 2.4;
   vector-effect: non-scaling-stroke;
@@ -938,12 +934,12 @@ h2 {
 }
 
 .route-path.cleared {
-  stroke: #e8b85b;
+  stroke: #326f91;
   stroke-dasharray: none;
 }
 
 .route-path.active {
-  stroke: #ffda85;
+  stroke: #156bbe;
   stroke-width: 2.2;
   filter: drop-shadow(0 0 5px rgba(232, 184, 91, .8));
 }
@@ -963,7 +959,7 @@ h2 {
   height: 108px;
   place-items: center;
   border: 0;
-  color: #faedcd;
+  color: #183c61;
   background: transparent;
   cursor: pointer;
   transform: translate(-50%, -50%);
@@ -1006,7 +1002,7 @@ h2 {
   width: 68px;
   height: 68px;
   object-fit: contain;
-  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .44));
+  filter: drop-shadow(0 12px 16px rgba(24, 74, 120, .14));
 }
 
 .route-node.boss .node-icon {
@@ -1017,7 +1013,7 @@ h2 {
 .route-node strong,
 .route-node small {
   position: relative;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, .78);
+  text-shadow: 0 2px 8px rgba(24, 74, 120, .14);
 }
 
 .route-node strong {
@@ -1025,7 +1021,7 @@ h2 {
 }
 
 .route-node small {
-  color: #e0bb76;
+  color: #285f91;
   font-size: 12px;
   font-weight: 800;
 }
@@ -1043,21 +1039,21 @@ h2 {
 
 .panel-card {
   padding: 18px;
-  background: linear-gradient(180deg, rgba(42, 23, 19, .68), rgba(8, 10, 14, .72));
-  box-shadow: 0 20px 46px rgba(0, 0, 0, .34);
+  background: linear-gradient(155deg,#fffffffa,#e6f4ffed);
+  box-shadow: 0 20px 46px rgba(24, 74, 120, .14);
   backdrop-filter: blur(8px);
 }
 
 .panel-card.primary {
   background:
-    linear-gradient(180deg, rgba(82, 35, 24, .74), rgba(14, 12, 13, .78)),
+    linear-gradient(155deg,#fffffffa,#e6f4ffed),
     radial-gradient(circle at 40% 0, rgba(220, 128, 43, .16), transparent 34%);
 }
 
 .panel-copy {
   min-height: 72px;
   margin: 12px 0 16px;
-  color: #dec8a4;
+  color: #285f91;
   line-height: 1.7;
 }
 
@@ -1081,15 +1077,15 @@ h2 {
   min-height: 36px;
   padding: 8px 10px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, .08);
-  color: #d9c4a2;
+  background: rgba(211, 234, 255, .86);
+  color: #285f91;
 }
 
 .intel-list b,
 .stat-grid b {
   overflow: hidden;
   max-width: 170px;
-  color: #fff4d4;
+  color: #183c61;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1099,7 +1095,7 @@ h2 {
   grid-template-columns: 30px 1fr;
   align-items: center;
   gap: 10px;
-  color: #d9c4a2;
+  color: #285f91;
 }
 
 .legend-list img {
@@ -1118,21 +1114,21 @@ h2 {
 .spire-button {
   width: 100%;
   border-color: #da9a4d;
-  color: #fff5d6;
-  background: linear-gradient(180deg, #b75b28, #73301f);
+  color: white;
+  background: linear-gradient(180deg, #317dcc, #1859a4);
 }
 
 .danger-button {
   border-color: #bf6d55;
-  color: #fff5d6;
-  background: linear-gradient(180deg, #8c2d24, #5a201b);
+  color: white;
+  background: #b74d4d;
 }
 
 .ghost-button {
   min-width: 44px;
   border-color: rgba(238, 181, 91, .36);
-  color: #f8ebcb;
-  background: rgba(255, 255, 255, .08);
+  color: #183c61;
+  background: rgba(211, 234, 255, .86);
 }
 
 @media (max-width: 1160px) {
@@ -1163,7 +1159,7 @@ h2 {
     flex-direction: column;
     padding: 16px 16px 0;
     pointer-events: auto;
-    text-shadow: 0 4px 18px rgba(0, 0, 0, .78);
+    text-shadow: 0 4px 18px rgba(24, 74, 120, .14);
   }
   .act-actions {
     width: 100%;

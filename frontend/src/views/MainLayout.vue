@@ -1,15 +1,22 @@
 <template>
-  <main v-if="isStudent" :class="['student-page-shell', `student-${visualMode}-shell`]">
-    <nav v-if="route.name !== 'FloorView'" class="student-nav" aria-label="学习导航">
-      <router-link v-for="[action,label] in links" :key="action" :to="destination(action,{courseId})">{{ label }}</router-link>
-      <router-link :to="{name:'CourseList'}">{{ courseName || '选课' }}</router-link>
-      <router-link :to="destination('ability',{courseId})">{{ user.name || '成长档案' }}</router-link>
-      <button @click="logout">退出</button>
+  <router-view v-if="isStudent && ['TowerMap','FloorView'].includes(route.name)" :key="route.fullPath" />
+  <main v-else-if="isStudent" :class="['student-page-shell', `student-${visualMode}-shell`]">
+    <nav class="student-nav" aria-label="学习导航">
+      <router-link class="course-switch" :to="{name:'CourseList'}" :title="courseName || '选择课程'">
+        ✦ {{ courseName || '选择课程' }} ▾
+      </router-link>
+      <template v-if="courseId">
+        <router-link v-for="[action,label] in links" :key="action" :to="destination(action,{courseId})"
+          custom v-slot="{ href, navigate }">
+          <a :href="href" @click="navigate" :aria-current="section === action ? 'page' : undefined"
+            :class="{current: section === action}">{{ label }}</a>
+        </router-link>
+      </template>
+      <button @click="logout">{{ user.name }} · 退出</button>
     </nav>
-    <div v-if="visualMode === VISUAL_MODE.LEARNING" class="student-learning-content">
+    <div class="academy-content" :class="{'student-learning-content': visualMode === VISUAL_MODE.LEARNING}">
       <router-view :key="route.fullPath" />
     </div>
-    <router-view v-else :key="route.fullPath" />
   </main>
 
   <el-container v-else>
@@ -53,13 +60,14 @@
 </template>
 
 <script setup>
+import '../student/academy.css'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { DataAnalysis, DocumentChecked, HomeFilled, Reading, Setting, TrendCharts, User } from '@element-plus/icons-vue'
 import { destination } from '../student/tower/navigation'
 import { logout as endSession } from '../student/tower/api'
-import { getCourseId, getCurrentUser } from '../utils/authContext'
+import { courseLabel, getCourseId, getCurrentUser } from '../utils/authContext'
 import { resolveVisualMode, VISUAL_MODE } from '../utils/visualMode'
 
 const route = useRoute()
@@ -70,9 +78,17 @@ const isStudent = computed(() => user.role === 'student')
 const visualMode = computed(() => resolveVisualMode(route.meta.visualMode))
 const userRoleLabel = computed(() => isAdmin.value ? '管理员' : user.role === 'student' ? '学生' : '教师')
 
-const links = [['home','营地'],['map','塔图'],['graph','知识地图'],['tasks','委托'],['resources','资源'],['mistakes','错题']]
+const links = [['home','营地'],['map','塔图'],['graph','知识地图'],['tasks','任务'],['resources','资源'],['mistakes','错题本'],['ability','成长档案']]
+const section = computed(() => {
+  if (route.name === 'DataCenter') return ['grades','progress','ability'].includes(route.query.tab) ? 'ability' : 'home'
+  if (route.name === 'TaskList' && route.query.tab === 'mistakes') return 'mistakes'
+  if (['TaskList','TaskSubmit','QuizTake','TaskDetail'].includes(route.name)) return 'tasks'
+  if (['KnowledgeGraph','KnowledgePointDetail'].includes(route.name)) return 'graph'
+  if (['CourseResources','CourseResourcePreview','LessonDetail'].includes(route.name)) return 'resources'
+  return ''
+})
 const courseId = computed(() => getCourseId(route))
-const courseName = computed(() => courseId.value === localStorage.getItem('courseId') ? localStorage.getItem('courseName') : courseId.value)
+const courseName = computed(() => courseLabel(courseId.value))
 const logout = async () => {
   try { await endSession(router) }
   catch { ElMessage.error('退出失败，请检查网络后重试') }
@@ -94,54 +110,23 @@ const logout = async () => {
 .aside { background:#fff; border-right:1px solid #e6e6e6; min-height:calc(100vh - 60px); }
 .main-view { background:#f5f7fb; min-height:calc(100vh - 60px); }
 
-.student-nav { display:flex; align-items:center; gap:16px; padding:10px 18px; background:white; overflow:auto; white-space:nowrap; position:sticky; top:0; z-index:30; }
-.student-nav a,.student-nav button { color:#245472; font:inherit; text-decoration:none; padding:6px; border:0; background:none; cursor:pointer }
-.student-nav a:nth-child(7) { margin-left:auto }
-.student-nav .router-link-exact-active { color:#0079b4; font-weight:700 }
 .student-page-shell {
-  min-height: 100vh;
+  min-height:100vh;
+  color:#183d61;
+  --el-color-primary:#216ebc;
+  background:linear-gradient(165deg,#d4ecff,#f2f9ff 55%,#e4f4ff);
 }
-
-.student-learning-shell {
-  padding: 24px;
-  color: var(--app-text-primary);
-  background: var(--app-page-background);
+.student-nav {
+  display:flex; align-items:center; gap:clamp(6px,1.5vw,26px); padding:0 max(16px, (100% - 1180px)/2);
+  background:linear-gradient(115deg,#133862,#226098); border-bottom:2px solid #e3c283;
+  white-space:nowrap; overflow:auto; position:sticky; top:0; z-index:30;
 }
-
-.student-learning-content {
-  width: min(100%, 1320px);
-  min-height: calc(100vh - 48px);
-  margin: 0 auto;
-  padding: 24px;
-  border: 1px solid var(--app-border-color);
-  border-radius: var(--app-surface-radius);
-  background: var(--app-content-surface);
-  box-shadow: var(--app-surface-shadow);
+.student-nav a,.student-nav button {
+  color:#edf7ff; font:inherit; text-decoration:none; padding:18px 6px; border:0; background:none; cursor:pointer;
 }
-
-.student-game-shell {
-  min-height: 100vh;
-  overflow-x: hidden;
-  color: #f8edcf;
-  background: var(--game-page-background);
-}
-
-.student-game-shell :deep(.challenge-page),
-.student-game-shell :deep(.task-detail-page),
-.student-game-shell :deep(.task-submit-page),
-.student-game-shell :deep(.data-center) {
-  margin: 0;
-}
-
-@media (max-width: 767px) {
-  .student-learning-shell {
-    padding: 14px;
-  }
-
-  .student-learning-content {
-    min-height: calc(100vh - 28px);
-    padding: 16px;
-    border-radius: 10px;
-  }
-}
+.student-nav .course-switch { color:#ffdfa2; max-width:22ch; overflow:hidden; text-overflow:ellipsis; flex-shrink:0; font-weight:700 }
+.student-nav button { margin-left:auto; font-size:14px }
+.student-nav .current,.student-nav a:hover,.student-nav button:hover { background:#ffffff15; box-shadow:inset 0 -3px #ffdc90 }
+.academy-content { width:min(1180px,94%); margin:auto; padding:clamp(16px,3vw,36px) 0 48px }
+.student-learning-content { margin-top:24px; padding:20px; border-radius:14px; background:white; overflow:auto }
 </style>

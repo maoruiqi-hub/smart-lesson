@@ -145,13 +145,13 @@ onMounted(loadGraph)
   padding: 18px;
   border: 1px solid rgba(232, 184, 92, .28);
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(60, 31, 20, .9), rgba(14, 12, 13, .94));
-  box-shadow: 0 18px 44px rgba(0, 0, 0, .36);
+  background: linear-gradient(155deg,#fffffffa,#e6f4ffed);
+  box-shadow: 0 18px 44px rgba(24, 74, 120, .14);
 }
 
 .kicker {
   margin: 0 0 6px;
-  color: #dfa54f;
+  color: #285f91;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0;
@@ -160,7 +160,7 @@ onMounted(loadGraph)
 
 h2 {
   margin: 0;
-  color: #fff6dc;
+  color: #183c61;
   font-size: 20px;
 }
 
@@ -174,8 +174,8 @@ h2 {
   margin-top: 14px;
   padding: 10px;
   border-radius: 6px;
-  color: #d9c4a2;
-  background: rgba(255, 255, 255, .07);
+  color: #285f91;
+  background: #edf6ff;
 }
 
 .current-node span {
@@ -183,7 +183,7 @@ h2 {
 }
 
 .current-node strong {
-  color: #fff4d4;
+  color: #183c61;
 }
 
 .context-groups {
@@ -198,7 +198,7 @@ h2 {
 }
 
 .context-group span {
-  color: #dfa54f;
+  color: #285f91;
   font-size: 12px;
   font-weight: 800;
 }
@@ -208,9 +208,9 @@ h2 {
   padding: 7px 10px;
   border: 1px solid rgba(255, 235, 194, .16);
   border-radius: 6px;
-  color: #f8edcf;
+  color: #183c61;
   text-align: left;
-  background: rgba(255, 255, 255, .07);
+  background: #edf6ff;
   cursor: pointer;
 }
 
@@ -220,6 +220,6 @@ h2 {
 }
 
 .context-group small {
-  color: #bda983;
+  color: #285f91;
 }
 </style>

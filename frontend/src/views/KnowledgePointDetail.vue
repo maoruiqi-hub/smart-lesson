@@ -1,11 +1,11 @@
 <template>
   <div v-loading="loading" class="knowledge-point-page">
-    <el-button @click="$router.back()" style="margin-bottom:12px">← 返回图谱</el-button>
+    <el-button @click="backToSection($router, 'graph')" style="margin-bottom:12px">← {{ route.query.from === 'map' ? '返回塔图' : '返回图谱' }}</el-button>
     <el-result v-if="pageState === 'not_found'" icon="warning" title="知识点不存在" :sub-title="pageError || '请检查知识点编号是否正确。'">
-      <template #extra><el-button type="primary" @click="$router.back()">返回知识图谱</el-button></template>
+      <template #extra><el-button type="primary" @click="backToSection($router, 'graph')">{{ route.query.from === 'map' ? '返回塔图' : '返回知识图谱' }}</el-button></template>
     </el-result>
     <el-result v-else-if="pageState === 'forbidden'" icon="warning" title="无权访问该知识点" :sub-title="pageError || '当前账号无权查看该知识点。'">
-      <template #extra><el-button type="primary" @click="$router.back()">返回知识图谱</el-button></template>
+      <template #extra><el-button type="primary" @click="backToSection($router, 'graph')">{{ route.query.from === 'map' ? '返回塔图' : '返回知识图谱' }}</el-button></template>
     </el-result>
     <el-result v-else-if="pageState === 'error'" icon="error" title="知识点加载失败" :sub-title="pageError || '请稍后重试。'">
       <template #extra><el-button type="primary" @click="loadPoint">重新加载</el-button></template>
@@ -24,6 +24,7 @@
   </div>
 </template>
 <script setup>
+import { backToSection } from '../student/tower/navigation'
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { getCourseResources, getKnowledgeGraph, getKnowledgePointDetail, getKnowledgePointPrerequisites } from '../api'
