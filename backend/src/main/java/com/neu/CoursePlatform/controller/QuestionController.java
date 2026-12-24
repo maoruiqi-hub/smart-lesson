@@ -71,6 +71,7 @@ public class QuestionController {
             return Result.fail("请先登录");
         }
 
+        if (auth.getStudent(session) != null) return Result.fail("请从已分配的测验或专项练习进入");
         return Result.ok(questionService.filterQuestions(courseCode, lessonNo, knowledgePointId, type, difficulty, keyword));
     }
 
@@ -81,6 +82,7 @@ public class QuestionController {
         if (question != null && question.getKnowledgePointId() != null && !question.getKnowledgePointId().isBlank()) {
             question.setKnowledgePoint(knowledgePointService.getById(question.getKnowledgePointId()));
         }
+        if (question != null && auth.getStudent(session) != null) question.setAnswer(null);
         return question != null ? Result.ok(question) : Result.fail("题目不存在");
     }
 
@@ -93,12 +95,14 @@ public class QuestionController {
     @GetMapping("/lesson/{lessonNo}")
     public Result<List<Question>> listByLesson(@PathVariable String lessonNo, HttpSession session) {
         if (!auth.isLoggedIn(session)) return Result.fail("请先登录");
+        if (auth.getStudent(session) != null) return Result.fail("请从已分配的测验或专项练习进入");
         return Result.ok(questionService.listByLessonNo(lessonNo));
     }
 
     @GetMapping("/search")
     public Result<List<Question>> search(@RequestParam String keyword, HttpSession session) {
         if (!auth.isLoggedIn(session)) return Result.fail("请先登录");
+        if (auth.getStudent(session) != null) return Result.fail("请从已分配的测验或专项练习进入");
         return Result.ok(questionService.searchByKeyword(keyword));
     }
 
@@ -115,6 +119,7 @@ public class QuestionController {
         } else if (!auth.isLoggedIn(session)) {
             return Result.fail("请先登录");
         }
+        if (auth.getStudent(session) != null) return Result.fail("请从已分配的测验或专项练习进入");
         return Result.ok(questionService.filterQuestions(courseCode, lessonNo, knowledgePointId, type, difficulty, keyword));
     }
 

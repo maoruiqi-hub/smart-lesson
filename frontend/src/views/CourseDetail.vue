@@ -1,9 +1,11 @@
 <template>
-  <div>
+  <StudyCourse v-if="userRole==='student'" :key="$route.params.code" />
+  <div v-else>
     <el-button @click="$router.back()" style="margin-bottom:10px">← 返回</el-button>
     <div style="display:flex;align-items:center;justify-content:space-between">
       <h3>{{ courseName }}</h3>
-      <div style="display:flex;gap:8px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <el-button v-if="userRole==='student'" type="primary" @click="$router.push({name:'TaskList',params:{courseCode:code}})">任务与错题</el-button>
         <el-button type="primary" plain @click="$router.push('/course/' + code + '/resources')">课程资源</el-button>
         <el-button type="success" plain @click="$router.push('/course/' + code + '/knowledge-graph')">知识图谱</el-button>
         <el-button v-if="userRole!=='student'" type="warning" plain @click="$router.push({ path: '/ability-map', query: { courseCode: code } })">能力图谱</el-button>
@@ -28,7 +30,7 @@
             <el-table-column prop="lessonNo" label="编号" width="80" />
             <el-table-column label="课时标题">
               <template #default="{ row }">
-                <el-link type="primary" @click="$router.push('/lesson/' + row.lessonNo)">{{ row.lessonTitle }}</el-link>
+                <el-link type="primary" @click="$router.push({name:'LessonDetail',params:{lessonNo:row.lessonNo},query:{courseId:code}})">{{ row.lessonTitle }}</el-link>
               </template>
             </el-table-column>
             <el-table-column prop="description" label="内容简介" show-overflow-tooltip />
@@ -54,7 +56,7 @@
             <el-table-column prop="taskNo" label="编号" width="80" />
             <el-table-column label="任务名称" width="160">
               <template #default="{ row }">
-                <el-link type="primary" @click="$router.push('/task/detail/' + row.taskNo)">{{ row.description || row.taskType }}</el-link>
+                <el-link type="primary" @click="$router.push({name:'TaskDetail',params:{taskNo:row.taskNo},query:{courseId:code}})">{{ row.description || row.taskType }}</el-link>
               </template>
             </el-table-column>
             <el-table-column prop="description" label="任务说明" />
@@ -63,7 +65,7 @@
             <el-table-column prop="score" label="分值" width="80" />
             <el-table-column label="操作" :width="userRole==='student' ? 100 : 240">
               <template #default="{ row }">
-                <el-button v-if="userRole==='student'" size="small" type="primary" @click="isQuizType(row.taskType) ? $router.push('/quiz/take/' + row.taskNo) : $router.push('/task/' + code + '/submit/' + row.taskNo)">{{ isQuizType(row.taskType) ? '答题' : '提交' }}</el-button>
+                <el-button v-if="userRole==='student'" size="small" type="primary" @click="$router.push({name:'TaskDetail',params:{taskNo:row.taskNo},query:{courseId:code}})">查看任务</el-button>
                 <template v-else>
                   <el-button size="small" type="primary" @click="$router.push('/task/' + code + '/submit/' + row.taskNo)">查看提交</el-button>
                   <el-button size="small" @click="openTaskEdit(row)">编辑</el-button>
@@ -183,6 +185,7 @@
 </template>
 
 <script setup>
+import StudyCourse from '../student/study/StudyCourse.vue'
 import { getCurrentUser } from '../utils/authContext'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -383,6 +386,7 @@ onMounted(async () => {
     localStorage.setItem('courseId', String(code))
     if (userRole === 'student' && user.studentNo) localStorage.setItem('courseStudentNo', String(user.studentNo))
   }
+  if (userRole === 'student') return
   try {
     const [lRes, cRes] = await Promise.all([getCourseLessons(code), searchCourse(code)])
     if (lRes.data.code === 200) lessons.value = lRes.data.data

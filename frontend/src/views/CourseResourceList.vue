@@ -1,4 +1,6 @@
 <template>
+  <StudyMaterials v-if="isLearner" :key="$route.fullPath" />
+  <template v-else>
   <div>
     <el-button @click="$router.back()" style="margin-bottom:12px">← 返回课程</el-button>
     <div class="page-head">
@@ -105,9 +107,14 @@
       </el-table>
     </el-dialog>
   </div>
+  </template>
 </template>
 
 <script setup>
+import StudyMaterials from '../student/study/StudyMaterials.vue'
+import {getCurrentUser as studyUser} from '../utils/authContext'
+const isLearner=studyUser().role==='student'
+
 import { getCurrentUser } from '../utils/authContext'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -357,7 +364,7 @@ const rejectCandidate = async (row) => {
   } else ElMessage.error(response.data.msg || '拒绝失败')
 }
 
-onMounted(loadResources)
+onMounted(()=>{ if(!isLearner) return loadResources() })
 </script>
 
 <style scoped>

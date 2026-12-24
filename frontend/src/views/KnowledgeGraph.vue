@@ -1,4 +1,6 @@
 <template>
+  <StudyMap v-if="isLearner" :key="$route.params.code" />
+  <template v-else>
   <div v-loading="loading">
     <el-button @click="$router.back()" style="margin-bottom:12px">← 返回课程</el-button>
     <h3>课程知识图谱</h3>
@@ -6,8 +8,13 @@
     <div v-show="nodes.length" ref="chartRef" :style="chartStyle" />
     <el-alert v-if="edges.length" style="margin-top:12px" type="info" :closable="false" title="可拖拽节点；单击节点进入知识点详情。" />
   </div>
+  </template>
 </template>
 <script setup>
+import StudyMap from '../student/study/StudyMap.vue'
+import {getCurrentUser as studyUser} from '../utils/authContext'
+const isLearner=studyUser().role==='student'
+
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -75,7 +82,9 @@ const drawGraph = () => {
   })
   resizeObserver.observe(chartRef.value)
 }
-onMounted(async () => { try { const r = await getKnowledgeGraph(route.params.code); if (r.data.code === 200) { nodes.value = r.data.data.nodes; edges.value = r.data.data.edges; await nextTick(); if (nodes.value.length) drawGraph() } else ElMessage.error(r.data.msg) } catch { ElMessage.error('知识图谱加载失败') } finally { loading.value = false } })
+onMounted(async () => {
+  if (isLearner) return
+ try { const r = await getKnowledgeGraph(route.params.code); if (r.data.code === 200) { nodes.value = r.data.data.nodes; edges.value = r.data.data.edges; await nextTick(); if (nodes.value.length) drawGraph() } else ElMessage.error(r.data.msg) } catch { ElMessage.error('知识图谱加载失败') } finally { loading.value = false } })
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   chart?.dispose()

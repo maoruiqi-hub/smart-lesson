@@ -1,0 +1,322 @@
+<template>
+  <section ref="panel" class="st-stack drill-session" aria-label="三题专项">
+    <div v-if="!packet && !receipt" class="st-stack">
+      <div class="field-banner">
+        <h2>{{ point.name }} · 三题专项</h2>
+        <p>
+          {{
+            runId
+              ? '为当前关卡备战，答对至少两题即可带回执回塔。'
+              : '用三道题检验掌握情况，完成后查看薄弱环节。'
+          }}
+        </p>
+      </div>
+      <div class="st-panel st-stack">
+        <h3><Icon name="sword" />训练目标</h3>
+        <div class="conditions">
+          <div>
+            <small>当前掌握度</small
+            ><strong>{{ point.mastery == null ? '未评估' : point.mastery + '%' }}</strong>
+          </div>
+          <div><small>题目数量</small><strong>3 题</strong></div>
+          <div><small>有效时长</small><strong>30 分钟</strong></div>
+        </div>
+        <p>训练结果会更新学习记录，不占用正式作业次数，也不计入课程成绩。</p>
+        <p v-if="runId" class="muted">
+          <Icon name="shield" /> 回塔后由塔局校验护盾资格。未达标也能返回挑战。
+        </p>
+        <div v-if="point.canDrill === false && !stored(key)" class="st-alert">
+          当前可用题目不足或专项服务暂不可用，不能获得本次护盾凭证。可先复习材料或回到塔图。
+        </div>
+        <button v-else class="primary" :disabled="busy" @click="begin">
+          {{ busy ? '正在准备…' : '开始三题专项' }} <Icon name="arrow" />
+        </button>
+      </div>
+    </div>
+    <template v-if="receipt">
+      <div class="field-banner" role="status">
+        <h2>{{ receipt.correctCount >= 2 ? '训练达标' : '继续巩固' }} · {{ point.name }}</h2>
+        <p>本次答对 {{ receipt.correctCount }} / {{ receipt.total }} 题。训练结果已记录，正式成绩不变。</p>
+      </div>
+      <div class="st-panel st-stack">
+        <div class="conditions">
+          <div>
+            <small>正确率</small
+            ><strong>{{ Math.round((receipt.correctCount * 100) / receipt.total) }}%</strong>
+          </div>
+          <div>
+            <small>训练前掌握度</small
+            ><strong>{{ receipt.masteryBefore == null ? '未评估' : receipt.masteryBefore + '%' }}</strong>
+          </div>
+          <div>
+            <small>训练后掌握度</small
+            ><strong>{{ receipt.masteryAfter == null ? '未评估' : receipt.masteryAfter + '%' }}</strong>
+          </div>
+        </div>
+        <h3><Icon name="list" />逐题回顾</h3>
+        <div v-for="(r, i) in receipt.results" :key="r.questionId" class="st-line">
+          <div class="st-row">
+            <span class="st-tag" :class="r.correct ? 'mastered' : 'weak'"
+              >第 {{ i + 1 }} 题 · {{ r.correct ? '正确' : '再练习' }}</span
+            >{{ questionFor(r)?.stem }}
+          </div>
+          <small v-if="answered(r.questionId)">我的作答　{{ String(answers[r.questionId]) }}</small>
+        </div>
+        <router-link
+          v-if="receipt.correctCount < receipt.total"
+          :to="{
+            name: 'TaskList',
+            params: { courseCode: course },
+            query: { ...context(route), tab: 'mistakes', reviewPoint: point.kpId },
+          }"
+          >去错题本复习「{{ point.name }}」 →</router-link
+        >
+        <div v-if="receipt.runId" class="outcome">
+          <Icon name="shield" />
+          {{
+            receipt.correctCount >= 2
+              ? '已满足练习条件，回塔后由本局校验护盾。'
+              : '还未达到护盾要求，可以重练或直接挑战。'
+          }}
+        </div>
+        <div class="st-actions">
+          <router-link v-if="receipt.runId" class="primary" :to="backToRun(route, receipt)"
+            >{{ receipt.correctCount >= 2 ? '带凭证回到原关' : '回去重试' }} <Icon name="arrow"
+          /></router-link>
+          <button class="secondary" @click="reset">再练一组</button>
+        </div>
+        <details>
+          <summary>训练回执</summary>
+          <small>{{ receipt.attemptId }}　{{ dateLabel(receipt.finishedAt) }}</small>
+        </details>
+      </div>
+    </template>
+    <form v-else-if="packet" class="st-stack" @submit.prevent="submit">
+      <div class="st-panel st-stack">
+        <div class="st-row spread">
+          <h2>{{ point.name }} · 三题专项</h2>
+          <div class="st-stat">
+            已答 <strong>{{ count }} / {{ packet.questions.length }}</strong>
+          </div>
+        </div>
+        <div class="meter"><i :style="{ width: (count * 100) / packet.questions.length + '%' }" /></div>
+        <div class="st-row spread">
+          <small>仅更新掌握记录，不计入正式成绩</small
+          ><small v-if="packet.expiresAt">请在 {{ dateLabel(packet.expiresAt) }} 前提交</small>
+        </div>
+      </div>
+      <fieldset
+        v-for="(q, i) in packet.questions"
+        :data-empty="!answered(q.questionId)"
+        :key="q.questionId"
+        :disabled="busy"
+        class="st-panel"
+      >
+        <legend>
+          <span class="st-tag" :class="answered(q.questionId) ? 'mastered' : 'learning'"
+            >第 {{ i + 1 }} 题 · {{ q.type === 'fill' ? '填空' : q.type === 'multi' ? '多选' : '单选' }}</span
+          >
+          {{ q.stem }}
+        </legend>
+        <input
+          v-if="q.type === 'fill'"
+          class="st-input"
+          v-model="answers[q.questionId]"
+          placeholder="填写答案"
+          :aria-label="'第 ' + (i + 1) + ' 题答案'"
+        />
+        <template v-else>
+          <label v-for="(o, j) in parseQuestionOptions(q.options)" :key="j" class="st-choice">
+            <input v-if="q.type === 'multi'" type="checkbox" :value="o" v-model="answers[q.questionId]" />
+            <input v-else type="radio" :name="q.questionId" :value="o" v-model="answers[q.questionId]" />
+            <b>{{ String.fromCharCode(65 + j) }}</b
+            >{{ o }}
+          </label>
+        </template>
+      </fieldset>
+      <button class="primary" :disabled="busy">{{ busy ? '正在判题…' : '提交三题' }}</button>
+    </form>
+    <div v-if="error" class="st-alert" role="alert">{{ error }} <button @click="reset">重新开始</button></div>
+    <router-link v-if="last && !receipt" :to="backToRun(route, last)"
+      >使用此节点最近一次达标记录回塔</router-link
+    >
+  </section>
+</template>
+<script setup>
+import Icon from './TrailIcon.vue'
+import { dateLabel } from './presentation'
+import { onMounted, ref, watch, computed, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
+import { parseQuestionOptions } from '../../utils/answerMatcher'
+import { startDrill, submitDrill, context, backToRun, draftKey, stored, uid, recent } from './api'
+const props = defineProps({ point: Object, course: String }),
+  emit = defineEmits(['finished'])
+const route = useRoute(),
+  { runId, nodeId, recId } = context(route)
+const base = { courseCode: props.course, kpId: props.point.kpId, runId, nodeId, recId }
+const key = draftKey(JSON.stringify(base), 'drill')
+const packet = ref(),
+  answers = ref({}),
+  receipt = ref(),
+  busy = ref(false),
+  error = ref(''),
+  last = ref()
+let action = stored(key)?.action || uid(),
+  submitId = stored(key)?.submitId || uid()
+const panel = ref()
+const answered = (id) => String(answers.value[id] ?? '').trim().length > 0
+const count = computed(() => packet.value?.questions.filter((q) => answered(q.questionId)).length || 0)
+const questionFor = (r) => packet.value?.questions.find((q) => q.questionId === r.questionId)
+function reveal() {
+  nextTick(() => {
+    if (panel.value?.getBoundingClientRect().top < 0) panel.value.scrollIntoView({ block: 'start' })
+  })
+}
+function save() {
+  sessionStorage.setItem(key, JSON.stringify({ action, submitId, answers: answers.value }))
+}
+watch(
+  answers,
+  () => {
+    if (packet.value && !receipt.value) save()
+  },
+  { deep: true }
+)
+function reset() {
+  sessionStorage.removeItem(key)
+  packet.value = null
+  receipt.value = null
+  answers.value = {}
+  error.value = ''
+  action = uid()
+  submitId = uid()
+}
+async function begin() {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  const draft = stored(key)
+  try {
+    const data = await startDrill({ ...base, actionId: action })
+    if (data.attemptId) {
+      receipt.value = data
+      return
+    }
+    packet.value = data
+    answers.value = Object.fromEntries(
+      data.questions.map((q) => [
+        q.questionId,
+        draft?.answers?.[q.questionId] ?? (q.type === 'multi' ? [] : ''),
+      ])
+    )
+    save()
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    busy.value = false
+  }
+}
+async function submit() {
+  if (busy.value) return
+  const list = packet.value.questions.map((q) => ({
+    questionId: q.questionId,
+    studentAnswer: answers.value[q.questionId],
+  }))
+  if (list.some((a) => !String(a.studentAnswer).trim())) {
+    error.value = '请完成三题再提交'
+    panel.value?.querySelector('fieldset[data-empty="true"] input')?.focus()
+    return
+  }
+  busy.value = true
+  error.value = ''
+  try {
+    receipt.value = await submitDrill(packet.value.drillId, { actionId: submitId, answers: list })
+    sessionStorage.setItem(key, JSON.stringify({ action, submitId }))
+    reveal()
+    emit('finished')
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    busy.value = false
+  }
+}
+onMounted(async () => {
+  if (stored(key)) await begin()
+  if (runId)
+    last.value = (await recent({ courseCode: props.course, runId, nodeId }).catch(() => [])).find(
+      (r) => r.kpId === props.point.kpId && r.correctCount >= 2
+    )
+})
+</script>
+
+<style scoped>
+.drill-session {
+  scroll-margin-top: 18px;
+}
+.conditions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid #dedfce;
+  border-radius: 12px;
+  background: #f5f6ef;
+}
+.conditions > div {
+  text-align: center;
+  padding: 18px 4px;
+}
+.conditions > div + div {
+  border-left: 1px solid #dedfce;
+}
+.conditions strong {
+  display: block;
+  font-size: 22px;
+  color: #13594a;
+}
+.outcome {
+  background: #f9efd8;
+  border-radius: 8px;
+  padding: 13px;
+  color: #82501e;
+}
+details {
+  color: var(--muted);
+  font-size: 13px;
+}
+summary {
+  cursor: pointer;
+}
+fieldset {
+  margin: 0;
+  min-width: 0;
+}
+legend {
+  float: left;
+  width: 100%;
+  font-weight: 600;
+  white-space: pre-wrap;
+  margin-bottom: 10px;
+}
+legend span {
+  margin-right: 8px;
+}
+fieldset > *:nth-child(2) {
+  clear: both;
+}
+.st-choice {
+  margin-top: 8px;
+}
+.st-choice b {
+  color: var(--accent);
+}
+.st-input {
+  width: 100%;
+}
+@media (max-width: 620px) {
+  .conditions strong {
+    font-size: 18px;
+  }
+  .conditions small {
+    font-size: 12px;
+  }
+}
+</style>

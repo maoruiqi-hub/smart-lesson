@@ -65,6 +65,6 @@ public class LearningTaskServiceImpl extends ServiceImpl<LearningTaskMapper, Lea
     @Override
     public boolean isQuizTask(LearningTask task) {
         return LearningTaskService.super.isQuizTask(task)
-                || (task != null && "quiz".equalsIgnoreCase(task.getTaskType()));
+                || (task != null && ("quiz".equalsIgnoreCase(task.getTaskType()) || "课堂测验".equals(task.getTaskType())));
     }
 }

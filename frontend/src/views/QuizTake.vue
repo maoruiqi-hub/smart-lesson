@@ -1,6 +1,8 @@
 <template>
-  <div v-loading="loading">
-    <el-button @click="$router.back()" style="margin-bottom:20px">← 返回</el-button>
+  <StudyShell title="正式测验" :course="task?.courseCode">
+    <template #summary><router-link :to="{name:'TaskDetail',params:{taskNo},query:context(route)}">← 返回委托详情</router-link></template>
+    <div class="page-form" v-loading="loading">
+
     <el-result v-if="pageState === 'not_found'" icon="warning" title="测验不存在" :sub-title="pageError || '请检查测验编号是否正确。'">
       <template #extra><el-button type="primary" @click="$router.back()">返回任务列表</el-button></template>
     </el-result>
@@ -11,8 +13,12 @@
       <template #extra><el-button type="primary" @click="loadQuiz">重新加载</el-button></template>
     </el-result>
     <template v-else-if="pageState === 'ready'">
-      <h3>{{ task?.description || '测验' }}</h3>
-      <el-divider />
+      <el-button v-if="submitted" @click="$router.replace({name:'TaskDetail',params:{taskNo},query:context(route,{courseId:task.courseCode})})">查看提交记录</el-button>
+      <div class="st-panel st-stack">
+       <div class="st-row spread"><h2>{{task.taskName||'课程测验'}}</h2><span class="st-tag" :class="submitted?'completed':'learning'">{{submitted?'已提交':'共 '+questions.length+' 题'}}</span></div>
+       <p>{{task.description}}</p>
+       <small>满分 {{task.score??'待定'}} 分 · {{submitted?'已提交本次答卷':'本次为第 '+(task.attempts+1)+' 次作答，最多 '+task.maxAttempts+' 次'}}</small>
+      </div>
       <el-alert v-if="questionError" type="error" :closable="false" show-icon title="题目加载失败" :description="questionError" />
       <el-form v-else-if="questions.length" label-width="60px">
       <el-card v-for="(q, i) in questions" :id="`quiz-question-${q.questionId}`" :key="i" style="margin-bottom:16px">
@@ -42,18 +48,21 @@
           <el-input v-model="getAns[q.questionId]" type="textarea" :rows="q.type==='program' ? 8 : 4" :placeholder="q.type==='program' ? '请输入代码或解题思路' : '请输入答案'" :disabled="submitted || submitting" />
         </template>
       </el-card>
-      <el-button type="success" @click="submitQuiz" :disabled="submitted || submitting || confirming" :loading="submitting" style="width:100%" size="large">{{ submitted ? '已提交' : submitting ? '提交中' : confirming ? '等待确认' : '提交答卷' }}</el-button>
+      <el-button type="primary" @click="submitQuiz" :disabled="submitted || submitting || confirming" :loading="submitting" style="width:100%" size="large">{{ submitted ? '已提交' : submitting ? '提交中' : confirming ? '等待确认' : '提交答卷' }}</el-button>
     </el-form>
       <el-empty v-else-if="!loading" description="暂无题目，请联系教师检查测验组卷。" />
     </template>
   </div>
+</StudyShell>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import StudyShell from '../student/study/StudyShell.vue'
+import { ref, reactive, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getTaskDetail, getTaskQuestions, getQuestionById, submitTask } from '../api'
+import { taskDetail, quizPaper, sendWork, draftKey, stored, reason, context } from '../student/study/api'
+import { parseQuestionOptions as parseOptions } from '../utils/answerMatcher'
 import { buildQuizContent, unansweredQuestionIds } from '../utils/quizAnswers'
 
 const route = useRoute()
@@ -67,18 +76,12 @@ const questionError = ref('')
 const submitted = ref(false)
 const submitting = ref(false)
 const confirming = ref(false)
-const getAns = reactive({})
+const key = draftKey(taskNo,'quiz')
+const getAns = reactive(stored(key) || {})
+watch(getAns, value => {
+  if (!submitted.value) sessionStorage.setItem(key, JSON.stringify(value))
+})
 const typeLabel = t => ({single:'单选',multi:'多选',fill:'填空',essay:'简答',program:'编程'}[t]||t)
-
-const parseOptions = (options) => {
-  if (!options) return []
-  try {
-    const parsed = JSON.parse(options)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
 
 const classifyError = (message) => /未分配|无权限|禁止|权限/.test(message || '') ? 'forbidden' : 'not_found'
 
@@ -88,26 +91,14 @@ const loadQuiz = async () => {
   pageError.value = ''
   questionError.value = ''
   try {
-    const tRes = await getTaskDetail(taskNo)
-    if (tRes.data.code !== 200 || !tRes.data.data) {
-      pageError.value = tRes.data.msg || '测验不存在'
-      pageState.value = classifyError(pageError.value)
-      return
-    }
-    task.value = tRes.data.data
+    task.value = await taskDetail(taskNo)
+    if (!task.value.canSubmit || !task.value.isQuiz) throw new Error(reason(task.value) || '当前无法答题，请查看任务记录')
+    questions.value = await quizPaper(taskNo)
+    for (const q of questions.value) if (q.type==='multi' && !Array.isArray(getAns[q.questionId])) getAns[q.questionId]=[]
     pageState.value = 'ready'
-    const tqRes = await getTaskQuestions(taskNo)
-    if (tqRes.data.code !== 200) {
-      questionError.value = tqRes.data.msg || '题目加载失败，请稍后重试。'
-      return
-    }
-    if (tqRes.data.data?.length) {
-      const qRes = await Promise.all(tqRes.data.data.map(tq => getQuestionById(tq.questionId)))
-      questions.value = qRes.map(r => r.data.code === 200 ? r.data.data : null).filter(Boolean)
-    }
   } catch (error) {
-    pageError.value = error?.response?.data?.msg || '测验加载失败，请稍后重试。'
-    pageState.value = error?.response?.status === 403 ? 'forbidden' : 'error'
+    pageError.value = error?.message || '测验加载失败，请稍后重试。'
+    pageState.value = error.code === 403 ? 'forbidden' : 'error'
   } finally { loading.value = false }
 }
 
@@ -143,15 +134,12 @@ const submitQuiz = async () => {
     const fd = new FormData()
     fd.append('taskNo', taskNo)
     fd.append('content', JSON.stringify(content))
-    const res = await submitTask(fd)
-    if (res.data.code === 200) {
-      submitted.value = true
-      ElMessage.success('提交成功')
-    } else {
-      ElMessage.error(res.data.msg || '提交失败，请稍后重试')
-    }
+    await sendWork(fd)
+    submitted.value = true
+    sessionStorage.removeItem(key)
+    ElMessage.success('提交成功')
   } catch (error) {
-    ElMessage.error(error?.response?.data?.msg || '提交失败，请稍后重试')
+    ElMessage.error(error.message || '提交失败，草稿已保留')
   } finally {
     submitting.value = false
   }

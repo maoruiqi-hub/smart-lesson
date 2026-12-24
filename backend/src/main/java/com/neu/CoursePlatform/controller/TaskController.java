@@ -66,7 +66,8 @@ public class TaskController {
         if (!auth.isLoggedIn(session)) return Result.fail("请先登录");
         Student student = auth.getStudent(session);
         if (student != null) {
-            return Result.ok(assignmentService.listAssignedTasks(student.getStudentNo(), courseCode, taskType, status, lessonNo));
+            return Result.ok(assignmentService.listAssignedTasks(student.getStudentNo(), courseCode, taskType, status, lessonNo)
+                    .stream().filter(t -> !"draft".equals(t.getStatus())).toList());
         }
         if (student_id != null && !student_id.isBlank()) {
             return Result.ok(assignmentService.listAssignedTasks(student_id, courseCode, taskType, status, lessonNo));
@@ -85,6 +86,7 @@ public class TaskController {
         if (!auth.isLoggedIn(session)) return Result.fail("请先登录");
         LearningTask t = taskService.getById(taskNo);
         Student student = auth.getStudent(session);
+        if (t != null && student != null && "draft".equals(t.getStatus())) return Result.fail("任务尚未发布");
         if (t != null && student != null
                 && assignmentService.getActiveAssignment(taskNo, student.getStudentNo()) == null) {
             return Result.fail("该任务未分配给当前学生");

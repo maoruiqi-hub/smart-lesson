@@ -1,5 +1,90 @@
 <template>
-  <div class="task-submit-page" :style="taskPageStyle">
+  <StudyShell v-if="userRole==='student'" title="提交作业" :error="taskError" @retry="loadTask">
+   <template #summary><router-link :to="{name:'TaskDetail',params:{taskNo},query:context(route)}">← 返回委托详情</router-link></template>
+   <div class="page-form">
+     <el-skeleton v-if="taskState==='loading'" :rows="5" animated/>
+     <article v-if="taskState==='ready' && task" class="st-panel st-stack">
+      <div class="st-row spread"><h2>{{task.taskName || task.taskType}}</h2><span class="st-tag" :class="task.state">{{labels[task.state]}}</span></div>
+      <p style="white-space:pre-wrap">{{task.description}}</p>
+      <div class="st-row muted">
+       <span>满分 {{task.score??'待定'}} 分</span><span>已提交 {{task.attempts}} / {{task.maxAttempts}} 次</span>
+       <span>{{task.deadline?'截止 '+dateLabel(task.deadline):'不限时'}}</span>
+       <span v-if="task.submitMethod">{{task.submitMethod}}</span>
+       <a v-if="task.resourceUrl" :href="'/practical-training/'+task.resourceUrl" target="_blank" rel="noopener">下载任务附件</a>
+      </div>
+      <p class="st-alert" v-if="task.state==='returned'&&task.records[0]?.feedback">退回意见　{{task.records[0].feedback}}</p>
+      <p v-if="reason(task)" class="st-alert">{{reason(task)}}</p>
+     </article>
+     <template v-if="taskState === 'ready' && userRole==='student'">
+      <!-- 视频/阅读类：自动记录提示 -->
+      <el-result v-if="isAutoType" icon="info" title="系统自动记录学习进度" sub-title="请前往课程资源进行学习，系统将自动记录您的学习时长和完成状态">
+        <template #extra>
+          <el-button type="primary" @click="$router.push(`/course/${task?.courseCode || route.params.courseCode}`)">前往课程</el-button>
+        </template>
+      </el-result>
+
+      <!-- 普通任务类：提交表单 -->
+      <el-card v-else v-loading="submitting" class="work-sheet">
+          <div class="st-row spread"><h2>提交内容</h2><small v-if="content||file">草稿已保存在此标签页，刷新后须重选附件</small></div>
+        <!-- 提交历史 -->
+        <div v-if="mySubmissions.length" style="margin-bottom:16px">
+          <h4 style="margin-bottom:8px">提交记录</h4>
+          <div v-for="(s, idx) in mySubmissions" :key="s.submissionId"
+            class="work-attempt" :class="{ superseded: s.status === 'superseded', graded: s.status === 'graded' }">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span>
+                <el-tag :type="s.status === 'superseded' ? 'info' : s.status === 'graded' ? 'success' : 'warning'" size="small">
+                  {{ s.status === 'superseded' ? '已覆盖' : s.status === 'graded' ? '已批改' : s.status === 'returned' ? '已退回' : '待批改' }}
+                </el-tag>
+                <span style="margin-left:8px;font-weight:500">第{{ s.attemptNumber || idx + 1 }}次提交</span>
+                <span class="muted">　{{dateLabel(s.submitTime)}}</span>
+              </span>
+                <span>
+                  <el-tag v-if="s.status === 'graded' && s.score != null" type="success" size="small">{{ s.score }}分</el-tag>
+                  <el-tag v-if="aiReviewBySubmission[s.submissionId]" :type="aiReviewTag(aiReviewBySubmission[s.submissionId])" size="small" style="margin-left:6px">
+                    {{ aiReviewLabel(aiReviewBySubmission[s.submissionId]) }}
+                  </el-tag>
+                <el-link v-if="s.filePath" :href="'/practical-training/' + s.filePath" target="_blank" type="primary" :underline="false" style="margin-left:6px">📎</el-link>
+                <span v-if="s.status !== 'superseded' && idx === 0" class="muted">← 教师可见</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 逾期警告 -->
+        <el-alert v-if="isOverdue && !task?.allowLate" title="任务已截止，不允许逾期提交" type="error" :closable="false" style="margin-bottom:16px" />
+
+        <!-- 提交次数达上限 -->
+        <el-alert v-if="!canResubmit" :title="'已达最大提交次数（' + maxAttempts + '次），如需修改请联系教师'" type="warning" :closable="false" style="margin-bottom:16px" />
+
+        <!-- 重新提交提示 -->
+        <el-alert v-if="canResubmit && mySubmissions.length > 0" :title="'您可以重新提交（还有 ' + (maxAttempts - mySubmissions.length) + ' 次机会），新提交将覆盖旧提交'" type="info" :closable="false" style="margin-bottom:16px" />
+
+        <!-- 提交/修改表单 -->
+        <el-form label-position="top" style="margin-top:16px">
+          <el-form-item label="文字内容">
+            <el-input v-model="content" type="textarea" :rows="7" placeholder="请输入提交内容或说明" :disabled="!canSubmit" />
+          </el-form-item>
+          <el-form-item :label="'上传文件'">
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <span v-if="fileReminder">请重新选择附件 {{ fileReminder }}，或 <el-button text @click="fileReminder='';sessionClear()">取消附件</el-button></span>
+              <el-upload ref="upload" :on-remove="()=>file=null" :auto-upload="false" :limit="1" :on-change="handleFile" :accept="task?.attachmentFormats || ''" :disabled="!canSubmit">
+                <el-button type="primary" :disabled="!canSubmit">选择文件</el-button>
+              </el-upload>
+              <span v-if="task?.attachmentFormats" class="muted">支持的格式　{{ task.attachmentFormats }}</span>
+            </div>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="submit" :disabled="!canSubmit" style="width:100%" size="large">
+              {{ submitting ? '提交中…' : !canSubmit ? (isOverdue && !task?.allowLate ? '已截止，不可提交' : '暂不可提交') : mySubmissions.length > 0 ? '修改并重新提交（第' + (mySubmissions.length + 1) + '次）' : isOverdue && task?.allowLate ? '逾期提交' : '提交作业' }}
+            </el-button>
+          </el-form-item>
+        </el-form>
+      </el-card>
+    </template>
+   </div>
+  </StudyShell>
+  <div v-else class="task-submit-page" :style="taskPageStyle">
     <div class="task-submit-shell">
     <el-button class="task-back" @click="$router.back()">← 返回活动挑战</el-button>
 
@@ -43,74 +128,8 @@
     </el-card>
 
     <!-- 学生提交表单 -->
-    <template v-if="taskState === 'ready' && userRole==='student'">
-      <!-- 视频/阅读类：自动记录提示 -->
-      <el-result v-if="isAutoType" icon="info" title="系统自动记录学习进度" sub-title="请前往课程资源进行学习，系统将自动记录您的学习时长和完成状态">
-        <template #extra>
-          <el-button type="primary" @click="$router.push(`/course/${task?.courseCode || route.params.courseCode}`)">前往课程</el-button>
-        </template>
-      </el-result>
-
-      <!-- 普通任务类：提交表单 -->
-      <el-card v-else v-loading="submitting" class="submit-panel">
-        <!-- 提交历史 -->
-        <div v-if="mySubmissions.length" style="margin-bottom:16px">
-          <h4 style="margin-bottom:8px">提交记录</h4>
-          <div v-for="(s, idx) in mySubmissions" :key="s.submissionId"
-            class="submission-record" :class="{ superseded: s.status === 'superseded', graded: s.status === 'graded' }">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span>
-                <el-tag :type="s.status === 'superseded' ? 'info' : s.status === 'graded' ? 'success' : 'warning'" size="small">
-                  {{ s.status === 'superseded' ? '已覆盖' : s.status === 'graded' ? '已批改' : '待批改' }}
-                </el-tag>
-                <span style="margin-left:8px;font-weight:500">第{{ s.attemptNumber || idx + 1 }}次提交</span>
-                <span class="submission-time">{{ s.submitTime }}</span>
-              </span>
-                <span>
-                  <el-tag v-if="s.status === 'graded' && s.score != null" type="success" size="small">{{ s.score }}分</el-tag>
-                  <el-tag v-if="aiReviewBySubmission[s.submissionId]" :type="aiReviewTag(aiReviewBySubmission[s.submissionId])" size="small" style="margin-left:6px">
-                    {{ aiReviewLabel(aiReviewBySubmission[s.submissionId]) }}
-                  </el-tag>
-                <el-link v-if="s.filePath" :href="'/practical-training/' + s.filePath" target="_blank" type="primary" :underline="false" style="margin-left:6px">📎</el-link>
-                <span v-if="s.status !== 'superseded' && idx === 0" class="teacher-visible">← 教师可见</span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 逾期警告 -->
-        <el-alert v-if="isOverdue && !task?.allowLate" title="任务已截止，不允许逾期提交" type="error" :closable="false" style="margin-bottom:16px" />
-
-        <!-- 提交次数达上限 -->
-        <el-alert v-if="!canResubmit" :title="'已达最大提交次数（' + maxAttempts + '次），如需修改请联系教师'" type="warning" :closable="false" style="margin-bottom:16px" />
-
-        <!-- 重新提交提示 -->
-        <el-alert v-if="canResubmit && mySubmissions.length > 0" :title="'您可以重新提交（还有 ' + (maxAttempts - mySubmissions.length) + ' 次机会），新提交将覆盖旧提交'" type="info" :closable="false" style="margin-bottom:16px" />
-
-        <!-- 提交/修改表单 -->
-        <el-form label-width="100px" style="margin-top:16px">
-          <el-form-item label="文字内容">
-            <el-input v-model="content" type="textarea" :rows="5" placeholder="请输入提交内容或说明" :disabled="!canSubmit" />
-          </el-form-item>
-          <el-form-item :label="'上传文件'">
-            <div style="display:flex;flex-direction:column;gap:8px">
-              <el-upload :auto-upload="false" :limit="1" :on-change="handleFile" :accept="task?.attachmentFormats || ''" :disabled="!canSubmit">
-                <el-button type="primary" :disabled="!canSubmit">选择文件</el-button>
-              </el-upload>
-              <span v-if="task?.attachmentFormats" class="attachment-hint">仅支持：{{ task.attachmentFormats }}</span>
-            </div>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="success" @click="submit" :disabled="!canSubmit" style="width:100%" size="large">
-              {{ !canSubmit ? (isOverdue && !task?.allowLate ? '已截止，不可提交' : '已达最大提交次数') : mySubmissions.length > 0 ? '修改并重新提交（第' + (mySubmissions.length + 1) + '次）' : isOverdue && task?.allowLate ? '逾期提交' : '提交作业' }}
-            </el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-    </template>
-
     <!-- 教师查看提交列表 -->
-    <template v-else-if="taskState === 'ready'">
+    <template v-if="taskState === 'ready'">
       <h4>学生提交列表（共{{ submissions.length }}条）</h4>
       <el-table :data="submissions" style="width:100%" v-loading="subLoading" element-loading-text="正在加载..." empty-text="暂无提交记录">
         <el-table-column prop="studentName" label="学生" width="120" />
@@ -222,10 +241,13 @@
 
 <script setup>
 import { getCurrentUser, getStudentId } from '../utils/authContext'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import StudyShell from '../student/study/StudyShell.vue'
+import { dateLabel } from '../student/study/presentation'
+import { labels, reason, taskDetail, draftKey, stored, sendWork, context } from '../student/study/api'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { submitTask, getSubmissionsByTask, getGradeDetail, gradeSubmission, getTaskDetail, getMySubmissions, generateAiReview, getAiReview } from '../api'
+import { getSubmissionsByTask, getGradeDetail, gradeSubmission, getTaskDetail, getMySubmissions, generateAiReview, getAiReview } from '../api'
 import { gameBackgrounds } from '../data/gameAssetManifest'
 
 const route = useRoute()
@@ -239,8 +261,16 @@ const taskPageStyle = computed(() => ({
 const task = ref(null)
 const taskState = ref('loading')
 const taskError = ref('')
-const content = ref('')
+const key = draftKey(taskNo)
+const previousDraft = userRole==='student' ? stored(key) : null
+const content = ref(previousDraft?.content || '')
 const file = ref(null)
+const upload = ref()
+const fileReminder = ref(previousDraft?.filename || '')
+watch([content,file], () => {
+  if (userRole!=='student' || submitting.value) return
+  sessionStorage.setItem(key, JSON.stringify({content:content.value,filename:file.value?.name || fileReminder.value}))
+})
 const submitting = ref(false)
 const submissions = ref([])
 const subLoading = ref(true)
@@ -262,7 +292,7 @@ const isOverdue = computed(() => {
 })
 
 const isAutoType = computed(() => {
-  return task.value?.taskType === 'video' || task.value?.taskType === 'reading'
+  return task.value?.automatic || task.value?.taskType === 'video' || task.value?.taskType === 'reading'
 })
 
 const lastSubmission = computed(() => {
@@ -273,11 +303,11 @@ const maxAttempts = computed(() => task.value?.maxAttempts || 3)
 
 const canResubmit = computed(() => {
   if (!task.value) return false
-  return mySubmissions.value.length < maxAttempts.value
+  return (task.value?.attempts ?? mySubmissions.value.length) < maxAttempts.value
 })
 
 const canSubmit = computed(() => {
-  if (!task.value) return false
+  if (!task.value || submitting.value || task.value.canSubmit === false) return false
   if (task.value.status === 'closed') return false
   if (isOverdue.value && !task.value.allowLate) return false
   if (!canResubmit.value) return false
@@ -290,6 +320,7 @@ const taskStatusTag = computed(() => {
   if (task.value.status === 'closed') return { type: 'info', text: '已关闭' }
   if (isOverdue.value) return { type: 'danger', text: '已截止' }
   if (lastSubmission.value?.status === 'graded') return { type: 'success', text: '已完成' }
+  if (lastSubmission.value?.status === 'returned') return { type: 'warning', text: '请按反馈修改' }
   if (lastSubmission.value) return { type: 'warning', text: '已提交' }
   return { type: 'primary', text: '进行中' }
 })
@@ -301,23 +332,25 @@ const gradeLabel = (row) => {
   return '待教师评阅'
 }
 
-const handleFile = (f) => { file.value = f.raw }
+const handleFile = (f) => { fileReminder.value = ''; file.value = f.raw }
 
+const sessionClear = () => sessionStorage.setItem(key, JSON.stringify({content:content.value}))
 const submit = async () => {
+  if (submitting.value || !canSubmit.value) return
+  if (fileReminder.value) return ElMessage.warning('请重新选择或取消附件')
+  if (!content.value.trim() && !file.value) return ElMessage.warning('请填写内容或上传附件')
   submitting.value = true
   try {
     const fd = new FormData(); fd.append('taskNo', taskNo)
     if (content.value) fd.append('content', content.value)
     if (file.value) fd.append('file', file.value)
-    const res = await submitTask(fd)
-    if (res.data.code === 200) {
-      ElMessage.success('提交成功')
-      content.value = ''; file.value = null
-      loadMySubmissions()
-      loadTask()
-    } else ElMessage.error(res.data.msg)
-  } catch {
-    ElMessage.error('提交失败')
+    await sendWork(fd)
+    ElMessage.success('提交成功')
+    sessionStorage.removeItem(key)
+    content.value = ''; file.value = null; upload.value?.clearFiles()
+    await router.replace({ name:'TaskDetail', params:{taskNo}, query:context(route,{courseId:task.value.courseCode}) })
+  } catch (e) {
+    ElMessage.error(e.message || '提交失败，草稿已保留')
   } finally { submitting.value = false }
 }
 
@@ -325,6 +358,16 @@ const loadTask = async () => {
   taskState.value = 'loading'
   taskError.value = ''
   try {
+    if (userRole === 'student') {
+      task.value = await taskDetail(taskNo)
+      if (String(task.value.courseCode)!==String(route.params.courseCode)) throw new Error('任务不属于当前课程')
+      if (task.value.automatic || task.value.isQuiz) {
+        await router.replace({name:'TaskDetail',params:{taskNo},query:context(route)})
+        return
+      }
+      taskState.value='ready'
+      return
+    }
     const res = await getTaskDetail(taskNo)
     if (res.data.code === 200 && res.data.data) {
       task.value = res.data.data
@@ -337,7 +380,7 @@ const loadTask = async () => {
       taskState.value = /未分配|无权限|禁止|权限/.test(taskError.value) ? 'forbidden' : 'not_found'
     }
   } catch (error) {
-    taskError.value = error?.response?.data?.msg || '任务加载失败，请稍后重试。'
+    taskError.value = error.message || '任务加载失败，请稍后重试。'
     taskState.value = error?.response?.status === 403 ? 'forbidden' : 'error'
   }
 }
@@ -496,6 +539,12 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.work-sheet h2{font-size:19px}
+.work-attempt{padding:10px 0;border-bottom:1px solid #d5e0d7}
+.work-attempt>div{flex-wrap:wrap;gap:6px}
+.work-sheet :deep(.el-textarea__inner){padding:12px;font-size:15px;line-height:1.7}
+.work-sheet :deep(.el-upload-list__item){max-width:100%}
+
 .task-submit-page {
   min-height: 100vh;
   margin: -20px;

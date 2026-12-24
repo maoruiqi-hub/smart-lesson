@@ -1,4 +1,6 @@
 <template>
+  <StudyMap v-if="isLearner" :key="$route.fullPath" detail/>
+  <template v-else>
   <div v-loading="loading" class="knowledge-point-page">
     <el-button @click="$router.back()" style="margin-bottom:12px">← 返回图谱</el-button>
     <el-result v-if="pageState === 'not_found'" icon="warning" title="知识点不存在" :sub-title="pageError || '请检查知识点编号是否正确。'">
@@ -22,13 +24,18 @@
       </el-descriptions>
     </el-card>
   </div>
+  </template>
 </template>
 <script setup>
+import StudyMap from '../student/study/StudyMap.vue'
+import {getCurrentUser as studyUser} from '../utils/authContext'
+const isLearner=studyUser().role==='student'
+
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { getCourseResources, getKnowledgeGraph, getKnowledgePointDetail, getKnowledgePointPrerequisites } from '../api'
 const route = useRoute(); const point = ref(null); const prerequisites = ref([]); const relatedPoints = ref([]); const resources = ref([]); const loading = ref(true); const pageState = ref('loading'); const pageError = ref('')
 const classifyError = message => /未分配|无权限|禁止|权限/.test(message || '') ? 'forbidden' : 'not_found'
 const loadPoint = async () => { loading.value = true; pageState.value = 'loading'; pageError.value = ''; point.value = null; try { const detail = await getKnowledgePointDetail(route.params.knowledgePointId); if (detail.data.code !== 200 || !detail.data.data) { pageError.value = detail.data.msg || '知识点不存在'; pageState.value = classifyError(pageError.value); return } point.value = detail.data.data; pageState.value = 'ready'; const [pre, graph, resource] = await Promise.all([getKnowledgePointPrerequisites(route.params.knowledgePointId), getKnowledgeGraph(point.value.courseCode), getCourseResources(point.value.courseCode, { knowledgePointId: point.value.knowledgePointId })]); if (pre.data.code === 200) prerequisites.value = pre.data.data || []; if (resource.data.code === 200) resources.value = resource.data.data || []; if (graph.data.code === 200) { const byId = Object.fromEntries((graph.data.data.nodes || []).map(item => [item.knowledgePointId, item])); relatedPoints.value = (graph.data.data.edges || []).filter(edge => edge.relationType === 'related' && (edge.fromKnowledgePointId === point.value.knowledgePointId || edge.toKnowledgePointId === point.value.knowledgePointId)).map(edge => byId[edge.fromKnowledgePointId === point.value.knowledgePointId ? edge.toKnowledgePointId : edge.fromKnowledgePointId]).filter(Boolean) } } catch (error) { pageError.value = error?.response?.data?.msg || '知识点加载失败，请稍后重试。'; pageState.value = error?.response?.status === 403 ? 'forbidden' : 'error' } finally { loading.value = false } }
-onMounted(loadPoint)
+onMounted(()=>{ if(!isLearner) return loadPoint() })
 </script>

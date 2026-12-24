@@ -1,4 +1,6 @@
 <template>
+  <ReviewList v-if="course" :key="$route.fullPath" :course="course"/>
+  <template v-else>
   <div class="wrong-book">
     <div class="page-head">
       <div>
@@ -115,9 +117,13 @@
       </el-table>
     </div>
   </div>
+  </template>
 </template>
 
 <script setup>
+import ReviewList from '../student/study/ReviewList.vue'
+const {course}=defineProps({course:String})
+
 import { getCurrentUser, getStudentId } from '../utils/authContext'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -204,7 +210,7 @@ function resetFilters() {
   loadWrongBook()
 }
 
-onMounted(loadWrongBook)
+onMounted(()=>{ if(!course) return loadWrongBook() })
 </script>
 
 <style scoped>

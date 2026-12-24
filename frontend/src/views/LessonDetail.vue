@@ -1,4 +1,6 @@
 <template>
+  <StudyPlayer v-if="isLearner" :key="$route.fullPath" />
+  <template v-else>
   <div>
     <el-button @click="$router.back()" style="margin-bottom:20px">← 返回</el-button>
     <div v-loading="loading" style="min-height:200px">
@@ -45,9 +47,14 @@
       <el-empty v-if="!lesson && !loading" description="课时不存在" />
     </div>
   </div>
+  </template>
 </template>
 
 <script setup>
+import StudyPlayer from '../student/study/StudyPlayer.vue'
+import {getCurrentUser as studyUser} from '../utils/authContext'
+const isLearner=studyUser().role==='student'
+
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { getLessonDetail, reportBehaviorLog } from '../api'
@@ -128,6 +135,8 @@ const onResourceOpen = () => {
 }
 
 onMounted(async () => {
+  if (isLearner) return
+
   try {
     const res = await getLessonDetail(route.params.lessonNo)
     if (res.data.code === 200) {
