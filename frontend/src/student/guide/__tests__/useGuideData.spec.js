@@ -98,6 +98,7 @@ describe('useGuideData', () => {
         code: 200,
         data: {
           recId: 'rec-1', status: 'ready', modelStatus: 'succeeded', source: 'llm',
+          version: { key: 'e12|v9|g1|f0' },
           rec: { recId: 'rec-1', kpId: '102', kpName: '列表切片', source: 'llm', modelStatus: 'succeeded', steps: [], reason: '模型建议' }
         }
       }
@@ -113,7 +114,7 @@ describe('useGuideData', () => {
     getGuideHome.mockResolvedValue(homeResponse())
     refreshGuide.mockResolvedValue({ data: { code: 200, data: { status: 'pending', recId: 'rec-1', focus: homeResponse().data.data.focus } } })
     getGuideRecommendation.mockResolvedValue({
-      data: { code: 200, data: { recId: 'rec-1', status: 'pending', modelStatus: 'pending' } }
+      data: { code: 200, data: { recId: 'rec-1', status: 'pending', modelStatus: 'pending', version: { key: 'e12|v9|g1|f0' } } }
     })
     const guide = useGuideData(ref('7701'), ref('1'), { pollIntervalMs: 1, pollTimeoutMs: 5 })
     await guide.loadHome()
@@ -121,6 +122,88 @@ describe('useGuideData', () => {
     await vi.waitFor(() => expect(guide.refreshTimedOut.value).toBe(true))
     expect(guide.home.value.focus.source).toBe('rule')
     expect(guide.home.value.focus.kpId).toBe('102')
+  })
+
+  it('loadHome 收到 pending 时自动开始轮询并更新为 AI 结果', async () => {
+    getGuideHome.mockResolvedValue(homeResponse({
+      focus: { recId: 'rec-1', kpId: '102', kpName: '列表切片', source: 'rule', modelStatus: 'pending', steps: [] }
+    }))
+    getGuideRecommendation.mockResolvedValue({
+      data: {
+        code: 200,
+        data: {
+          recId: 'rec-1', status: 'ready', modelStatus: 'succeeded', source: 'llm',
+          version: { key: 'e12|v9|g1|f0' },
+          rec: { recId: 'rec-1', kpId: '102', kpName: '列表切片', source: 'llm', modelStatus: 'succeeded', steps: [], reason: '模型建议' }
+        }
+      }
+    })
+    const guide = useGuideData(ref('7701'), ref('1'), { pollIntervalMs: 0, pollTimeoutMs: 100 })
+    await guide.loadHome()
+    await vi.waitFor(() => expect(guide.home.value.focus.source).toBe('llm'))
+    expect(getGuideRecommendation).toHaveBeenCalledWith('rec-1')
+    expect(refreshGuide).not.toHaveBeenCalled()
+  })
+
+  it('轮询返回的版本不匹配时不覆盖当前建议', async () => {
+    getGuideHome.mockResolvedValue(homeResponse({
+      focus: { recId: 'rec-1', kpId: '102', kpName: '列表切片', source: 'rule', modelStatus: 'pending', steps: [] }
+    }))
+    getGuideRecommendation.mockResolvedValue({
+      data: {
+        code: 200,
+        data: {
+          recId: 'rec-1', status: 'ready', modelStatus: 'succeeded', source: 'llm',
+          version: { key: 'e12|v9|g1|f1' },
+          rec: { recId: 'rec-1', kpId: '102', kpName: '列表切片', source: 'llm', modelStatus: 'succeeded', steps: [], reason: '模型建议' }
+        }
+      }
+    })
+    const guide = useGuideData(ref('7701'), ref('1'), { pollIntervalMs: 0, pollTimeoutMs: 100 })
+    await guide.loadHome()
+    await vi.waitFor(() => expect(getGuideRecommendation).toHaveBeenCalled())
+    await new Promise(r => setTimeout(r, 20))
+    expect(guide.home.value.focus.source).toBe('rule')
+    expect(guide.home.value.focus.modelStatus).toBe('pending')
+  })
+
+  it('轮询返回的 recId 不匹配时不覆盖当前建议', async () => {
+    getGuideHome.mockResolvedValue(homeResponse({
+      focus: { recId: 'rec-1', kpId: '102', kpName: '列表切片', source: 'rule', modelStatus: 'pending', steps: [] }
+    }))
+    getGuideRecommendation.mockResolvedValue({
+      data: {
+        code: 200,
+        data: {
+          recId: 'rec-other', status: 'ready', modelStatus: 'succeeded', source: 'llm',
+          version: { key: 'e12|v9|g1|f0' },
+          rec: { recId: 'rec-other', kpId: '102', kpName: '列表切片', source: 'llm', modelStatus: 'succeeded', steps: [], reason: '模型建议' }
+        }
+      }
+    })
+    const guide = useGuideData(ref('7701'), ref('1'), { pollIntervalMs: 0, pollTimeoutMs: 100 })
+    await guide.loadHome()
+    await vi.waitFor(() => expect(getGuideRecommendation).toHaveBeenCalled())
+    await new Promise(r => setTimeout(r, 20))
+    expect(guide.home.value.focus.source).toBe('rule')
+    expect(guide.home.value.focus.modelStatus).toBe('pending')
+  })
+
+  it('refresh 收到业务 409 时重新加载首页', async () => {
+    getGuideHome
+      .mockResolvedValueOnce(homeResponse())
+      .mockResolvedValueOnce(homeResponse({
+        focus: { recId: 'rec-2', kpId: '103', kpName: '列表推导式', source: 'rule', modelStatus: 'ready', steps: [] },
+        version: { key: 'e12|v9|g1|f1' }
+      }))
+    refreshGuide.mockResolvedValue({ data: { code: 409, msg: '数据版本已更新，请刷新页面后再试' } })
+    const guide = useGuideData(ref('7701'), ref('1'))
+    await guide.loadHome()
+    const out = await guide.refresh('s0')
+    expect(out).toBeNull()
+    expect(getGuideHome).toHaveBeenCalledTimes(2)
+    expect(guide.home.value.version.key).toBe('e12|v9|g1|f1')
+    expect(guide.refreshing.value).toBe(false)
   })
 
   it('反馈本地记录且不把失败当作成功', async () => {

@@ -88,6 +88,10 @@ export function useGuideData(studentNo, courseCode, options = {}) {
       home.value = { ...data, focus: normalizeFocus(data.focus) }
       homeError.value = ''
       refreshTimedOut.value = false
+      if (home.value.focus?.modelStatus === 'pending' && home.value.focus?.recId) {
+        // 不阻塞页面：后台轮询，6 秒超时保留规则建议
+        pollRecommendation(home.value.focus.recId, token, home.value.version?.key)
+      }
     } else {
       home.value = null
       homeError.value = extractErrorMessage(homeRes, '学习驾驶舱数据暂不可用')
@@ -124,8 +128,9 @@ export function useGuideData(studentNo, courseCode, options = {}) {
     }
   }
 
-  async function pollRecommendation(recId, homeToken) {
+  async function pollRecommendation(recId, homeToken, expectedVersion) {
     const pollToken = ++pollSeq
+    const versionKey = expectedVersion || home.value?.version?.key || ''
     const deadline = Date.now() + pollTimeoutMs
     while (!disposed && pollToken === pollSeq && homeToken === seq && Date.now() <= deadline) {
       await sleep(pollIntervalMs)
@@ -136,6 +141,11 @@ export function useGuideData(studentNo, courseCode, options = {}) {
         if (res?.data?.code === 200) {
           const payload = res.data.data || {}
           const rec = normalizeFocus(payload.rec || payload.focus)
+          if ((payload.recId || rec?.recId) !== recId) return
+          if (versionKey && payload.version?.key !== versionKey) return
+          if (home.value?.version?.key && home.value.version.key !== versionKey) return
+          if (home.value?.focus?.recId && home.value.focus.recId !== recId) return
+          if (rec?.recId && rec.recId !== recId) return
           if (rec) {
             rec.recId = rec.recId || recId
             updateFocus(rec)
@@ -167,12 +177,22 @@ export function useGuideData(studentNo, courseCode, options = {}) {
         if (data.focus) updateFocus(data.focus)
         if (data.status === 'pending' && data.recId) {
           // 不阻塞页面：后台轮询，6 秒超时保留规则建议
-          pollRecommendation(data.recId, homeToken)
+          pollRecommendation(data.recId, homeToken, data.version?.key || home.value.version?.key)
         }
         return data
       }
+      if (Number(res?.data?.code) === 409) {
+        refreshing.value = false
+        await loadHome()
+        return null
+      }
       return null
-    } catch {
+    } catch (error) {
+      if (error?.response?.status === 409 || Number(error?.response?.data?.code) === 409) {
+        refreshing.value = false
+        await loadHome()
+        return null
+      }
       return null
     } finally {
       if (!disposed && homeToken === seq) refreshing.value = false
