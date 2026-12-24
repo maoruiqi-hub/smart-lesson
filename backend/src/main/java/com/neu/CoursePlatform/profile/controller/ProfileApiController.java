@@ -159,11 +159,10 @@ public class ProfileApiController {
                                                 @RequestParam(name = "courseCode", required = false) String courseCode,
                                                 HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        Integer courseNo = parseInt(resolveCourseId(courseId, courseCode), "course_id");
-        if (studentNo == null || courseNo == null) return Result.fail("studentId 和 course_id 必须为数字");
+        String courseNo = resolveCourseId(courseId, courseCode);
+        if (courseNo == null || courseNo.isBlank()) return Result.fail("缺少课程编号");
         try {
-            return Result.ok(towerRunService.getOrCreateActiveRun(String.valueOf(studentNo), String.valueOf(courseNo)));
+            return Result.ok(towerRunService.getOrCreateActiveRun(studentId, courseNo));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
         }
@@ -176,11 +175,10 @@ public class ProfileApiController {
                                                         @RequestParam(defaultValue = "false") boolean force,
                                                         HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        Integer courseNo = parseInt(resolveCourseId(courseId, courseCode), "course_id");
-        if (studentNo == null || courseNo == null) return Result.fail("studentId 和 course_id 必须为数字");
+        String courseNo = resolveCourseId(courseId, courseCode);
+        if (courseNo == null || courseNo.isBlank()) return Result.fail("缺少课程编号");
         try {
-            return Result.ok(towerRunService.generateRun(String.valueOf(studentNo), String.valueOf(courseNo), force));
+            return Result.ok(towerRunService.generateRun(studentId, courseNo, force));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
         }
@@ -192,10 +190,8 @@ public class ProfileApiController {
                                                  @PathVariable String nodeId,
                                                  HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        if (studentNo == null) return Result.fail("studentId 必须为数字");
         try {
-            return Result.ok(towerRunService.getNode(String.valueOf(studentNo), runId, nodeId));
+            return Result.ok(towerRunService.getNode(studentId, runId, nodeId));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
         }
@@ -207,10 +203,8 @@ public class ProfileApiController {
                                                       @PathVariable String nodeId,
                                                       HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        if (studentNo == null) return Result.fail("studentId 必须为数字");
         try {
-            return Result.ok(towerRunService.enterNode(String.valueOf(studentNo), runId, nodeId));
+            return Result.ok(towerRunService.enterNode(studentId, runId, nodeId));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
         }
@@ -223,10 +217,8 @@ public class ProfileApiController {
                                                          @RequestBody Map<String, Object> body,
                                                          HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        if (studentNo == null) return Result.fail("studentId 必须为数字");
         try {
-            return Result.ok(towerRunService.completeNode(String.valueOf(studentNo), runId, nodeId, body));
+            return Result.ok(towerRunService.completeNode(studentId, runId, nodeId, body));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
         }
@@ -239,10 +231,8 @@ public class ProfileApiController {
                                                          @RequestBody Map<String, Object> body,
                                                          HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        if (studentNo == null) return Result.fail("studentId 必须为数字");
         try {
-            return Result.ok(towerRunService.diagnoseNode(String.valueOf(studentNo), runId, nodeId, body));
+            return Result.ok(towerRunService.diagnoseNode(studentId, runId, nodeId, body));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
         }
@@ -254,10 +244,8 @@ public class ProfileApiController {
                                                         @PathVariable String nodeId,
                                                         HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        if (studentNo == null) return Result.fail("studentId 必须为数字");
         try {
-            return Result.ok(towerGrowthService.getNodeOptions(String.valueOf(studentNo), runId, nodeId));
+            return Result.ok(towerGrowthService.getNodeOptions(studentId, runId, nodeId));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
         }
@@ -271,10 +259,8 @@ public class ProfileApiController {
                                                              @RequestBody Map<String, Object> body,
                                                              HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        if (studentNo == null) return Result.fail("studentId 必须为数字");
         try {
-            return Result.ok(towerGrowthService.chooseNodeOption(String.valueOf(studentNo), runId, nodeId,
+            return Result.ok(towerGrowthService.chooseNodeOption(studentId, runId, nodeId,
                     optionId, body == null ? null : String.valueOf(body.getOrDefault("actionId", ""))));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
@@ -286,10 +272,8 @@ public class ProfileApiController {
                                                             @PathVariable String runId,
                                                             HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        if (studentNo == null) return Result.fail("studentId 必须为数字");
         try {
-            return Result.ok(towerGrowthService.getInventory(String.valueOf(studentNo), runId));
+            return Result.ok(towerGrowthService.getInventory(studentId, runId));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
         }
@@ -303,10 +287,8 @@ public class ProfileApiController {
                                                          @RequestBody Map<String, Object> body,
                                                          HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        if (studentNo == null) return Result.fail("studentId 必须为数字");
         try {
-            return Result.ok(towerGrowthService.useInventoryItem(String.valueOf(studentNo), runId, nodeId,
+            return Result.ok(towerGrowthService.useInventoryItem(studentId, runId, nodeId,
                     itemCode, body == null ? null : String.valueOf(body.getOrDefault("actionId", ""))));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
@@ -318,10 +300,8 @@ public class ProfileApiController {
                                                           @PathVariable String evaluationId,
                                                           HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        if (studentNo == null) return Result.fail("studentId 必须为数字");
         try {
-            return Result.ok(towerRunService.getAttemptReport(String.valueOf(studentNo), evaluationId));
+            return Result.ok(towerRunService.getAttemptReport(studentId, evaluationId));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
         }
@@ -334,10 +314,8 @@ public class ProfileApiController {
                                                          @RequestParam(defaultValue = "battle") String mode,
                                                          HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        if (studentNo == null) return Result.fail("studentId 蹇呴』涓烘暟瀛?");
         try {
-            return Result.ok(towerQuestionPackService.getOrCreateQuestionPack(String.valueOf(studentNo), runId, nodeId, mode));
+            return Result.ok(towerQuestionPackService.getOrCreateQuestionPack(studentId, runId, nodeId, mode));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
         }
@@ -350,10 +328,8 @@ public class ProfileApiController {
                                                                    @RequestParam(defaultValue = "battle") String mode,
                                                                    HttpSession session) {
         if (!canAccessStudent(studentId, session)) return Result.fail("无权限");
-        Integer studentNo = parseInt(studentId, "studentId");
-        if (studentNo == null) return Result.fail("studentId 蹇呴』涓烘暟瀛?");
         try {
-            return Result.ok(towerQuestionPackService.regenerateQuestionPack(String.valueOf(studentNo), runId, nodeId, mode));
+            return Result.ok(towerQuestionPackService.regenerateQuestionPack(studentId, runId, nodeId, mode));
         } catch (RuntimeException e) {
             return Result.fail(e.getMessage());
         }

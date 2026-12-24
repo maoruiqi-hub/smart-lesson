@@ -1,7 +1,7 @@
 <template>
   <section class="game-hud" :class="{ compact }" aria-label="学生游戏状态">
     <div class="hud-brand">
-      <button class="avatar-mark" type="button" aria-label="打开数据统计中心" @click="openDataCenter">
+      <button class="avatar-mark" type="button" aria-label="查看成长档案" @click="openDataCenter">
         <img class="avatar-image" :src="characterSprites.playerKnightAvatar" alt="" />
       </button>
       <div class="brand-copy">
@@ -92,9 +92,9 @@ const levelName = computed(() => {
 })
 
 const openDataCenter = () => {
-  const courseId = localStorage.getItem('courseId') || ''
+  const courseId = router.currentRoute.value.query.courseId || localStorage.getItem('courseId') || ''
   if (!courseId) return
-  router.push({ path: '/data-center', query: { courseId, courseName: displayCourseName.value } })
+  router.push({ name: 'DataCenter', query: { courseId, tab: 'ability' } })
 }
 </script>
 

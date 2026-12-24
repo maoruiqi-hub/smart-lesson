@@ -45,6 +45,7 @@ public class StudentController {
         if (req == null) return Result.fail("账号或密码错误");
         Student student = studentService.login(req.getUsername(), req.getPassword());
         if (student == null) return Result.fail("账号或密码错误");
+        session.removeAttribute("teacher");
         session.setAttribute("student", sessionStudent(student));
         return Result.ok(LoginResponse.fromStudent(student));
     }

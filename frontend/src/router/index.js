@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { destination, oldPages, oldRooms } from '../student/tower/navigation'
 import MainLayout from '../views/MainLayout.vue'
-import { getCourseId } from '../utils/authContext'
+import { clearCourse, getStudentId, getCurrentUser, getCourseId } from '../utils/authContext'
 import { VISUAL_MODE } from '../utils/visualMode'
 
 const learningMeta = { requiresAuth: true, visualMode: VISUAL_MODE.LEARNING }
@@ -15,7 +16,7 @@ const routes = [
     component: MainLayout,
     children: [
       { path: 'dashboard', name: 'Dashboard', meta: learningMeta, component: () => import('../views/Dashboard.vue') },
-      { path: 'tower-map', name: 'TowerMap', meta: gameMeta, component: () => import('../views/TowerMap.vue') },
+      { path: 'tower-map', name: 'TowerMap', meta: gameMeta, component: () => import('../student/tower/TowerEntry.vue') },
       { path: 'data-center', name: 'DataCenter', meta: { ...gameMeta, roles: ['student'] }, component: () => import('../views/DataCenter.vue') },
       { path: 'floor/:kpId', name: 'FloorView', meta: { ...gameMeta, roles: ['student'] }, component: () => import('../views/FloorView.vue') },
       { path: 'courses', name: 'CourseList', meta: gameMeta, component: () => import('../views/CourseList.vue') },
@@ -50,38 +51,27 @@ const router = createRouter({
   routes
 })
 
-const studentRoomRedirects = {
-  '/dashboard': 'start',
-  '/stats': 'event',
-  '/profile': 'rest',
-  '/wrong-book': 'shop',
-  '/progress': 'progress',
-  '/learning-analysis': 'event'
-}
-
-router.beforeEach(to => {
-  let user = {}
-  try { user = JSON.parse(localStorage.getItem('user') || '{}') || {} } catch { user = {} }
+export function entryGuard(to) {
+  const user = getCurrentUser()
   if (to.meta.requiresAuth && !user.role) return { path: '/login', query: { redirect: to.fullPath } }
-  if (to.meta.roles?.length && !to.meta.roles.includes(user.role)) {
-    return user.role ? '/dashboard' : { path: '/login', query: { redirect: to.fullPath } }
+  if (to.meta.roles && !to.meta.roles.includes(user.role)) return '/dashboard'
+  if (user.role !== 'student' || !to.meta.requiresAuth) return true
+  const owner = localStorage.getItem('courseStudentNo')
+  if (owner && owner !== getStudentId(user)) clearCourse()
+  const courseId = getCourseId(to)
+  const action = oldPages.get(to.path) || (to.name === 'TowerMap' && oldRooms.get(to.query.room))
+  if (action) {
+    if (!courseId) return { name: 'CourseList', query: { redirect: to.fullPath } }
+    return destination(action, { ...to.query, courseId })
   }
-  const requiresCourse = user.role === 'student' &&
-    ['/tower-map', '/data-center', '/profile', '/progress', '/stats', '/wrong-book', '/learning-analysis'].includes(to.path) ||
-    (user.role === 'student' && to.path.startsWith('/floor/'))
-  if (requiresCourse && !getCourseId(to, { required: true })) {
-    return { path: '/courses', query: { redirect: to.fullPath } }
+  if (['TowerMap','FloorView','DataCenter'].includes(to.name) && !courseId) {
+    return { name: 'CourseList', query: { redirect: to.fullPath } }
   }
-  if (user.role !== 'student') return true
-
-  const room = studentRoomRedirects[to.path]
-  if (room) {
-    return {
-      path: '/tower-map',
-      query: { room }
-    }
+  if (to.name === 'FloorView' && (!to.query.runId || !to.query.nodeId || !to.query.evaluationId)) {
+    return destination('map', { ...to.query, courseId, kpId: to.params.kpId })
   }
   return true
-})
+}
 
+router.beforeEach(entryGuard)
 export default router

@@ -57,6 +57,8 @@ import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { searchCourse, studentLogin, teacherLogin } from '../api'
+import { clearCourse, rememberCourse, getStudentId } from '../utils/authContext'
+import { resolveLink, explicitCourse, destination } from '../student/tower/navigation'
 import { validateLoginForm } from '../utils/authFormValidation'
 
 const router = useRouter()
@@ -83,34 +85,32 @@ const handleLogin = async () => {
   if (!validation.valid) return
   loginPending.value = true
   try {
-    const api = loginType.value === 'student' ? studentLogin : teacherLogin
+    const role = loginType.value
+    const api = role === 'student' ? studentLogin : teacherLogin
     const res = await api(validation.normalized)
     if (res.data.code === 200) {
       const user = res.data.data
-      user.role = loginType.value === 'student' ? 'student' : (res.data.data.role || 'teacher')
+      user.role = role === 'student' ? 'student' : (res.data.data.role || 'teacher')
       localStorage.setItem('user', JSON.stringify(user))
       ElMessage.success('登录成功')
-      const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-      const safeRedirect = redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : ''
-      if (user.role === 'student' && (!safeRedirect || safeRedirect === '/tower-map')) {
-        const coursesRes = await searchCourse('')
-        const courses = coursesRes.data.code === 200 ? coursesRes.data.data || [] : []
-        const activeCourse = courses.find(course =>
-          String(course.courseCode) === String(localStorage.getItem('courseId') || '') &&
-          String(localStorage.getItem('courseStudentNo') || '') === String(user.studentNo || '')
-        )
-        if (activeCourse) {
-          localStorage.setItem('courseId', String(activeCourse.courseCode))
-          localStorage.setItem('courseName', activeCourse.courseName || '')
-          router.push('/tower-map')
-        } else {
-          localStorage.removeItem('courseId')
-          localStorage.removeItem('courseName')
-          router.push('/courses?redirect=/tower-map')
-        }
-      } else {
-        router.push(safeRedirect || (user.role === 'student' ? '/tower-map' : '/dashboard'))
+      const link = resolveLink(router, route.query.redirect, user.role)
+      if (user.role !== 'student') {
+        clearCourse()
+        return await router.replace(link?.fullPath || '/dashboard')
       }
+      if (localStorage.getItem('courseStudentNo') !== getStudentId(user)) clearCourse()
+      const requested = explicitCourse(link) || localStorage.getItem('courseId')
+      const response = await searchCourse('').catch(() => null)
+      if (!response || response.data.code !== 200) ElMessage.warning('课程列表加载失败，请重新查询')
+      const courses = response?.data.code === 200 ? response.data.data || [] : []
+      const course = courses.find(c => String(c.courseCode) === requested) ||
+        (!requested && courses.length === 1 ? courses[0] : null)
+      if (!course || link?.name === 'CourseList') {
+        clearCourse()
+        return await router.replace({ name: 'CourseList', query: link && link.name !== 'CourseList' ? { redirect: link.fullPath } : {} })
+      }
+      rememberCourse(course, user)
+      await router.replace(link?.fullPath || destination('home', { courseId: course.courseCode }))
     } else {
       ElMessage.error(res.data.msg || '登录失败')
     }

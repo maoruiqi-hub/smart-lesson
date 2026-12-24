@@ -1,9 +1,15 @@
 <template>
   <main v-if="isStudent" :class="['student-page-shell', `student-${visualMode}-shell`]">
+    <nav v-if="route.name !== 'FloorView'" class="student-nav" aria-label="学习导航">
+      <router-link v-for="[action,label] in links" :key="action" :to="destination(action,{courseId})">{{ label }}</router-link>
+      <router-link :to="{name:'CourseList'}">{{ courseName || '选课' }}</router-link>
+      <router-link :to="destination('ability',{courseId})">{{ user.name || '成长档案' }}</router-link>
+      <button @click="logout">退出</button>
+    </nav>
     <div v-if="visualMode === VISUAL_MODE.LEARNING" class="student-learning-content">
-      <router-view />
+      <router-view :key="route.fullPath" />
     </div>
-    <router-view v-else />
+    <router-view v-else :key="route.fullPath" />
   </main>
 
   <el-container v-else>
@@ -51,7 +57,9 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { DataAnalysis, DocumentChecked, HomeFilled, Reading, Setting, TrendCharts, User } from '@element-plus/icons-vue'
-import { getCurrentUser } from '../utils/authContext'
+import { destination } from '../student/tower/navigation'
+import { logout as endSession } from '../student/tower/api'
+import { getCourseId, getCurrentUser } from '../utils/authContext'
 import { resolveVisualMode, VISUAL_MODE } from '../utils/visualMode'
 
 const route = useRoute()
@@ -62,10 +70,12 @@ const isStudent = computed(() => user.role === 'student')
 const visualMode = computed(() => resolveVisualMode(route.meta.visualMode))
 const userRoleLabel = computed(() => isAdmin.value ? '管理员' : user.role === 'student' ? '学生' : '教师')
 
-const logout = () => {
-  localStorage.removeItem('user')
-  ElMessage.success('已退出')
-  router.push('/login')
+const links = [['home','营地'],['map','塔图'],['graph','知识地图'],['tasks','委托'],['resources','资源'],['mistakes','错题']]
+const courseId = computed(() => getCourseId(route))
+const courseName = computed(() => courseId.value === localStorage.getItem('courseId') ? localStorage.getItem('courseName') : courseId.value)
+const logout = async () => {
+  try { await endSession(router) }
+  catch { ElMessage.error('退出失败，请检查网络后重试') }
 }
 </script>
 
@@ -84,6 +94,10 @@ const logout = () => {
 .aside { background:#fff; border-right:1px solid #e6e6e6; min-height:calc(100vh - 60px); }
 .main-view { background:#f5f7fb; min-height:calc(100vh - 60px); }
 
+.student-nav { display:flex; align-items:center; gap:16px; padding:10px 18px; background:white; overflow:auto; white-space:nowrap; position:sticky; top:0; z-index:30; }
+.student-nav a,.student-nav button { color:#245472; font:inherit; text-decoration:none; padding:6px; border:0; background:none; cursor:pointer }
+.student-nav a:nth-child(7) { margin-left:auto }
+.student-nav .router-link-exact-active { color:#0079b4; font-weight:700 }
 .student-page-shell {
   min-height: 100vh;
 }

@@ -332,12 +332,14 @@ public class TowerGrowthServiceImpl implements TowerGrowthService {
 
     private StudentTowerRun lockOwnedRun(String studentNo, String runId) {
         StudentTowerRun run = runMapper.selectForUpdate(runId);
+        if (run != null && "t62".equals(run.getRouteSource())) throw new IllegalStateException("请使用新版试炼入口");
         if (run == null || !studentNo.equals(run.getStudentNo())) throw new IllegalArgumentException("爬塔路线不存在");
         return run;
     }
 
     private StudentTowerRun requireOwnedRun(String studentNo, String runId) {
         StudentTowerRun run = runMapper.selectById(runId);
+        if (run != null && "t62".equals(run.getRouteSource())) throw new IllegalStateException("请使用新版试炼入口");
         if (run == null || !studentNo.equals(run.getStudentNo())) throw new IllegalArgumentException("爬塔路线不存在");
         return run;
     }

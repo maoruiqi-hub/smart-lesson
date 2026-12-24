@@ -3,8 +3,8 @@
     <div class="tower-select-shell">
       <header class="select-header">
         <p class="kicker">HIGH TOWER · 副本选择</p>
-        <h1>选择你要爬的高塔</h1>
-        <p class="select-copy">每一座高塔都是一个学习副本。选择一门课程，进入塔地图，开始你的学习冒险。</p>
+        <h1>选择课程</h1>
+        <p class="select-copy">选择课程进入营地，继续学习或查看试炼进度。</p>
       </header>
 
       <div class="toolbar">
@@ -31,7 +31,7 @@
                 <span>{{ c.credits }} 学分</span>
                 <span>{{ c.lessonCount }} 课时</span>
               </div>
-              <el-button class="tower-entry-button" @click.stop="selectCourse(c, '/tower-map')">进入塔地图</el-button>
+              <el-button class="tower-entry-button" @click.stop="selectCourse(c)">进入课程</el-button>
             </div>
           </article>
         </div>
@@ -95,7 +95,8 @@ import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { searchCourse } from '../api'
 import { ElMessage } from 'element-plus'
-import { getCurrentUser } from '../utils/authContext'
+import { resolveLink, explicitCourse, destination } from '../student/tower/navigation'
+import { rememberCourse, getCurrentUser } from '../utils/authContext'
 import { gameBackgrounds, referenceTokenIcons } from '../data/gameAssetManifest'
 
 const keyword = ref('')
@@ -111,11 +112,14 @@ const pageStyle = computed(() => ({
 }))
 
 const selectCourse = (course, explicitTarget = '') => {
-  localStorage.setItem('courseId', String(course.courseCode))
-  localStorage.setItem('courseName', course.courseName || '')
-  if (user.studentNo) localStorage.setItem('courseStudentNo', String(user.studentNo))
-  const target = explicitTarget || (isStudent.value ? '/tower-map' : (route.query.redirect === '/tower-map' ? '/tower-map' : `/course/${course.courseCode}`))
-  router.push(target)
+  rememberCourse(course, user)
+  const courseId = String(course.courseCode)
+  if (!isStudent.value) return router.push(explicitTarget || '/course/' + courseId)
+  const link = resolveLink(router, route.query.redirect, user.role)
+  if (!explicitTarget && link && link.name !== 'CourseList' && (!explicitCourse(link) || explicitCourse(link) === courseId)) {
+    return router.push(link.fullPath)
+  }
+  router.push(destination(explicitTarget ? 'map' : 'home', { courseId }))
 }
 
 const resolveCoverUrl = (url) => {
