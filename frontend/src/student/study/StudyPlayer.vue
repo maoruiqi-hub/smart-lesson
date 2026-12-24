@@ -245,13 +245,13 @@ iframe {
   height: 64vh;
 }
 video {
-  background: #152624;
+  background: #19100e;
   aspect-ratio: 16/9;
 }
 .time-rail {
   margin: 6px 0 11px;
   height: 10px;
-  background: #dce3d7;
+  background: #e5d4b2;
   border-radius: 4px;
   position: relative;
 }
@@ -269,7 +269,7 @@ video {
   height: 20px;
   width: 4px;
   transform: translateX(-2px);
-  background: #0c554d;
+  background: #763312;
   border-radius: 3px;
   pointer-events: none;
 }

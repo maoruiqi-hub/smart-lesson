@@ -142,7 +142,8 @@ onMounted(load)
   display: grid;
   place-items: center;
   color: #fff9e4;
-  background: linear-gradient(#07362d33, #072b2d5c), url('./valley.webp') center 26% / cover;
+  background: linear-gradient(#24100922, #190c0861),
+    url('../../assets/game/backgrounds/generated/bg-treasure-library-vault.jpg') center 48% / cover;
 }
 .supply .cover.lesson {
   background-position: center 90%;
@@ -160,13 +161,13 @@ onMounted(load)
   width: 64px;
   height: 64px;
   stroke-width: 1.35;
-  filter: drop-shadow(0 2px 5px #082c23);
+  filter: drop-shadow(0 2px 5px #201006);
 }
 .cover span,
 .cover small {
   font-size: 12px;
   position: absolute;
-  background: #102e2bd9;
+  background: #2c170fd9;
   padding: 4px 10px;
   border-radius: 6px;
   color: #fff8ec;

@@ -15,15 +15,69 @@ export async function unwrap(request) {
     throw e
   }
 }
-export const snapshot = (courseCode) => unwrap(api.get(url + '/study', { params: { courseCode } }))
-export const taskList = (courseCode) => unwrap(api.get(url + '/study/tasks', { params: { courseCode } }))
-export const taskDetail = (no) => unwrap(api.get(url + '/study/tasks/' + part(no)))
+// Older servers and interrupted aggregates can omit entire collections. Check
+// required identifiers before rendering links and keep optional sections usable.
+const list = (value) => (Array.isArray(value) ? value.filter((row) => row != null) : [])
+const ids = (value) => list(value).map(String)
+function requireRows(value, key) {
+  if (!Array.isArray(value) || value.some((row) => key && (row?.[key] == null || row[key] === '')))
+    throw new Error('学习数据格式不完整，请确认前后端均使用 B 分支的同一版本，再重新加载。')
+  return list(value)
+}
+function taskRow(task) {
+  return { ...task, taskNo: String(task.taskNo), records: list(task.records), kpIds: ids(task.kpIds) }
+}
+export function readMap(data) {
+  const nodes = requireRows(data?.nodes, 'kpId').map((node) => ({
+    ...node,
+    kpId: String(node.kpId),
+    name: String(node.name || '未命名知识点'),
+    state: Object.hasOwn(states, node.state) ? node.state : 'unknown',
+  }))
+  const edges = list(data.edges).map((edge) => ({
+    ...edge,
+    from: String(edge.from),
+    to: String(edge.to),
+  }))
+  return { nodes, edges }
+}
+export async function snapshot(courseCode) {
+  const data = await unwrap(api.get(url + '/study', { params: { courseCode } }))
+  const unavailable = list(data?.unavailable)
+  const collection = (field, key) => {
+    if (Array.isArray(data?.[field])) return requireRows(data[field], key)
+    if (!unavailable.includes(field)) unavailable.push(field)
+    return []
+  }
+  const map = unavailable.includes('graph') ? { nodes: [], edges: [] } : readMap(data)
+  return {
+    ...data,
+    ...map,
+    unavailable,
+    tasks: collection('tasks', 'taskNo').map(taskRow),
+    resources: collection('resources', 'id').map((item) => ({
+      ...item,
+      id: String(item.id),
+      kpIds: ids(item.kpIds),
+      segments: list(item.segments),
+    })),
+    behavior: list(data.behavior),
+  }
+}
+export async function taskList(courseCode) {
+  const tasks = await unwrap(api.get(url + '/study/tasks', { params: { courseCode } }))
+  return requireRows(tasks, 'taskNo').map(taskRow)
+}
+export async function taskDetail(no) {
+  const task = await unwrap(api.get(url + '/study/tasks/' + part(no)))
+  return taskRow(requireRows([task], 'taskNo')[0])
+}
 export const quizPaper = (no) => unwrap(api.get(url + '/study/tasks/' + part(no) + '/questions'))
-export const practiceErrors = (courseCode) =>
-  unwrap(api.get(url + '/study/mistakes', { params: { courseCode } }))
+export const practiceErrors = async (courseCode) =>
+  requireRows(await unwrap(api.get(url + '/study/mistakes', { params: { courseCode } })))
 export const startDrill = (body) => unwrap(api.post(url + '/drills', body))
 export const submitDrill = (id, body) => unwrap(api.post(url + '/drills/' + part(id) + '/submit', body))
-export const recent = (params) => unwrap(api.get(url + '/drills/recent', { params }))
+export const recent = async (params) => requireRows(await unwrap(api.get(url + '/drills/recent', { params })))
 export const logBatch = (body) => unwrap(api.post(url + '/study/events/batch', body, { timeout: 8000 }))
 export const latestRun = (course) =>
   unwrap(

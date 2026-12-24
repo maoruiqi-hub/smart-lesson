@@ -4,7 +4,11 @@ import com.neu.CoursePlatform.common.Auth;
 import com.neu.CoursePlatform.common.Result;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.ContextRefreshedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.BadSqlGrammarException;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 import static com.neu.CoursePlatform.student.study.StudySupport.*;
@@ -38,9 +42,33 @@ public class StudyController {
         return problem(new Problem(400,ex.getMessage()));
     }
 
+    @ExceptionHandler(BadSqlGrammarException.class)
+    ResponseEntity<Result<?>> missingSchema(BadSqlGrammarException ex) {
+        String state = ex.getSQLException().getSQLState();
+        if (("42P01".equals(state) || "42S02".equals(state)) &&
+                ex.getSql() != null && ex.getSql().contains("t62_")) {
+            return problem(new Problem(503, "学习中心数据表未初始化，请联系管理员执行 migration-t62-b.sql 后重试。"));
+        }
+        throw ex;
+    }
+
+    // A owns this read-only endpoint. Never use the older get-or-create route to probe for a run.
+    private volatile boolean towerLookupAvailable;
+
+    @EventListener
+    void detectTowerRoutes(ContextRefreshedEvent event) {
+        var context = event.getApplicationContext();
+        if (!context.containsBean("requestMappingHandlerMapping")) return;
+        var routes = context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
+        towerLookupAvailable = routes.getHandlerMethods().keySet().stream()
+                .flatMap(mapping -> mapping.getPatternValues().stream())
+                .anyMatch(path -> path.endsWith("/tower-run/latest"));
+    }
+
     @GetMapping("/study")
     public Result<?> study(HttpSession session,@RequestParam String courseCode) {
-        return Result.ok(service.snapshot(student(session),courseCode));
+        var snapshot = service.snapshot(student(session),courseCode);
+        return Result.ok(snapshot.put("towerLookupAvailable", towerLookupAvailable));
     }
     @GetMapping("/study/tasks")
     public Result<?> list(HttpSession session,@RequestParam String courseCode) {

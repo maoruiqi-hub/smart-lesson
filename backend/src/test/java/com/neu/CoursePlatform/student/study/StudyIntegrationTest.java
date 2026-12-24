@@ -88,6 +88,32 @@ class StudyIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].answer").doesNotExist());
     }
 
+    @Test void webSnapshotAdvertisesOnlyAvailableTowerRoutes() throws Exception {
+        mvc.perform(get("/api/student/study?courseCode=1").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.towerLookupAvailable").isBoolean());
+    }
+
+    @Test void reportsMissingMigrationWithoutExposingSql() {
+        var error = new org.springframework.jdbc.BadSqlGrammarException("query",
+                "select * from t62_study_completion", new java.sql.SQLException("test", "42P01"));
+        var reply = controller.missingSchema(error);
+        assertEquals(503, reply.getStatusCode().value());
+        assertTrue(reply.getBody().getMsg().contains("migration-t62-b.sql"));
+        var other = new org.springframework.jdbc.BadSqlGrammarException("query",
+                "select * from course", new java.sql.SQLException("test", "42P01"));
+        assertThrows(org.springframework.jdbc.BadSqlGrammarException.class, () -> controller.missingSchema(other));
+    }
+
+    @Autowired StudyController controller;
+
+    @Test void optInMigrationCanRunTwiceWithoutReplacingCourseOrBindings() throws Exception {
+        var migrate = new StudyConfiguration().initializeStudyTables(db.getDataSource());
+        migrate.run(null);
+        migrate.run(null);
+        assertEquals(2, db.queryForObject("select count(*) from t62_study_binding where course_code='1'", Integer.class));
+        assertEquals(4, study.apply("7701","1").path("tasks").size());
+    }
+
     @Test void emptyQuizAndInvalidAttachmentDoNotSpendAttempts() throws Exception {
         teacherUpdate("delete from task_question where task_no='501'");
         mvc.perform(get("/api/student/study/tasks/501/questions").session(session))

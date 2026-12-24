@@ -2,7 +2,7 @@
   <div class="study">
     <header class="trail-bar">
       <div class="trail-width">
-        <div class="trail-brand"><Icon name="compass" />学习向导</div>
+        <div class="trail-brand"><Icon name="compass" />学习中心</div>
         <nav v-if="code" aria-label="学习导航">
           <router-link v-for="item in links" :key="item.label" :class="{ active: item.active }" :to="item.to">
             <Icon :name="item.icon" />{{ item.label }}

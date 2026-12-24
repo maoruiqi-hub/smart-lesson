@@ -59,14 +59,17 @@
         </div>
       </section>
 
+      <TowerStudyEntry v-if="courseId" :course="courseId" :run="towerRun" :node="selectedNode" />
+      <button class="activity-challenge" type="button" aria-label="打开活动挑战，完成老师布置的作业" @click="showAssignments = true">
+        <span class="activity-challenge-icon">
+          <img :src="referenceTokenIcons.magicOrb" alt="" />
+        </span>
+        <strong>活动挑战</strong>
+        <small>完成作业</small>
+      </button>
+      <ActivityTasks :visible="showAssignments" :course="courseId" @close="showAssignments = false" />
+
       <aside class="node-panel" aria-label="节点详情">
-        <button class="activity-challenge" type="button" aria-label="打开活动挑战，完成老师布置的作业" @click="openActivityChallenges">
-          <span class="activity-challenge-icon">
-            <img :src="referenceTokenIcons.magicOrb" alt="" />
-          </span>
-          <strong>活动挑战</strong>
-          <small>完成作业</small>
-        </button>
         <section class="panel-card primary">
           <p class="kicker">下一步选择</p>
           <h2>{{ previewTitle }}</h2>
@@ -160,14 +163,17 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Aim, Refresh, SwitchButton } from '@element-plus/icons-vue'
+import TowerStudyEntry from '../student/study/TowerStudyEntry.vue'
+import ActivityTasks from '../student/study/ActivityTasks.vue'
 import GameHud from '../components/GameHud.vue'
 import { gameBackgrounds, mapLegendIcons, referenceTokenIcons } from '../data/gameAssetManifest'
-import { chooseTowerNodeOption, enterTowerNode, getKnowledgeMastery, getLeaderboard, getStudentProfile, getTowerNodeOptions, getTowerRun, useTowerInventory } from '../api'
+import { chooseTowerNodeOption, enterTowerNode, getCourseByCode, getKnowledgeMastery, getLeaderboard, getStudentProfile, getTowerNodeOptions, getTowerRun, useTowerInventory } from '../api'
 
 const route = useRoute()
 const router = useRouter()
 const user = getCurrentUser()
 
+const showAssignments = ref(false)
 const loading = ref(false)
 const mapError = ref('')
 const profile = ref({})
@@ -197,7 +203,8 @@ const studentId = computed(() =>
 const courseId = computed(() =>
   getCourseId(route)
 )
-const courseName = computed(() => normalizeCourseName(route.query.courseName || localStorage.getItem('courseName') || 'Python 程序设计'))
+const loadedCourseName = ref('')
+const courseName = computed(() => normalizeCourseName(loadedCourseName.value || route.query.courseName || localStorage.getItem('courseName') || 'Python 程序设计'))
 
 const normalizeStatus = (floor, index) => {
   const raw = String(floor.floorStatus || floor.floor_status || floor.status || '').toLowerCase()
@@ -471,19 +478,23 @@ const loadData = async () => {
   loading.value = true
   mapError.value = ''
   try {
-    const [profileRes, mapRes, rankRes, masteryRes] = await Promise.allSettled([
+    const [profileRes, mapRes, rankRes, masteryRes, courseRes] = await Promise.allSettled([
       getStudentProfile(studentId.value, courseId.value),
       getTowerRun(studentId.value, courseId.value),
       getLeaderboard(courseId.value, 'progress'),
-      getKnowledgeMastery(studentId.value, courseId.value)
+      getKnowledgeMastery(studentId.value, courseId.value),
+      getCourseByCode(courseId.value)
     ])
+    if (courseRes.status === 'fulfilled' && courseRes.value.data.code === 200) {
+      loadedCourseName.value = courseRes.value.data.data?.courseName || ''
+    }
 
     if (profileRes.status === 'fulfilled' && profileRes.value.data.code === 200) {
       profile.value = pickProfile(profileRes.value.data.data)
     }
     if (masteryRes.status === 'fulfilled' && masteryRes.value.data.code === 200) {
       const map = {}
-      ;(masteryRes.value.data.data || []).forEach(item => {
+      ;(Array.isArray(masteryRes.value.data.data) ? masteryRes.value.data.data : []).forEach(item => {
         const id = item.knowledgePointId || item.knowledge_point_id
         const score = item.masteryScore ?? item.mastery_score ?? item.score
         if (id && score !== null && score !== undefined) map[String(id)] = Math.round(Number(score))
@@ -494,7 +505,7 @@ const loadData = async () => {
     }
     if (mapRes.status === 'fulfilled' && mapRes.value.data.code === 200) {
       towerRun.value = mapRes.value.data.data || null
-      floors.value = towerRun.value?.nodes || []
+      floors.value = Array.isArray(towerRun.value?.nodes) ? towerRun.value.nodes : []
       if (!floors.value.length) mapError.value = '当前课程尚未生成可用路线'
     } else {
       towerRun.value = null
@@ -507,7 +518,11 @@ const loadData = async () => {
       leaderboard.value = rankRes.value.data.data || []
     }
 
+    const previous = route.query.runId === towerRun.value?.runId
+      ? allVisualNodes.value.find(n => n.nodeId === route.query.nodeId && n.status !== 'locked')
+      : null
     selectedNode.value =
+      previous ||
       allVisualNodes.value.find(node => ['available', 'weak'].includes(node.status)) ||
       allVisualNodes.value.find(node => node.status === 'cleared') ||
       allVisualNodes.value[0] ||
@@ -532,13 +547,6 @@ const handleNodeClick = node => {
   }
   selectedNode.value = node
   enterSelected()
-}
-
-const openActivityChallenges = () => {
-  router.push({
-    path: `/task/${courseId.value}`,
-    query: { courseName: courseName.value }
-  })
 }
 
 const enterSelected = async () => {
@@ -810,8 +818,8 @@ onMounted(async () => {
 .activity-challenge {
   position: absolute;
   z-index: 4;
-  top: 50%;
-  right: calc(50vw + min(21.5vw, 310px) - 12px);
+  top: 264px;
+  left: clamp(16px, 2vw, 36px);
   display: grid;
   width: 122px;
   padding: 10px 8px 12px;
@@ -822,7 +830,6 @@ onMounted(async () => {
   background: linear-gradient(180deg, rgba(72, 42, 22, .9), rgba(17, 15, 17, .9));
   box-shadow: 0 12px 30px rgba(0, 0, 0, .42), 0 0 18px rgba(232, 184, 91, .14);
   cursor: pointer;
-  transform: translateY(-50%);
   transition: transform .18s ease, border-color .18s ease, filter .18s ease;
 }
 
@@ -831,7 +838,7 @@ onMounted(async () => {
   border-color: #ffda85;
   filter: brightness(1.12);
   outline: none;
-  transform: translateY(calc(-50% - 5px));
+  transform: translateY(-5px);
 }
 
 .activity-challenge-icon {
@@ -1132,17 +1139,15 @@ h2 {
 
 @media (max-width: 1160px) {
   .route-map {
-    width: min(58vw, 620px);
+    width: min(45vw, 560px);
   }
   .node-panel {
-    right: 24px;
-  }
-  .activity-challenge {
-    right: calc(50vw + min(29vw, 310px) - 12px);
+    right: 16px;
+    width: min(29vw, 310px);
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   .tower-shell {
     width: 100%;
     display: flex;
@@ -1177,21 +1182,25 @@ h2 {
     position: static;
     order: 2;
     align-self: center;
-    width: 104px;
+    width: min(calc(100% - 32px), 560px);
+    display: flex;
+    gap: 10px;
+    padding: 6px 14px;
     transform: none;
-    margin: 18px auto 0;
+    margin: 12px auto 0;
   }
   .activity-challenge:hover,
   .activity-challenge:focus-visible {
     transform: translateY(-5px);
   }
   .activity-challenge-icon {
-    width: 64px;
-    height: 64px;
+    width: 38px;
+    height: 38px;
+    margin: 0;
   }
   .activity-challenge-icon img {
-    width: 56px;
-    height: 56px;
+    width: 34px;
+    height: 34px;
   }
   .node-icon {
     width: 56px;

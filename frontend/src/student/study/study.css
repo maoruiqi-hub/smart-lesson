@@ -9,20 +9,74 @@
   box-shadow: none;
 }
 .study {
-  --ink: #183c36;
-  --muted: #64756d;
-  --line: #dedfce;
-  --accent: #126252;
-  --gold: #b77c32;
-  --paper: #fffef8;
+  --ink: #3b251b;
+  --muted: #755b46;
+  --line: #dfc9a6;
+  --accent: #8d421c;
+  --gold: #b3742b;
+  --paper: #fff6e4;
   --el-color-primary: var(--accent);
   --el-color-success: var(--accent);
   font: 15px/1.6 'Microsoft YaHei', sans-serif;
-  color: var(--ink);
-  background: linear-gradient(145deg, #edf1e7, transparent 54%), #f6f3e9;
+  --atlas-image: url('../../assets/game/backgrounds/generated/bg-route-map-act1.jpg');
+  color: #ffedcc;
+  isolation: isolate;
+  position: relative;
+  background: #100b0a;
   min-height: 100vh;
   overflow-wrap: anywhere;
   text-align: left;
+}
+.study::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(#100909aa, #090607dc), var(--atlas-image) center / cover;
+}
+.study .trail-heading a {
+  color: #f5cf95;
+}
+.study .trail-heading a:hover {
+  color: #fff4d8;
+}
+.study .trail-heading {
+  text-shadow: 0 2px 5px #080404;
+}
+.study .trail-heading .st-stat {
+  padding: 7px 14px;
+  border: 1px solid #a77b4777;
+  border-radius: 8px;
+  background: #211410cc;
+}
+.study .trail-heading .st-stat strong {
+  white-space: nowrap;
+}
+@media (min-width: 941px) {
+  .study.map-view::before {
+    inset: 69px 0 0;
+    background: linear-gradient(#170b052b, #0b070759 55%, #08050596),
+      var(--atlas-image) center / 100% 100% no-repeat;
+  }
+  .study.map-view .trail-width {
+    width: 96%;
+  }
+  .study.map-view .trail-body {
+    padding-bottom: 12px;
+  }
+  .study.map-view .trail-heading {
+    padding: 19px 0;
+  }
+  .study.map-view .trail-heading .st-row {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .study.map-view .trail-course {
+    border: none;
+    padding: 0;
+  }
 }
 .study * {
   box-sizing: border-box;
@@ -94,31 +148,31 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: #135a4e;
+  background: linear-gradient(#b65720, #7b3218);
   color: white;
   font-weight: 600;
   line-height: 1.4;
   padding: 10px 17px;
-  border: 1px solid #135a4e;
+  border: 1px solid #dd933c;
   border-radius: 9px;
   min-height: 42px;
 }
 .study .primary:hover,
 .study button.primary:hover {
-  background: #0b443b;
+  background: #703015;
   color: white;
-  box-shadow: 0 3px 9px #0d473025;
+  box-shadow: 0 3px 9px #25110340;
 }
 .study .secondary,
 .study button.secondary {
-  background: #fffef8;
-  color: #185f51;
-  border-color: #bfcfc4;
+  background: #fff6e4;
+  color: #7e381a;
+  border-color: #bf9761;
 }
 .study .secondary:hover,
 .study button.secondary:hover {
-  background: #edf4ec;
-  color: #135a4e;
+  background: #f9e7c5;
+  color: #8e3c16;
   border-color: var(--accent);
 }
 .study .trail-width {
@@ -126,8 +180,8 @@
   margin: auto;
 }
 .study .trail-bar {
-  background: #113d36;
-  border-bottom: 3px solid #cb9d54;
+  background: linear-gradient(110deg, #120c0a, #3a2115 47%, #121114);
+  border-bottom: 1px solid #997044;
   color: #fff9e4;
   box-shadow: 0 4px 16px #2d443019;
 }
@@ -165,7 +219,7 @@
 }
 .study nav a {
   gap: 7px;
-  color: #d3e6da;
+  color: #eddbc1;
   font-size: 15px;
   position: relative;
   white-space: nowrap;
@@ -208,8 +262,8 @@
 }
 .study .trail-course {
   font-size: 14px;
-  color: #526860;
-  border-left: 1px solid #c4cbbb;
+  color: #efc884;
+  border-left: 1px solid #bc904f99;
   padding-left: 17px;
   gap: 8px;
 }
@@ -218,7 +272,8 @@
   border: 1px solid var(--line);
   background: var(--paper);
   padding: clamp(17px, 1.7vw, 27px);
-  box-shadow: 0 3px 8px #203f3107, 0 12px 38px #203f3104;
+  box-shadow: 0 12px 30px #07040155, inset 0 0 32px #b7742114;
+  color: var(--ink);
 }
 .study .st-row,
 .study .st-actions {
@@ -259,8 +314,8 @@
   gap: 4px;
   font-size: 13px;
   font-weight: 500;
-  color: #566864;
-  background: #e9ede7;
+  color: #6e533e;
+  background: #f6e6cc;
   border-radius: 6px;
   padding: 3px 9px;
   white-space: nowrap;
@@ -286,8 +341,8 @@
   font-size: 14px;
   max-width: 100%;
   color: var(--ink);
-  background: #fffef9;
-  border: 1px solid #cbd2c4;
+  background: #fffaee;
+  border: 1px solid #c7a97f;
   border-radius: 9px;
   padding: 8px 11px;
   height: 40px;
@@ -300,7 +355,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid #d3dbcf;
+  border: 1px solid #d3b58b;
   border-radius: 9px;
   background: white;
   padding: 12px 15px;
@@ -311,8 +366,8 @@
   border-color: #c3a16c;
 }
 .study .st-choice:has(input:checked) {
-  background: #e9f3ec;
-  border-color: #348573;
+  background: #f9e5bf;
+  border-color: #ac6129;
 }
 .study input {
   accent-color: var(--accent);
@@ -324,11 +379,11 @@
   font-size: 14px;
 }
 .study .st-stat strong {
-  color: var(--accent);
+  color: #ffce83;
   font: bold 19px Georgia, serif;
 }
 .study .meter {
-  background: #e5e9de;
+  background: #54392d;
   height: 7px;
   border-radius: 8px;
   overflow: hidden;
@@ -336,11 +391,11 @@
 .study .meter > i {
   display: block;
   height: 100%;
-  background: #24836a;
+  background: linear-gradient(90deg, #c17529, #ffd879);
   border-radius: inherit;
 }
 .study .st-stat .meter {
-  width: 130px;
+  width: min(130px, 32vw);
 }
 .study .filters {
   display: flex;
@@ -349,16 +404,19 @@
   flex-wrap: wrap;
 }
 .study .filters button {
+  border: 1px solid #e7b56633;
+  background: #24130ea8;
   font-size: 14px;
   padding: 8px 14px;
   border-radius: 8px;
-  color: #53655d;
+  color: #fff0d2;
 }
 .study .filters button:hover {
-  background: #e9eee5;
+  background: #734329;
 }
 .study .filters button.chosen {
-  background: #185b4f;
+  border: 1px solid #bd7e47;
+  background: #803916;
   color: white;
 }
 .study .badge-icon {
@@ -368,7 +426,7 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: #e1eee5;
+  background: #f7e0bd;
   color: var(--accent);
   font-size: 19px;
 }
@@ -394,7 +452,7 @@
   background: var(--paper);
 }
 .study .page-form .el-card__header {
-  background: #f5f6ee;
+  background: #f7e5c3;
 }
 .study .page-form .el-checkbox__label,
 .study .page-form .el-radio__label {
@@ -506,9 +564,9 @@
 }
 
 .study .field-banner {
-  background: linear-gradient(95deg, #153e35 3%, #16483f 33%, #1f513dc9 54%, transparent 82%),
-    url('./valley.webp') right 31% / cover;
-  color: #f5f6e8;
+  background: linear-gradient(95deg, #28130c 3%, #3a2013 33%, #49291bbd 54%, transparent 82%),
+    url('../../assets/game/backgrounds/generated/bg-rest-site-study-campfire.jpg') right 50% / cover;
+  color: #fff2d8;
   border-radius: 15px;
   border-bottom: 3px solid #b99150;
   padding: 27px 32px;
@@ -530,11 +588,11 @@
   }
   .study .field-banner p {
     max-width: 74%;
-    text-shadow: 0 1px 4px #0e342d;
+    text-shadow: 0 1px 4px #100805;
   }
   .study .field-banner h2 {
     font-size: 20px;
-    text-shadow: 0 1px 4px #0e342d;
+    text-shadow: 0 1px 4px #100805;
   }
 }
 

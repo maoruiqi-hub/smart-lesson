@@ -1,5 +1,6 @@
 <template>
   <StudyShell
+    :class="{ 'map-view': !detail }"
     :title="practice ? '专项训练' : detail ? '知识点详情' : '知识地图'"
     :course="course"
     :point="focus"
@@ -34,51 +35,49 @@
       :class="{ 'st-grid': open && selected && !detail, 'is-detail': detail, 'is-drill': practice }"
       @keydown.esc="closeDrawer"
     >
-      <section v-if="!detail" class="map-column">
-        <div class="atlas-frame">
-          <div class="atlas-filter">
-            <select class="st-input" v-model="chapter" aria-label="筛选章节">
-              <option value="">全部章节</option>
-              <option v-for="name in chapters" :key="name">{{ name }}</option>
-            </select>
-            <label class="atlas-search"
-              ><Icon name="search" /><input
-                type="search"
-                v-model.trim="search"
-                placeholder="搜索知识点、章节或说明"
-                aria-label="搜索知识点"
-            /></label>
-            <button :aria-pressed="weak" class="weak-toggle" @click="weak = !weak"><span />只看薄弱</button>
+      <template v-if="!detail">
+        <div class="atlas-filter">
+          <select class="st-input" v-model="chapter" aria-label="筛选章节">
+            <option value="">全部章节</option>
+            <option v-for="name in chapters" :key="name">{{ name }}</option>
+          </select>
+          <label class="atlas-search"
+            ><Icon name="search" /><input
+              type="search"
+              v-model.trim="search"
+              placeholder="搜索知识点、章节或说明"
+              aria-label="搜索知识点"
+          /></label>
+          <button :aria-pressed="weak" class="weak-toggle" @click="weak = !weak"><span />只看薄弱</button>
+        </div>
+        <div class="atlas-scene">
+          <div
+            v-if="visible.length"
+            class="atlas-chart"
+            ref="canvas"
+            aria-label="课程先修关系图，可拖动或缩放，也可使用知识点索引操作"
+          ></div>
+          <div v-else class="atlas-empty">
+            {{ data.nodes.length ? '没有匹配的知识点' : '课程暂未配置知识点' }}
+            <button v-if="data.nodes.length" class="secondary" @click="resetFilters">清空筛选</button>
           </div>
-          <div class="atlas-scene">
-            <div
-              v-if="visible.length"
-              class="atlas-chart"
-              ref="canvas"
-              aria-label="课程先修关系图，可拖动或缩放，下方有可键盘操作的列表"
-            ></div>
-            <div v-else class="atlas-empty">
-              {{ data.nodes.length ? '没有匹配的知识点' : '课程暂未配置知识点' }}
-              <button v-if="data.nodes.length" class="secondary" @click="resetFilters">清空筛选</button>
-            </div>
-            <div class="map-tools" v-if="visible.length">
-              <button aria-label="放大地图" title="放大" @click="zoom(1.22)"><Icon name="plus" /></button>
-              <button aria-label="缩小地图" title="缩小" @click="zoom(0.82)"><Icon name="minus" /></button>
-              <button aria-label="重置视图" title="重置视图" @click="draw"><Icon name="compass" /></button>
-            </div>
-            <div class="map-legend">
-              <span v-for="(text, state) in states" :key="state"
-                ><b :style="{ background: palette[state] }">{{ text[0] }}</b
-                >{{ text.slice(2) }}
-                <strong>{{ data.nodes.filter((p) => p.state === state).length }}</strong></span
-              >
-            </div>
+          <div class="map-tools" v-if="visible.length">
+            <button aria-label="放大地图" title="放大" @click="zoom(1.22)"><Icon name="plus" /></button>
+            <button aria-label="缩小地图" title="缩小" @click="zoom(0.82)"><Icon name="minus" /></button>
+            <button aria-label="重置视图" title="重置视图" @click="draw"><Icon name="compass" /></button>
+          </div>
+          <div class="map-legend">
+            <span v-for="(text, state) in states" :key="state"
+              ><b :style="{ background: palette[state] }">{{ text[0] }}</b
+              >{{ text.slice(2) }}
+              <strong>{{ data.nodes.filter((p) => p.state === state).length }}</strong></span
+            >
           </div>
         </div>
-        <div class="st-panel atlas-index">
+        <section class="st-panel atlas-index">
           <div class="st-row spread">
             <h3><Icon name="list" />知识点索引</h3>
-            <small>箭头指向后续知识点 · 筛选保留先修路径</small>
+            <small>沿箭头向上学习，可查看先修路径</small>
           </div>
           <div class="point-list">
             <button
@@ -87,12 +86,12 @@
               :aria-pressed="open && focus === p.kpId"
               @click="choose(p.kpId)"
             >
-              <b :style="{ color: palette[p.state] }">{{ states[p.state][0] }}</b
+              <b :style="{ background: palette[p.state] }">{{ states[p.state][0] }}</b
               >{{ p.name }}<small>{{ p.mastery == null ? '未评估' : p.mastery + '%' }}</small>
             </button>
           </div>
-        </div>
-      </section>
+        </section>
+      </template>
       <DrillPanel
         v-if="practice && selected && !stale"
         :point="selected"
@@ -172,14 +171,17 @@
               <small v-else>{{
                 data.unavailable?.includes('drills')
                   ? '专项服务暂不可用'
-                  : '可练习题不足三道，暂不能取得护盾凭证，可复习材料或直接挑战。'
+                  : '当前题量不足三道，可先学习其他知识点。'
               }}</small>
+              <button v-if="!selected.canDrill && nextWeak" class="primary" @click="choose(nextWeak.kpId)">
+                <Icon name="sword" />复习薄弱点 · {{ nextWeak.name }}
+              </button>
               <button class="secondary" @click="tutor = true"><Icon name="spark" />AI 答疑</button>
             </div>
-            <section class="st-line" v-if="!practice">
-              <h3>
+            <details v-if="!practice && relatedTasks.length" class="st-line related" :open="detail">
+              <summary>
                 <Icon name="task" />相关委托 <small>{{ relatedTasks.length }} 项</small>
-              </h3>
+              </summary>
               <router-link
                 v-for="t in relatedTasks"
                 :key="t.taskNo"
@@ -188,9 +190,11 @@
                 >{{ t.taskName || t.taskType
                 }}<span class="st-tag" :class="t.state">{{ labels[t.state] }}</span></router-link
               >
-              <small v-if="!relatedTasks.length">暂无关联任务</small>
-            </section>
-            <div class="st-line st-stack" v-if="!practice">
+            </details>
+            <small class="st-line" v-else-if="!practice">{{
+              data.unavailable?.includes('tasks') ? '任务服务暂不可用' : '暂无关联任务'
+            }}</small>
+            <div class="st-line st-stack point-links" v-if="!practice">
               <small v-if="room?.status === 'locked'"
                 ><Icon name="lock" /> 本局关卡锁定，仍可学习和练习。</small
               >
@@ -236,6 +240,7 @@ import { nearestRoom, roomFor, trailOptions, palette } from './trailMap'
 import DrillPanel from './DrillPanel.vue'
 import {
   snapshot,
+  readMap,
   latestRun,
   practiceErrors,
   unwrap,
@@ -297,6 +302,9 @@ const focus = computed(() =>
     : matching.value.find((p) => p.kpId === route.query.kpId)?.kpId || matching.value[0]?.kpId
 )
 const selected = computed(() => byId.value.get(focus.value))
+const nextWeak = computed(() =>
+  data.value?.nodes.find((n) => n.kpId !== focus.value && n.state === 'weak' && n.canDrill)
+)
 const prerequisites = computed(() =>
   data.value.edges
     .filter((e) => e.to === focus.value && e.type === 'prerequisite')
@@ -351,6 +359,7 @@ let chart,
   generation = 0
 function dispose() {
   observer?.disconnect()
+  observer = null
   chart?.dispose()
   chart = null
 }
@@ -365,19 +374,25 @@ function zoom(factor) {
   })
 }
 function draw() {
-  if (!canvas.value || !data.value) return dispose()
+  const element = canvas.value
+  if (!element || !data.value) return dispose()
+  if (chart && chart.getDom() !== element) dispose()
+  if (!observer && typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(() => {
+      if (element !== canvas.value || !observer) return
+      if (!chart || chart.getWidth() !== element.clientWidth || chart.getHeight() !== element.clientHeight)
+        draw()
+    })
+    observer.observe(element)
+  }
+  if (!element.clientWidth || !element.clientHeight) return
   if (!chart) {
-    chart = echarts.init(canvas.value)
+    chart = echarts.init(element)
     chart.on('click', (e) => {
       if (e.dataType === 'node' && e.data.id) choose(e.data.id)
     })
-    observer = new ResizeObserver(() => {
-      if (chart) {
-        chart.resize()
-        draw()
-      }
-    })
-    observer.observe(canvas.value)
+  } else if (chart.getWidth() !== element.clientWidth || chart.getHeight() !== element.clientHeight) {
+    chart.resize()
   }
   chart.setOption(
     trailOptions(
@@ -413,8 +428,9 @@ async function load() {
     if (record.unavailable?.includes('graph')) {
       const saved = stored(cache)
       if (!saved) throw new Error('知识图谱暂不可用，可以先查看课程任务或资源。')
-      stale.value = saved.time
-      data.value = { ...saved, resources: [], tasks: [] }
+      const cached = readMap(saved)
+      stale.value = saved.time || '上次访问时'
+      data.value = { ...cached, resources: [], tasks: [] }
     } else {
       data.value = record
       try {
@@ -423,13 +439,23 @@ async function load() {
           JSON.stringify({ nodes: record.nodes, edges: record.edges, time: new Date().toLocaleString() })
         )
       } catch {}
-      if (!practice.value)
+      const linked = window.history.state?.studyRoute
+      if (
+        !practice.value &&
+        linked?.student === student &&
+        linked?.courseCode === code &&
+        linked?.runId === route.query.runId &&
+        Array.isArray(linked?.nodes)
+      )
+        run.value = linked
+      if (!practice.value && record.towerLookupAvailable === true)
         latestRun(code)
           .then((r) => {
             if (
               ticket === generation &&
               r?.courseCode === code &&
               r.status === 'active' &&
+              Array.isArray(r.nodes) &&
               student === getStudentId()
             )
               run.value = r
@@ -440,7 +466,7 @@ async function load() {
         unwrap(getStudentWrongQuestions(student, { courseCode: code })).catch(() => null),
       ]).then(([practice, formal]) => {
         if (ticket === generation && student === getStudentId())
-          mistakes.value = [...practice, ...(formal?.wrongList || [])]
+          mistakes.value = [...practice, ...(Array.isArray(formal?.wrongList) ? formal.wrongList : [])]
       })
     }
     if (data.value.nodes.length > 35)
@@ -480,9 +506,6 @@ onBeforeUnmount(() => {
 })
 </script>
 <style scoped>
-.atlas {
-  --gilt: #bd8e49;
-}
 .atlas.is-detail:not(.is-drill) {
   max-width: 830px;
   margin: auto;
@@ -493,155 +516,175 @@ onBeforeUnmount(() => {
   gap: 20px;
   align-items: start;
 }
-.map-column {
+.atlas:not(.is-detail) {
   display: grid;
-  gap: 16px;
-  min-width: 0;
+  grid-template-columns: clamp(212px, 21vw, 330px) minmax(0, 1fr) clamp(302px, 24vw, 410px);
+  grid-template-rows: max-content 1fr;
+  align-items: start;
+  gap: 14px;
+  --bronze: #916037;
+  --wood: linear-gradient(150deg, #442115f7, #291712f7 49%, #120e0ff7);
 }
-.atlas-frame {
-  box-shadow: 0 6px 22px #463d1815;
-  border-radius: 16px;
-  border: 1px solid #caccb7;
-  overflow: hidden;
-  background: var(--paper);
+.atlas-filter,
+.atlas .atlas-index,
+.atlas:not(.is-detail) .point-detail {
+  background: var(--wood);
+  border: 1px solid var(--bronze);
+  border-radius: 11px;
+  color: #fff1d7;
+  box-shadow: 0 8px 32px #0006, inset 0 1px #ffc97f26;
+  --muted: #e1c7a2;
+  --line: #bd945b50;
+  --accent: #ffce83;
+  --gold: #e5ad61;
 }
 .atlas-filter {
-  display: flex;
-  gap: 12px;
-  padding: 15px;
-  align-items: center;
-}
-.atlas-filter select {
-  width: 27%;
-  max-width: 200px;
-}
-.atlas-search {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 9px;
-  align-items: center;
-  flex: 1;
-  background: white;
-  padding: 6px 10px;
-  border: 1px solid #cbd2c4;
-  border-radius: 9px;
-  color: #697c74;
-  height: 40px;
+  padding: clamp(10px, 1vw, 16px);
 }
-.atlas-search:focus-within {
-  outline: 2px solid #b17c25;
-}
-.atlas-search input {
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  width: 100%;
-  border: none;
-  outline: none;
-}
+.atlas-filter .st-input,
+.atlas-search,
 .atlas-filter .weak-toggle {
   display: flex;
   align-items: center;
   gap: 7px;
+  height: 39px;
+  border-radius: 7px;
+  border: 1px solid #b685505e;
+  background: #100b0b8c;
+  color: #f6dfbd;
+  padding: 7px 9px;
   font-size: 14px;
-  padding: 7px 11px;
-  border-radius: 9px;
-  color: #874919;
-  background: #fcf3e4;
-  border: 1px solid #e9d5b5;
   white-space: nowrap;
+  color-scheme: dark;
+}
+.atlas-filter option {
+  background: #251712;
+}
+.atlas-search {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.atlas-search:focus-within {
+  outline: 2px solid #da9e52;
+}
+.atlas-search input {
+  color: #fff2da;
+  font: inherit;
+  flex: 1;
+  border: none;
+  outline: none;
+  background: none;
+}
+.atlas-search input::placeholder {
+  color: #ceb89c;
 }
 .weak-toggle span {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border: 1px solid #bd8a58;
-  border-radius: 4px;
+  border-radius: 3px;
 }
 .weak-toggle[aria-pressed='true'] span {
-  background: #ad5016;
-  box-shadow: inset 0 0 0 2px white;
+  background: #ffb952;
+  box-shadow: inset 0 0 0 2px #632709;
 }
 .atlas-scene {
-  background: #d9debb url('./valley.webp') center 30% / cover;
-  isolation: isolate;
   position: relative;
+  grid-column: 2;
+  grid-row: 1/3;
+  isolation: isolate;
 }
 .atlas-chart,
 .atlas-empty {
   width: 100%;
-  height: clamp(440px, 55vh, 660px);
+  height: clamp(485px, calc(100svh - 184px), 1090px);
 }
 .atlas-empty {
   display: grid;
-  place-content: center;
+  align-content: center;
+  justify-items: center;
   gap: 12px;
-  text-align: center;
-  color: #17382f;
   font-weight: bold;
-  background: #f6f6e7a6;
+  text-shadow: 0 1px 5px #100905;
 }
 .map-tools,
 .map-legend {
   position: absolute;
-  border-radius: 10px;
-  background: #fffdf1f5;
-  box-shadow: 0 3px 10px #2f362631;
+  border-radius: 8px;
+  border: 1px solid #a0753c;
+  background: #21140ff0;
+  box-shadow: 0 4px 12px #0005;
   display: flex;
   align-items: center;
 }
 .map-tools {
-  right: 16px;
-  bottom: 16px;
+  right: 12px;
+  bottom: 70px;
   flex-direction: column;
 }
 .map-tools button {
+  color: #ffda98;
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
 }
 .map-tools button + button {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid #ad794955;
 }
 .map-legend {
-  bottom: 16px;
-  left: 16px;
-  padding: 9px 14px;
-  gap: 16px;
-  flex-wrap: wrap;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 13px;
+  gap: 13px;
   font-size: 13px;
+  white-space: nowrap;
   pointer-events: none;
 }
-.map-legend b {
+.map-legend b,
+.point-list b {
   display: inline-grid;
   place-items: center;
-  min-width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   color: white;
   line-height: 1;
-  margin-right: 5px;
+  margin-right: 4px;
 }
-.atlas-index {
-  padding: 16px 20px;
+.atlas .atlas-index {
+  grid-column: 1;
+  grid-row: 2;
+  padding: clamp(12px, 1.1vw, 20px);
+}
+.atlas-index .st-row {
+  gap: 4px;
+}
+.atlas-index .st-row small {
+  font-size: 12px;
 }
 .point-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
-  gap: 9px;
-  max-height: 215px;
+  gap: 8px;
+  max-height: clamp(205px, calc(100vh - 435px), 670px);
   overflow: auto;
   margin-top: 12px;
-  padding: 2px;
+  scrollbar-color: #845332 transparent;
 }
 .point-list button {
   display: flex;
-  gap: 7px;
+  gap: 5px;
   align-items: center;
-  border: 1px solid #dee3d6;
-  padding: 10px;
-  border-radius: 9px;
+  border: 1px solid transparent;
+  padding: 10px 9px;
+  border-radius: 7px;
   font-size: 14px;
-  background: #fff;
+  background: #ffffff0e;
+  color: #fff1da;
 }
 .point-list button small {
   margin-left: auto;
@@ -649,8 +692,52 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 .point-list button[aria-pressed='true'] {
-  background: #e9f3e9;
-  border-color: #358065;
+  background: linear-gradient(100deg, #783617, #452617);
+  border-color: #cf8e43;
+}
+.atlas:not(.is-detail) :is(a:not(.primary), button:not(.secondary)):hover {
+  color: #fff3c5;
+  background-color: #e9b76522;
+}
+.atlas:not(.is-detail) .point-detail {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  gap: 10px;
+  padding: clamp(14px, 1.2vw, 22px);
+}
+.atlas:not(.is-detail) .point-chapter {
+  color: #ffbb61;
+}
+.atlas:not(.is-detail) .point-copy {
+  color: #f3dfc0;
+}
+.atlas:not(.is-detail) .point-detail .prior {
+  background: #fff1d712;
+  padding: 6px 9px;
+  gap: 5px;
+}
+.atlas:not(.is-detail) .point-detail .st-line {
+  padding-top: 9px;
+}
+.atlas:not(.is-detail) .point-detail :is(.resource-entry, .linked-task) {
+  margin-top: 6px;
+}
+.atlas:not(.is-detail) .mastery-dial {
+  width: 66px;
+  height: 66px;
+}
+.atlas:not(.is-detail) .mastery-dial > div {
+  color: #664e3e;
+}
+.atlas:not(.is-detail) .point-detail a.secondary {
+  color: #7c3918;
+}
+.point-actions:has(> small) {
+  flex-direction: column;
+  gap: 7px;
+}
+.point-actions .secondary {
+  white-space: nowrap;
 }
 .point-detail {
   gap: 13px;
@@ -714,7 +801,7 @@ onBeforeUnmount(() => {
 }
 .point-copy {
   font-size: 14px;
-  color: #40594f;
+  color: #59402b;
 }
 .point-copy small {
   display: block;
@@ -732,7 +819,7 @@ onBeforeUnmount(() => {
 }
 .point-detail .prior {
   font-size: 13px;
-  background: #f0f3e9;
+  background: #f5e6c9;
   border-radius: 8px;
   padding: 8px 12px;
   gap: 10px;
@@ -779,6 +866,20 @@ onBeforeUnmount(() => {
   padding: 10px 5px;
   font-size: 14px;
 }
+.point-detail .point-links {
+  gap: 5px;
+}
+.related summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+.related summary .trail-icon {
+  margin: 0 7px 0 4px;
+}
+.related summary small {
+  margin-left: 8px;
+}
 .linked-task {
   justify-content: space-between;
 }
@@ -789,61 +890,80 @@ onBeforeUnmount(() => {
   transform: translateX(18px);
   opacity: 0;
 }
+@media (min-width: 941px) and (max-height: 820px) {
+  .atlas:not(.is-detail) .point-detail {
+    gap: 7px;
+    padding: 13px 15px;
+  }
+  .atlas:not(.is-detail) .point-detail .st-line {
+    padding-top: 6px;
+  }
+  .atlas:not(.is-detail) .point-detail .resource-entry {
+    margin-top: 4px;
+  }
+}
 @media (max-width: 940px) {
+  .atlas:not(.is-detail),
   .atlas.is-drill {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 10px;
+  }
+  .atlas:not(.is-detail) :is(.atlas-index, .atlas-scene, .point-detail) {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .atlas-filter {
+    grid-template-columns: 1fr 2fr auto;
+  }
+  .atlas-search {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .atlas-scene {
+    background: linear-gradient(#2d190d30, #0d080657), var(--atlas-image) center / 183% 100%;
+    border: 1px solid var(--bronze);
+    border-radius: 10px;
+    overflow: hidden;
   }
   .atlas-chart,
   .atlas-empty {
-    height: 430px;
+    height: 490px;
+  }
+  .point-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 200px;
   }
 }
 @media (max-width: 650px) {
   .atlas-filter {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
-    padding: 10px;
-  }
-  .atlas-filter select {
-    width: 100%;
-    max-width: none;
+    grid-template-columns: 1fr auto;
   }
   .atlas-search {
     grid-column: 1/-1;
     grid-row: 2;
   }
-  .atlas-index {
-    padding: 12px;
-  }
-  .atlas-index small {
-    font-size: 11px;
+  .atlas-chart,
+  .atlas-empty {
+    height: 405px;
   }
   .map-legend {
     position: static;
+    transform: none;
+    border: none;
     border-radius: 0;
-    justify-content: space-around;
-    gap: 2px;
-    padding: 9px 3px;
+    justify-content: space-evenly;
     font-size: 11px;
-  }
-  .map-legend b {
-    margin-right: 2px;
-    width: 14px;
-    height: 14px;
-    min-width: 14px;
+    gap: 2px;
+    padding: 10px 2px;
   }
   .map-tools {
-    right: 7px;
-    bottom: 45px;
+    right: 6px;
+    bottom: 46px;
   }
   .map-tools button {
-    height: 30px;
     width: 30px;
-  }
-  .point-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    height: 30px;
   }
   .point-list button {
     font-size: 12px;
@@ -852,6 +972,12 @@ onBeforeUnmount(() => {
   }
   .point-list button small {
     font-size: 11px;
+  }
+  .map-legend b,
+  .point-list b {
+    width: 15px;
+    height: 15px;
+    margin-right: 2px;
   }
 }
 </style>

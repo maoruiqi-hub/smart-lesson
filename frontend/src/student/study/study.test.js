@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { routeLocationKey, routerKey } from 'vue-router'
 import router from '../../router'
-import { backToRun, context, materialLink, pointLink, sendWork, reason } from './api'
+import { snapshot, backToRun, context, materialLink, pointLink, sendWork, reason } from './api'
+import TowerStudyEntry from './TowerStudyEntry.vue'
 import StudyMap from './StudyMap.vue'
 import { positions, nearestRoom, roomFor, trailOptions } from './trailMap'
 import { dateLabel, dueSoon, progress, segmentText } from './presentation'
@@ -22,6 +23,7 @@ vi.mock('../../data/gameAssetManifest', () => ({
 }))
 vi.mock('../../api', () => ({
   default: { get: vi.fn(), post: vi.fn() },
+  getStudentWrongQuestions: vi.fn(async () => ({ data: { code: 200, data: { wrongList: [] } } })),
   getCourseByCode: vi.fn(async () => ({ data: { code: 200, data: { courseName: '示例课' } } })),
   submitTask: vi.fn(),
   getCourseResourcePreview: vi.fn(async () => ({
@@ -66,6 +68,66 @@ beforeEach(() => {
 })
 
 describe('B learning flow', () => {
+  it('opens study from its own tower link and keeps only the matching course and run', async () => {
+    const node = { runId: 'R7', nodeId: 'N4', kpId: '102', status: 'available' }
+    const w = render(TowerStudyEntry, course, {
+      course: '1',
+      node,
+      run: { courseCode: '1', runId: 'R7', nodes: [node] },
+    })
+    expect(w.get('.gate-main').attributes()).toMatchObject({
+      href: 'KnowledgeGraph',
+      'data-run': 'R7',
+      'data-kp': '102',
+    })
+    expect(w.get('.gate-shortcuts').text()).toContain('资源中心')
+    expect(w.get('.gate-shortcuts').text()).toContain('错题本')
+    expect(w.text()).not.toContain('活动挑战')
+    await w.setProps({ course: '2' })
+    expect(w.get('.gate-main').attributes('data-run')).toBeUndefined()
+    w.unmount()
+  })
+  it('renders partial snapshots without array errors or requests to a missing tower API', async () => {
+    api.get.mockResolvedValueOnce(ok({ nodes: [{ kpId: 102, name: '切片' }], towerLookupAvailable: false }))
+    const w = render(StudyMap, course)
+    await flushPromises()
+    expect(w.get('.point-detail').text()).toContain('未评估')
+    expect(w.text()).toContain('资源服务暂不可用')
+    expect(w.text()).toContain('任务服务暂不可用')
+    expect(api.get.mock.calls.some(([path]) => path.includes('tower-run'))).toBe(false)
+    w.unmount()
+  })
+  it('displays a retry action when the server omits the required graph or a resource id', async () => {
+    for (const data of [null, {}, { nodes: [{ kpId: '102' }], resources: [{ title: 'bad' }] }]) {
+      api.get.mockResolvedValueOnce(ok(data))
+      const w = render(StudyMap, course)
+      await flushPromises()
+      expect(w.get('[role="alert"]').text()).toContain('学习数据格式不完整')
+      expect(w.get('[role="alert"] button').text()).toContain('重新加载')
+      w.unmount()
+    }
+  })
+  it('normalises missing resource associations and missing task submission histories', async () => {
+    api.get.mockResolvedValueOnce(
+      ok({ nodes: [], resources: [{ id: 701 }], tasks: [{ taskNo: '502', state: 'returned' }] })
+    )
+    const record = await snapshot('1')
+    expect(record.resources[0]).toMatchObject({ id: '701', kpIds: [], segments: [] })
+    expect(record.tasks[0]).toMatchObject({ taskNo: '502', kpIds: [], records: [] })
+  })
+  it('validates the drill packet before rendering questions', async () => {
+    api.get.mockResolvedValueOnce(ok(null))
+    api.post.mockResolvedValueOnce(ok({ drillId: 'D1' }))
+    const w = render(DrillPanel, course, {
+      course: '1',
+      point: { kpId: '102', name: '切片', canDrill: true },
+    })
+    await flushPromises()
+    await w.get('button').trigger('click')
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toContain('专项题目不完整')
+    w.unmount()
+  })
   it('resolves the actual resource, drill and return routes without arbitrary redirect targets', () => {
     const link = materialLink(
       course,
@@ -297,6 +359,9 @@ describe('B study navigation and feedback', () => {
     }
     const options = trailOptions(points.slice(0, 2), edges, 'C', [], 340, 450)
     expect(options.series[0].links).toHaveLength(1)
+    const [start, end] = options.series[0].data
+    expect(start.y).toBeGreaterThan(end.y)
+    expect(options.series[0].links[0].source).toBe(start.id)
     expect(positions([], [], false)).toEqual([])
   })
   it('finds a reachable prerequisite, stops at cycles and prefers a battle over a shop', () => {

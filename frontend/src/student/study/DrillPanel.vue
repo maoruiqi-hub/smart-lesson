@@ -198,10 +198,16 @@ async function begin() {
   const draft = stored(key)
   try {
     const data = await startDrill({ ...base, actionId: action })
-    if (data.attemptId) {
+    if (data?.attemptId) {
       receipt.value = data
       return
     }
+    if (
+      !Array.isArray(data?.questions) ||
+      data.questions.length !== 3 ||
+      data.questions.some((q) => !q?.questionId)
+    )
+      throw new Error('专项题目不完整，请重新获取题目。')
     packet.value = data
     answers.value = Object.fromEntries(
       data.questions.map((q) => [
@@ -256,21 +262,21 @@ onMounted(async () => {
 .conditions {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border: 1px solid #dedfce;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #f5f6ef;
+  background: #f8e9ce;
 }
 .conditions > div {
   text-align: center;
   padding: 18px 4px;
 }
 .conditions > div + div {
-  border-left: 1px solid #dedfce;
+  border-left: 1px solid var(--line);
 }
 .conditions strong {
   display: block;
   font-size: 22px;
-  color: #13594a;
+  color: #813916;
 }
 .outcome {
   background: #f9efd8;

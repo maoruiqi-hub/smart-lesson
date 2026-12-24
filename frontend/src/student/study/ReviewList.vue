@@ -115,7 +115,10 @@ async function load() {
   pointById.value = new Map((courseData.value?.nodes || []).map((p) => [p.kpId, p]))
   videos.value = (courseData.value?.resources || []).filter((r) => r.canOpen && r.media === 'video')
   const all = new Map()
-  for (const row of [...(formal.value?.wrongList || []), ...(practice.value || [])]) {
+  for (const row of [
+    ...(Array.isArray(formal.value?.wrongList) ? formal.value.wrongList : []),
+    ...(practice.value || []),
+  ]) {
     const category = !row.sourceType ? '正式测验' : row.sourceType === 'study_drill' ? '专项练习' : '塔内挑战'
     const key = JSON.stringify([row.questionId, row.sourceType || 'quiz', row.eventId || row.submissionId])
     all.set(key, {

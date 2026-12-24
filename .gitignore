@@ -53,3 +53,9 @@ MyApplication1/
 
 # 个人 AI 配置
 CLAUDE.md
+
+# 仅忽略本地启动脚本复制的示例文件。源文件在 docs/03-产品方案/T62-B-演示。
+/resource/study-demo/notes.txt
+/resource/study-demo/slice.mp4
+/private-resource/study-demo/notes.txt
+/private-resource/study-demo/slice.mp4

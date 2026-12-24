@@ -75,12 +75,7 @@ export function positions(nodes, edges, portrait) {
   return columns.flatMap((col, i) =>
     col.map((p, j) => {
       const along = columns.length === 1 ? 0.5 : i / (columns.length - 1)
-      const across =
-        col.length > 1
-          ? j / (col.length - 1)
-          : columns.length === 1
-          ? 0.5
-          : 0.74 - 0.55 * along + (i % 2 ? -0.14 : 0)
+      const across = col.length > 1 ? j / (col.length - 1) : columns.length === 1 ? 0.5 : i % 2 ? 0.65 : 0.5
       return { p, x: portrait ? across : along, y: portrait ? along : across }
     })
   )
@@ -104,20 +99,19 @@ function medallion(state, room, active) {
     mark +
     '"/>' +
     (room?.status === 'locked'
-      ? '<g transform="translate(59 58)"><circle r="12" fill="#263f3a" stroke="#ffe3a2" stroke-width="2"/><path d="M-5 0h10v6H-5zM-3 0v-3a3 3 0 0 1 6 0v3" stroke="#ffe3a2" fill="none" stroke-width="2"/></g>'
+      ? '<g transform="translate(59 58)"><circle r="12" fill="#311e13" stroke="#ffe3a2" stroke-width="2"/><path d="M-5 0h10v6H-5zM-3 0v-3a3 3 0 0 1 6 0v3" stroke="#ffe3a2" fill="none" stroke-width="2"/></g>'
       : '') +
     '</svg>'
   return 'image://data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg)
 }
 export function trailOptions(nodes, edges, focus, rooms, width, height) {
   const compact = width < 520,
-    portrait = width < 460,
     dense = nodes.length > 9
   const ids = new Set(nodes.map((p) => p.kpId))
   const links = edges.filter((e) => ids.has(e.from) && ids.has(e.to))
-  const layer = positions(nodes, links, portrait)
-  const padX = compact ? 68 : Math.round(width * 0.15)
-  const padY = compact ? 62 : Math.round(height * 0.23)
+  const layer = positions(nodes, links, true)
+  const padX = compact ? 72 : Math.round(width * 0.23)
+  const padY = Math.max(48, Math.round(height * 0.13))
   const data = layer.map(({ p, x, y }) => {
     const room = roomFor(rooms, p.kpId),
       active = focus === p.kpId
@@ -126,23 +120,23 @@ export function trailOptions(nodes, edges, focus, rooms, width, height) {
       id: p.kpId,
       name: p.name,
       x: padX + x * (width - 2 * padX),
-      y: padY + y * (height - 2 * padY - 31),
+      y: padY + (1 - y) * (height - 2 * padY - (compact ? 41 : 72)),
       symbol: medallion(p.state, room, active),
       symbolSize: size,
       label: {
         show: true,
         position: 'bottom',
         distance: -1,
-        backgroundColor: active ? '#163e36' : '#fffbed',
-        color: active ? '#fff6da' : '#203c34',
-        borderColor: active ? '#f2c370' : '#c2ac82',
+        backgroundColor: active ? '#44210f' : '#ffefcb',
+        color: active ? '#fff6da' : '#42240d',
+        borderColor: active ? '#f2c370' : '#855126',
         borderWidth: 1.3,
         borderRadius: 7,
         padding: [5, 10],
         fontSize: dense ? 12 : 14,
         fontWeight: 'bold',
         formatter: () => (p.name.length > 7 ? p.name.slice(0, 6) + '…' : p.name),
-        shadowColor: '#1b251936',
+        shadowColor: '#170803a6',
         shadowBlur: 5,
         shadowOffsetY: 2,
       },
@@ -189,12 +183,12 @@ export function trailOptions(nodes, edges, focus, rooms, width, height) {
             symbol: ['none', req ? 'arrow' : 'none'],
             symbolSize: [0, 11],
             lineStyle: {
-              curveness: 0.08,
+              curveness: 0.16,
               opacity: 1,
-              type: req ? 'solid' : 'dashed',
-              color: active ? '#104e3e' : req ? '#696147' : '#655c4e',
-              width: active ? 4 : 2.5,
-              shadowColor: '#ffefb4',
+              type: req ? 'dashed' : 'dotted',
+              color: active ? '#ffe492' : req ? '#ffe4b4' : '#6e3516',
+              width: active ? 3 : 2.5,
+              shadowColor: '#211207',
               shadowBlur: 4,
             },
           }
