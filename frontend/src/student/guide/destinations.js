@@ -1,6 +1,8 @@
 // 根据既有路由 name/params/query 生成目标位置，绝不手拼 URL。
 // context: { courseId, studentNo, runId, nodeId, recId, from }
 
+const ALLOWED_FROM = ['home', 'map', 'graph', 'tasks', 'resources', 'report', 'mistakes']
+
 const clean = query => {
   const out = {}
   Object.entries(query || {}).forEach(([key, value]) => {
@@ -16,8 +18,8 @@ export const resolveStepLocation = (step, context = {}) => {
   const runId = context.runId ? String(context.runId) : ''
   const nodeId = context.nodeId ? String(context.nodeId) : ''
   const recId = context.recId ? String(context.recId) : ''
-  const from = context.from || 'guide'
-  const common = clean({ courseId, studentNo, from, recId })
+  const from = ALLOWED_FROM.includes(context.from) ? context.from : 'home'
+  const common = clean({ courseId, studentNo, from, recId, runId, nodeId })
   const kpId = step.kpId ? String(step.kpId) : ''
 
   switch (step.type) {
@@ -39,8 +41,6 @@ export const resolveStepLocation = (step, context = {}) => {
           ...common,
           kpId: kpId || target,
           mode: 'drill',
-          runId,
-          nodeId,
           stepId: step.stepId
         })
       }
@@ -48,7 +48,7 @@ export const resolveStepLocation = (step, context = {}) => {
     case 'map': {
       return {
         name: 'TowerMap',
-        query: clean({ ...common, kpId: kpId || step.id, runId, nodeId, stepId: step.stepId })
+        query: clean({ ...common, kpId: kpId || step.id, stepId: step.stepId })
       }
     }
     case 'task': {
@@ -60,8 +60,6 @@ export const resolveStepLocation = (step, context = {}) => {
           ...common,
           taskNo: step.taskNo || step.id,
           kpId,
-          runId,
-          nodeId,
           stepId: step.stepId
         })
       }

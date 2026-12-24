@@ -14,6 +14,19 @@ describe('guide destinations 用真实 router.resolve 校验', () => {
     expect(resolved.query.endSec).toBe('150')
     expect(resolved.query.recId).toBe('rec-1')
     expect(resolved.query.courseId).toBe('1')
+    expect(resolved.query.runId).toBe('R7')
+    expect(resolved.query.nodeId).toBe('N4')
+    expect(resolved.query.from).toBe('home')
+    expect(['home', 'map', 'graph', 'tasks', 'resources', 'report', 'mistakes']).toContain(resolved.query.from)
+    expect(resolved.query.kpId).toBe('102')
+  })
+
+  it('from 仅允许约定取值，非法值回退 home', () => {
+    const invalid = router.resolve(resolveStepLocation({ stepId: 's0', type: 'resource', id: '701', kpId: '102' }, { ...context, from: 'guide' }))
+    expect(invalid.query.from).toBe('home')
+
+    const valid = router.resolve(resolveStepLocation({ stepId: 's0', type: 'resource', id: '701', kpId: '102' }, { ...context, from: 'map' }))
+    expect(valid.query.from).toBe('map')
   })
 
   it('drill 跳到知识点详情并带 mode=drill/runId/nodeId', () => {
