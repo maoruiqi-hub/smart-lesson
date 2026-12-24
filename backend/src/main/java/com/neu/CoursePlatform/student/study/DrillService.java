@@ -15,7 +15,7 @@ import static com.neu.CoursePlatform.student.study.StudySupport.*;
 
 @Service
 @RequiredArgsConstructor
-class DrillService {
+public class DrillService {
     private final StudySupport s;
     private final StudyTasks tasks;
     private final QuestionService questions;
@@ -111,6 +111,19 @@ class DrillService {
         return packet(drillId,end,bank);
     }
 
+    // Only this server-issued drill id can settle the bound event.
+    public JsonNode prepare(String student,String course,String kp,String run,String node) {
+        try { return start(student,new Start(course,kp,run,node,null,UUID.randomUUID().toString())); }
+        catch (Problem e) { throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatusCode.valueOf(e.code),e.getMessage()); }
+    }
+
+    public JsonNode complete(String student,String drillId,String key,JsonNode answers) {
+        try { return submit(student,drillId,new Submit(key,Arrays.asList(s.json.convertValue(answers,Answer[].class)))); }
+        catch (Problem e) { throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatusCode.valueOf(e.code),e.getMessage()); }
+    }
+
     private ObjectNode packet(String id,long end,List<Question> list) {
         var result=s.obj().put("drillId",id).put("expiresAt",Instant.ofEpochMilli(end).toString());
         var items=result.putArray("questions");
@@ -162,7 +175,8 @@ class DrillService {
         var wrong=receipt.putArray("wrongKpIds");
         if (batch.correctCount()<3) wrong.add(d.kp);
         var results=receipt.putArray("results");
-        for (var answer:batch.answers()) results.addObject().put("questionId",answer.questionId()).put("correct",answer.correct());
+        for (var answer:batch.answers()) results.addObject().put("questionId",answer.questionId()).put("correct",answer.correct())
+                .put("masteryBefore",answer.beforeMastery()).put("masteryAfter",answer.afterMastery());
         s.db.update("update t62_drill set submit_key=?, submit_hash=?,attempt_id=?,receipt=?,finished_at=? where drill_id=?",
                 input.actionId,digest,attempt,receipt.toString(),now,d.id);
         return receipt;

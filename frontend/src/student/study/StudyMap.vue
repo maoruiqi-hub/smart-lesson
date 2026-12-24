@@ -50,7 +50,8 @@
             /></label>
             <button :aria-pressed="weak" class="weak-toggle" @click="weak = !weak"><span />只看薄弱</button>
           </div>
-          <div class="atlas-scene">
+          <p v-if="graphError" class="st-alert">地图暂时无法绘制，请使用下方知识点索引。</p>
+          <div v-else class="atlas-scene">
             <div
               v-if="visible.length"
               class="atlas-chart"
@@ -349,7 +350,10 @@ function segmentLabel(r) {
 let chart,
   observer,
   generation = 0
+let frame
+const graphError = ref(false)
 function dispose() {
+  cancelAnimationFrame(frame)
   observer?.disconnect()
   chart?.dispose()
   chart = null
@@ -365,20 +369,25 @@ function zoom(factor) {
   })
 }
 function draw() {
+  cancelAnimationFrame(frame)
+  frame = requestAnimationFrame(() => {
+    try { renderMap() } catch {
+      dispose()
+      graphError.value = true
+    }
+  })
+}
+function renderMap() {
   if (!canvas.value || !data.value) return dispose()
   if (!chart) {
     chart = echarts.init(canvas.value)
     chart.on('click', (e) => {
-      if (e.dataType === 'node' && e.data.id) choose(e.data.id)
+      if (e.dataType === 'node' && visible.value.some(p => p.kpId === e.data.id)) choose(e.data.id)
     })
-    observer = new ResizeObserver(() => {
-      if (chart) {
-        chart.resize()
-        draw()
-      }
-    })
+    observer = new ResizeObserver(draw)
     observer.observe(canvas.value)
   }
+  if (chart.getWidth() !== canvas.value.clientWidth || chart.getHeight() !== canvas.value.clientHeight) chart.resize()
   chart.setOption(
     trailOptions(
       visible.value,
@@ -392,6 +401,7 @@ function draw() {
   )
 }
 async function load() {
+  graphError.value = false
   const ticket = ++generation
   loading.value = true
   error.value = ''

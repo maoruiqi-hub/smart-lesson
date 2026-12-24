@@ -1,15 +1,8 @@
 <template>
   <main v-if="isStudent" :class="['student-page-shell', `student-${visualMode}-shell`]">
-    <nav v-if="route.name !== 'FloorView'" class="student-nav" aria-label="学习导航">
-      <router-link v-for="[action,label] in links" :key="action" :to="destination(action,{courseId})">{{ label }}</router-link>
-      <router-link :to="{name:'CourseList'}">{{ courseName || '选课' }}</router-link>
-      <router-link :to="destination('ability',{courseId})">{{ user.name || '成长档案' }}</router-link>
-      <button @click="logout">退出</button>
-    </nav>
-    <div v-if="visualMode === VISUAL_MODE.LEARNING" class="student-learning-content">
-      <router-view :key="route.fullPath" />
-    </div>
+    <CampHome v-if="route.name==='DataCenter' && !route.query.tab" :key="route.fullPath"/>
     <router-view v-else :key="route.fullPath" />
+    <CampDock v-if="courseId && route.name==='DataCenter' && route.query.tab" pinned/>
   </main>
 
   <el-container v-else>
@@ -57,7 +50,8 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { DataAnalysis, DocumentChecked, HomeFilled, Reading, Setting, TrendCharts, User } from '@element-plus/icons-vue'
-import { destination } from '../student/tower/navigation'
+import CampHome from '../student/camp/CampHome.vue'
+import CampDock from '../student/camp/CampDock.vue'
 import { logout as endSession } from '../student/tower/api'
 import { getCourseId, getCurrentUser } from '../utils/authContext'
 import { resolveVisualMode, VISUAL_MODE } from '../utils/visualMode'
@@ -70,9 +64,7 @@ const isStudent = computed(() => user.role === 'student')
 const visualMode = computed(() => resolveVisualMode(route.meta.visualMode))
 const userRoleLabel = computed(() => isAdmin.value ? '管理员' : user.role === 'student' ? '学生' : '教师')
 
-const links = [['home','营地'],['map','塔图'],['graph','知识地图'],['tasks','委托'],['resources','资源'],['mistakes','错题']]
 const courseId = computed(() => getCourseId(route))
-const courseName = computed(() => courseId.value === localStorage.getItem('courseId') ? localStorage.getItem('courseName') : courseId.value)
 const logout = async () => {
   try { await endSession(router) }
   catch { ElMessage.error('退出失败，请检查网络后重试') }
@@ -94,54 +86,6 @@ const logout = async () => {
 .aside { background:#fff; border-right:1px solid #e6e6e6; min-height:calc(100vh - 60px); }
 .main-view { background:#f5f7fb; min-height:calc(100vh - 60px); }
 
-.student-nav { display:flex; align-items:center; gap:16px; padding:10px 18px; background:white; overflow:auto; white-space:nowrap; position:sticky; top:0; z-index:30; }
-.student-nav a,.student-nav button { color:#245472; font:inherit; text-decoration:none; padding:6px; border:0; background:none; cursor:pointer }
-.student-nav a:nth-child(7) { margin-left:auto }
-.student-nav .router-link-exact-active { color:#0079b4; font-weight:700 }
-.student-page-shell {
-  min-height: 100vh;
-}
-
-.student-learning-shell {
-  padding: 24px;
-  color: var(--app-text-primary);
-  background: var(--app-page-background);
-}
-
-.student-learning-content {
-  width: min(100%, 1320px);
-  min-height: calc(100vh - 48px);
-  margin: 0 auto;
-  padding: 24px;
-  border: 1px solid var(--app-border-color);
-  border-radius: var(--app-surface-radius);
-  background: var(--app-content-surface);
-  box-shadow: var(--app-surface-shadow);
-}
-
-.student-game-shell {
-  min-height: 100vh;
-  overflow-x: hidden;
-  color: #f8edcf;
-  background: var(--game-page-background);
-}
-
-.student-game-shell :deep(.challenge-page),
-.student-game-shell :deep(.task-detail-page),
-.student-game-shell :deep(.task-submit-page),
-.student-game-shell :deep(.data-center) {
-  margin: 0;
-}
-
-@media (max-width: 767px) {
-  .student-learning-shell {
-    padding: 14px;
-  }
-
-  .student-learning-content {
-    min-height: calc(100vh - 28px);
-    padding: 16px;
-    border-radius: 10px;
-  }
-}
+.student-page-shell {min-height:100dvh;background:#100f0e;}
+.student-page-shell:has(.pinned) {padding-bottom:82px}
 </style>

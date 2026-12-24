@@ -113,6 +113,7 @@ public class TowerRunServiceImpl implements TowerRunService {
     public Map<String, Object> getOrCreateActiveRun(String studentNo, String courseCode) {
         StudentTowerRun run = activeRun(studentNo, courseCode);
         if (run == null) return generateRun(studentNo, courseCode, false);
+        if ("t62".equals(run.getRouteSource())) throw new IllegalStateException("请使用新版试炼入口");
         return toRunDto(run, nodes(run.getRunId()));
     }
 

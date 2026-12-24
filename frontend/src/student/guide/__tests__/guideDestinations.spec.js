@@ -5,6 +5,15 @@ import { resolveStepLocation, resolveAlternativeLocation, knowledgePointLocation
 describe('guide destinations 用真实 router.resolve 校验', () => {
   const context = { courseId: '1', studentNo: '7701', runId: 'R7', nodeId: 'N4', recId: 'rec-1' }
 
+  it('首页课时与同编号的上传资源分流，不继承旧局', () => {
+    const step = { type: 'resource', kind: 'lesson', id: '1', kpId: '1' }
+    const loc = router.resolve(resolveStepLocation(step, { courseId: '1', from: 'home' }))
+    expect(loc.path).toBe('/lesson/1')
+    expect(loc.query.runId).toBeUndefined()
+    expect(loc.query.nodeId).toBeUndefined()
+    expect(router.resolve(resolveStepLocation({ ...step, kind: 'upload' }, context)).path).toBe('/course-resource/1/preview')
+  })
+
   it('resource 跳到资源预览并携带起止秒数', () => {
     const loc = resolveStepLocation({ stepId: 's0', type: 'resource', id: '701', startSec: 120, endSec: 150, kpId: '102' }, context)
     const resolved = router.resolve(loc)

@@ -112,6 +112,11 @@ final class TowerPlanner {
                 add(id(),point,battles % 4 == 0 ? "shop" : "rest",List.of(battle),null,"可选支路",0,0,0);
         }
         if (last != null) {
+            // Even short courses need a place to spend first-clear rewards before the boss.
+            if (battles < 4) {
+                Room first = rooms.stream().filter(n -> n.enemyHp() > 0).findFirst().orElseThrow();
+                add(id(),points.get(first.kpId()),"shop",List.of(first.nodeId()),null,"可选支路",0,0,0);
+            }
             int total = ends.keySet().stream().mapToInt(k -> counts.getOrDefault(k,0)).sum();
             add(id(),last,"boss",List.copyOf(terminals),null,"完成本段全部必经战",total,8,54);
         }

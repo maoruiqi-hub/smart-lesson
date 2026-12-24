@@ -26,8 +26,8 @@ export const resolveStepLocation = (step, context = {}) => {
     case 'resource': {
       if (!step.id) return null
       return {
-        name: 'CourseResourcePreview',
-        params: { resourceId: String(step.id) },
+        name: step.kind === 'lesson' ? 'LessonDetail' : 'CourseResourcePreview',
+        params: { [step.kind === 'lesson' ? 'lessonNo' : 'resourceId']: String(step.id) },
         query: clean({ ...common, kpId, startSec: step.startSec, endSec: step.endSec, stepId: step.stepId })
       }
     }

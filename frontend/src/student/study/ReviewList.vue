@@ -4,6 +4,7 @@
       <h2>本课错题回顾</h2>
       <p>共 {{ items.length }} 次错误作答，涉及 {{ counts.size }} 个已关联的知识点。</p>
     </div>
+    <div v-if="attempt" class="st-row"><strong>仅显示本场错题</strong><button class="secondary" @click="attempt=''">查看全部错题</button></div>
     <div class="st-row spread">
       <div class="filters">
         <button
@@ -82,6 +83,7 @@ const items = ref([]),
   error = ref(''),
   source = ref('全部'),
   search = ref('')
+const attempt = ref(current.query.attempt || '')
 const focus = ref(current.query.reviewPoint || ''),
   pointById = ref(new Map()),
   videos = ref([])
@@ -98,6 +100,7 @@ const videoFor = (item) => videos.value.find((r) => r.kpIds.includes(String(item
 const visible = computed(() =>
   items.value.filter(
     (r) =>
+      (!attempt.value || r.eventId === attempt.value) &&
       (!focus.value || String(r.knowledgePointId) === focus.value) &&
       (source.value === '全部' || r.source === source.value) &&
       [r.stem, r.knowledgePointName, r.knowledgePointId].join(' ').includes(search.value)

@@ -20,3 +20,8 @@ export const startRoute = (student, courseCode, focusKpId) =>
 export const visitRoom = (student, course, run, node) =>
   api.post(base(student) + '/' + encodeURIComponent(run) + '/nodes/' + encodeURIComponent(node) + '/visit',
     null, { params: { course_id: course } })
+export const sendAction = (student, course, run, body) =>
+  api.post(base(student) + '/' + encodeURIComponent(run) + '/actions',body,{params:{course_id:course}})
+export const reportList = (student,course) => api.get(base(student)+'/reports',{params:{course_id:course}})
+
+export const previewRoute = (student,course,focusKpId) => api.get(base(student)+'/preview',{params:{course_id:course,focusKpId}})

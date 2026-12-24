@@ -1,0 +1,3275 @@
+.ember {isolation:isolate; text-align:left;
+  --camp:url('../../assets/game/backgrounds/generated/bg-run-entry-python-tower.jpg');
+  --map:url('../../assets/game/backgrounds/generated/bg-route-map-act1.jpg');
+  --arena:url('../../assets/game/backgrounds/generated/bg-combat-classroom-arena.jpg');
+  --room:url('../../assets/game/backgrounds/generated/bg-rest-site-study-campfire.jpg');
+  --boss:url('../../assets/game/backgrounds/generated/bg-boss-python-core.jpg');
+  --shop:url('../../assets/game/backgrounds/generated/bg-shop-mystic-bookstore.jpg');
+  --me:url('../../assets/game/characters/player-knight-idle.png');
+  --head:url('../../assets/game/characters/player-knight-avatar.png');
+  --guard:url('../../assets/game/characters/player-knight-guard.png');
+  --cast:url('../../assets/game/characters/player-knight-casting.png');
+  --atlas:url('../../assets/game/camp-stamps.png');
+  --foes:url('../../assets/game/characters/guardians.png');
+}
+.ember {
+  --gold: #f2c783;
+  --paper: #fff0ce;
+  --sea: #97e6dc;
+  --dim: #c7c5b8;
+  --faint: #a6ada9;
+  --line: #edc2804d;
+  --dark: #0e171c;
+  --serif: 'Noto Serif SC', 'STZhongsong', 'Songti SC', 'SimSun', serif;
+}
+.ember * {
+  box-sizing: border-box;
+}
+.ember {
+  margin: 0;
+  color: var(--paper);
+  font: 16px/1.55 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+  background: #0b1114;
+}
+.ember button,
+.ember select {
+  color: inherit;
+  font: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+}
+.ember button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  min-height: 40px;
+  transition: filter 0.16s, background-color 0.16s, color 0.16s;
+}
+.ember button:disabled {
+  opacity: 0.57;
+  cursor: not-allowed;
+}
+.ember button:not(:disabled):hover {
+  color: #fff5ce;
+  filter: brightness(1.22);
+}
+.ember button:focus-visible,
+.ember select:focus-visible {
+  outline: 3px solid #7fffea;
+  outline-offset: 4px;
+}
+.ember b,
+.ember h1,
+.ember h2,
+.ember h3 {
+  font-family: var(--serif);
+  letter-spacing: 0.04em;
+}
+.ember h1,
+.ember h2,
+.ember h3,
+.ember p {
+  margin: 0;
+}
+.ember p {
+  color: var(--dim);
+  line-height: 1.8;
+}
+.ember small,
+.ember .small {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--dim);
+}
+.ember h1 {
+  font-size: 36px;
+}
+.ember h2 {
+  font-size: 26px;
+}
+.ember h3 {
+  font-size: 21px;
+}
+.ember strong {
+  color: var(--gold);
+}
+.ember em {
+  font-style: normal;
+  color: var(--sea);
+}
+.ember .muted {
+  color: var(--faint);
+}
+.ember .red {
+  color: #ffad90;
+}
+.ember .ic {
+  width: 1.45em;
+  height: 1.45em;
+  vertical-align: middle;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ember .backdrop {
+  --art: var(--camp);
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(#070d12a6, transparent 23%, transparent 64%, #060e14 99%),
+    var(--art) center center/cover no-repeat;
+  z-index: -3;
+}
+.ember:not(.home) .backdrop:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #030e18a6;
+}
+.ember.tower .backdrop:after {
+  background: linear-gradient(90deg, #180f0200 45%, #08121794 90%);
+}
+.ember.home .backdrop:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #060e182e 0,
+    transparent 35%,
+    #08111524 54%,
+    #08101577 81%,
+    #050f14ab
+  );
+}
+.ember .ember-screen {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.ember header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 4.1%;
+  background: linear-gradient(180deg, #081116f5, #071016ba);
+  border-bottom: 1px solid var(--line);
+  height: 82px;
+  gap: 18px;
+}
+.ember header:after {
+  content: '';
+  position: absolute;
+  top: 80px;
+  height: 2px;
+  width: 15%;
+  left: 7%;
+  background: linear-gradient(90deg, transparent, #fbd99e, transparent);
+}
+.ember .row,
+.ember .spread,
+.ember .buttons {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ember .spread {
+  justify-content: space-between;
+}
+.ember .buttons {
+  margin-top: 22px;
+  gap: 12px;
+}
+.ember .avatar {
+  width: 54px;
+  height: 54px;
+  background: var(--head) center/cover;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #0d1619, 0 0 0 5px #b78e52;
+}
+.ember .user {
+  gap: 17px;
+  text-align: left;
+}
+.ember .user b {
+  font-size: 19px;
+}
+.ember .user small {
+  display: block;
+  color: var(--gold);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+.ember .course {
+  font-size: 16px;
+  border-left: 1px solid var(--line);
+  padding-left: 23px;
+  margin-left: 10px;
+}
+.ember .course .ic,
+.ember .stats .ic {
+  color: var(--gold);
+}
+.ember .stats {
+  gap: 22px;
+}
+.ember .stats .heart {
+  color: #f59173;
+}
+.ember .stats span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.ember .gold {
+  color: var(--gold);
+}
+.ember .stats .demo {
+  font-size: 12px;
+  letter-spacing: 0.07em;
+  color: var(--dim);
+  border: 1px solid #ffd98f55;
+  padding: 0 12px;
+  border-radius: 3px;
+  min-height: 32px;
+}
+.ember .link {
+  color: var(--gold);
+  min-height: 38px;
+}
+.ember .link:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.ember .eyebrow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+  letter-spacing: 0.17em;
+  color: var(--gold);
+  font-weight: 600;
+}
+.ember .eyebrow:before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  transform: rotate(45deg);
+  box-shadow: 0 0 10px #f1b75466;
+}
+.ember .btn,
+.ember .primary {
+  min-height: 46px;
+  padding: 10px 21px;
+  background: #19272fe6;
+  color: #ffe2aa;
+  border: 1px solid #d0ac6c99;
+  border-radius: 3px;
+  font-weight: 500;
+  position: relative;
+}
+.ember .btn:hover,
+.ember .selected {
+  background: #23403f;
+  border-color: var(--sea);
+  color: var(--sea);
+}
+.ember .primary,
+.ember .primary:hover:not(:disabled) {
+  background: linear-gradient(170deg, #ffdda2, #ebba70 58%, #d59b4e);
+  box-shadow: inset 0 0 0 3px #8b5b2b, inset 0 0 0 4px #ffe2a9, 0 6px 20px #04090977;
+  color: #2b1a09;
+  border: 1px solid #f8d89a;
+  font-weight: 700;
+}
+.ember .primary .ic {
+  width: 1.35em;
+}
+.ember .stage {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 596px;
+  padding: 32px 6vw 32px 4vw;
+}
+.ember .hero {
+  position: absolute;
+  left: 33%;
+  bottom: 0;
+  height: 66%;
+  max-height: 580px;
+  width: 37%;
+  transform: translateX(-50%);
+  z-index: -1;
+  background: var(--me) center bottom/contain no-repeat;
+  filter: drop-shadow(6px 15px 7px #05070aab);
+  pointer-events: none;
+}
+.ember .ground {
+  position: absolute;
+  bottom: 0;
+  left: 18%;
+  width: 30%;
+  height: 10%;
+  background: radial-gradient(closest-side, #08080ae6, transparent);
+  z-index: -2;
+}
+.ember .place {
+  position: absolute;
+  top: 7%;
+  left: 5%;
+  text-shadow: 0 3px 10px #020709, 0 2px 20px #05070a;
+}
+.ember .place h1 {
+  margin-top: 5px;
+  font-size: clamp(37px, 3.65vw, 64px);
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+.ember .place .eyebrow {
+  letter-spacing: 0.26em;
+}
+.ember .compass {
+  width: clamp(436px, 36vw, 590px);
+  padding: 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  position: relative;
+}
+.ember .glass {
+  background: linear-gradient(120deg, #14282aec, #0d1821f5 72%);
+  border: 1px solid #d5ab6980;
+  position: relative;
+  box-shadow: 0 12px 35px #02080a4d, inset 0 0 0 4px #101d22, inset 0 0 0 5px #f0ca7922;
+  border-radius: 3px;
+}
+.ember .glass:before,
+.ember .glass:after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+  border: 2px solid var(--gold);
+}
+.ember .glass:before {
+  left: -1px;
+  top: -1px;
+  border-right: none;
+  border-bottom: none;
+}
+.ember .glass:after {
+  right: -1px;
+  bottom: -1px;
+  border-top: none;
+  border-left: none;
+}
+.ember .intel {
+  padding: 16px 25px 13px;
+}
+.ember .headline {
+  font-size: 13px;
+  color: var(--sea);
+  letter-spacing: 0.1em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ember .headline .ic {
+  width: 20px;
+}
+.ember .intel h2 {
+  font-size: clamp(23px, 2vw, 30px);
+  margin: 2px 0 5px;
+  letter-spacing: 0.02em;
+}
+.ember .intel .link {
+  min-height: 36px;
+}
+.ember .intel p {
+  font-size: 15px;
+}
+.ember .metrics {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr 1fr;
+  border-block: 1px solid var(--line);
+  margin: 13px 0 8px;
+  padding: 13px 0;
+}
+.ember .metric {
+  flex-direction: column;
+  gap: 3px;
+  position: relative;
+}
+.ember .metric + .metric {
+  border-left: 1px solid #e9cf9850;
+}
+.ember .metric b {
+  font: 600 23px/1.3 Georgia, var(--serif);
+  color: var(--paper);
+}
+.ember .metric small {
+  font-size: 13px;
+}
+.ember .metric svg {
+  width: 32px;
+  height: 18px;
+}
+.ember .metric .up {
+  color: var(--sea);
+}
+.ember .todo {
+  justify-content: space-between;
+  width: 100%;
+  font-size: 15px;
+  gap: 8px;
+}
+.ember .todo .ic {
+  color: var(--gold);
+}
+.ember .todo > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ember .todo small {
+  color: #ffbf96;
+}
+.ember .door {
+  padding-top: 2px;
+  text-shadow: 0 2px 8px #0a131a;
+}
+.ember .door h3 {
+  font-size: 23px;
+}
+.ember .big {
+  width: 100%;
+  min-height: 70px;
+  font-family: var(--serif);
+  letter-spacing: 0.16em;
+  font-size: 25px;
+  margin-top: 10px;
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
+  text-shadow: none;
+}
+.ember .big:before,
+.ember .big:after {
+  content: '◆';
+  font: 14px serif;
+  color: #885824;
+  position: absolute;
+  left: 7%;
+}
+.ember .big:after {
+  left: auto;
+  right: 7%;
+}
+.ember .dock {
+  background: linear-gradient(180deg, #121f24ec, #070e14fa);
+  border-top: 1px solid #dab27199;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  padding: 17px 2vw 15px;
+}
+.ember .dock:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 78%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffdb99, transparent);
+}
+.ember .dock a {
+  flex: 1;
+  max-width: 220px;
+  gap: 12px;
+  position: relative;
+  min-height: 69px;
+  font: 600 clamp(16px, 1.4vw, 22px) var(--serif);
+  letter-spacing: 0.08em;
+}
+.ember .dock a + a:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  height: 80%;
+  width: 1px;
+  background: linear-gradient(transparent, #d8ae6270, transparent);
+}
+.ember .dock .ic {
+  width: 34px;
+  height: 34px;
+  color: var(--gold);
+  stroke-width: 1.3;
+  filter: drop-shadow(0 0 7px #f0b45735);
+}
+.ember .dock a.active {
+  color: #b0f6e7;
+  background: linear-gradient(transparent, #33645b55);
+  box-shadow: 0 2px #8ccab4;
+}
+.ember .dock .active .ic {
+  color: inherit;
+}
+.ember .mark {
+  position: absolute;
+  top: 8px;
+  right: 10%;
+  width: 7px;
+  height: 7px;
+  background: #ff9862;
+  transform: rotate(45deg);
+  box-shadow: 0 0 6px #e99444;
+}
+.ember .page {
+  width: min(1060px, 93%);
+  margin: auto;
+  padding: 24px 0 34px;
+}
+.ember .page.narrow {
+  width: min(760px, 93%);
+}
+.ember .subhead {
+  margin-bottom: 16px;
+}
+.ember .subhead b {
+  font-size: 18px;
+}
+.ember .inner {
+  padding: clamp(22px, 3vw, 42px);
+}
+.ember .inner h1 {
+  margin: 0.2em 0 0.45em;
+}
+.ember .inner h2 {
+  margin: 0.4em 0;
+}
+.ember .line {
+  height: 1px;
+  background: linear-gradient(90deg, var(--line), #c9aa6814);
+  margin: 20px 0;
+}
+.ember .entry {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  justify-content: space-between;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding: 16px 6px;
+  gap: 16px;
+  min-height: 72px;
+}
+.ember .entry b {
+  font-size: 18px;
+}
+.ember .entry small {
+  display: block;
+  margin-top: 4px;
+}
+.ember .entry > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.ember .entry:hover {
+  background: #b6dab30d;
+}
+.ember .entry .ic {
+  width: 18px;
+}
+.ember .grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 25px;
+  align-items: center;
+}
+.ember .tray {
+  background: #0a171bd9;
+  padding: 18px;
+  border: 1px solid #a3c6c02b;
+  margin: 15px 0;
+  color: var(--dim);
+  line-height: 1.8;
+}
+.ember .choice {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 15px;
+  background: #0a161d;
+  border: 1px solid #b7b99452;
+  margin: 10px 0;
+  padding: 12px 16px;
+  min-height: 53px;
+  text-align: left;
+  border-radius: 2px;
+}
+.ember .choice strong {
+  font: 600 19px Georgia;
+}
+.ember .choice.selected {
+  border-color: var(--sea);
+  background: #193638;
+}
+.ember .tag {
+  display: inline-block;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--sea);
+  border: 1px solid #89c6bc77;
+  padding: 4px 9px;
+  border-radius: 2px;
+}
+.ember .rail {
+  height: 9px;
+  background: #070f13;
+  border-radius: 5px;
+  overflow: hidden;
+  margin: 9px 0;
+}
+.ember .rail i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #42877e, #96e7d2);
+}
+.ember .rail.enemy i {
+  background: linear-gradient(90deg, #ae5237, #f2a065);
+}
+.ember .duel {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 26px;
+  align-items: center;
+}
+.ember .opponent {
+  height: 106px;
+  width: 125px;
+  background: var(--foes) center/contain no-repeat;
+  filter: drop-shadow(0 6px 10px #0006);
+}
+.ember .stageMap {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(420px, 1fr) minmax(340px, 30vw);
+  padding: 26px 4%;
+  gap: 3%;
+  min-height: 588px;
+  align-items: center;
+}
+.ember .paper {
+  position: relative;
+  height: 100%;
+  max-height: 840px;
+  min-height: 556px;
+  background: radial-gradient(ellipse, #efdbafee 15%, #e2c291dc 69%, #c5995fbf);
+  box-shadow: inset 0 0 40px #56311485, 0 12px 30px #0006;
+  border: 1px solid #8b5b2d;
+  color: #422916;
+  border-radius: 4px;
+}
+.ember .paper:before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid #71401d8a;
+  pointer-events: none;
+}
+.ember .paper > .maptitle {
+  position: absolute;
+  top: 5%;
+  left: 5%;
+  font-size: clamp(20px, 1.9vw, 35px);
+}
+.ember .mapline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ember .token {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  flex-direction: column;
+  color: #432815;
+  gap: 5px;
+  min-width: 94px;
+}
+.ember .token:hover:not(:disabled) {
+  color: #422916;
+}
+.ember .token b {
+  background: #ebd6a8e6;
+  padding: 1px 8px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.ember .coin {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 59px;
+  height: 59px;
+  box-shadow: 0 0 0 3px #f1d59f, 0 0 0 5px #7f592f, 0 8px 12px #3319026b;
+  background: #553823;
+  color: #ffe8ac;
+  position: relative;
+  border: 1px solid #ffdd9d;
+}
+.ember .elite .coin,
+.ember .boss .coin {
+  width: 69px;
+  height: 69px;
+  background: #8d3925;
+}
+.ember .coin .ic {
+  height: 60%;
+  width: 60%;
+}
+.ember .open .coin {
+  background: #1e5a58;
+}
+.ember .done .coin {
+  background: #64683e;
+}
+.ember .locked .coin {
+  color: #c1afa0;
+  background: #59493f;
+}
+.ember .token.focus .coin {
+  outline: 2px solid #93672b;
+  outline-offset: 10px;
+  box-shadow: 0 0 0 3px #ffe3a4, 0 0 0 5px #7f592f, 0 0 28px 14px #fff0b0;
+}
+.ember .token.focus b {
+  color: #fff4d2;
+  background: #53321d;
+}
+.ember .legend {
+  position: absolute;
+  bottom: 6%;
+  right: 5%;
+  font-size: 13px;
+}
+.ember .legend div {
+  margin-top: 5px;
+}
+.ember .mapinfo {
+  padding: 26px;
+  align-self: center;
+}
+.ember .mapinfo h1 {
+  margin: 10px 0;
+}
+.ember .mapinfo .buttons button {
+  width: 100%;
+}
+.ember .state {
+  margin: 9px 0;
+  color: var(--dim);
+}
+.ember .badge {
+  background: #785329;
+  color: #ffedbc;
+  border-radius: 20px;
+  padding: 4px 13px;
+  font-size: 13px;
+}
+.ember .code {
+  font: 500 20px/2 Consolas, monospace;
+  white-space: pre-wrap;
+  color: var(--sea);
+}
+.ember .slices {
+  display: flex;
+  justify-content: center;
+  margin: 18px 0 7px;
+}
+.ember .slices span {
+  text-align: center;
+  min-width: 46px;
+  width: 16%;
+  padding: 9px 0;
+  border: 1px solid #a5bdb044;
+  background: #10202b;
+}
+.ember .slices em {
+  display: block;
+  font-size: 22px;
+}
+.ember .slices .lit {
+  background: #27675e;
+}
+.ember .notice {
+  padding: 14px 19px;
+  border-left: 3px solid #77ceb9;
+  background: #76cab714;
+  margin: 14px 0;
+  line-height: 1.75;
+}
+.ember .tall {
+  line-height: 2;
+}
+.ember .bad {
+  border-color: #ff9977;
+  background: #ffad9014;
+}
+.ember .artbox {
+  border-radius: 3px;
+  min-height: 265px;
+  background: var(--arena) 50% 52% / cover;
+  box-shadow: inset 0 0 40px #09141a;
+}
+.ember .skill {
+  margin: 10px 0;
+  padding: 18px;
+  text-align: left;
+  justify-content: space-between;
+  border: 1px solid var(--line);
+  width: 100%;
+}
+.ember .skill.active {
+  border-color: var(--sea);
+  background: #2e58533b;
+}
+.ember .skill span {
+  color: var(--dim);
+  font-size: 14px;
+}
+.ember .tabs {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 10px 0 17px;
+  border-bottom: 1px solid var(--line);
+}
+.ember .tabs button {
+  color: var(--dim);
+  padding: 7px 1px;
+}
+.ember .tabs .active {
+  border-bottom: 2px solid var(--gold);
+  color: var(--gold);
+}
+.ember .toast {
+  position: fixed;
+  bottom: 120px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 18px;
+  background: #162c2b;
+  border: 1px solid #aecbb0;
+  z-index: 8;
+  box-shadow: 0 6px 28px #000a;
+  pointer-events: none;
+  max-width: 92vw;
+}
+.ember .toast:empty {
+  display: none;
+}
+.ember .question {
+  margin: 20px 0 10px;
+  font: 500 21px/1.6 Consolas, 'Microsoft YaHei', sans-serif;
+}
+.ember .only {
+  position: absolute;
+  clip-path: inset(50%);
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+}
+.ember button:active {
+  filter: brightness(0.85);
+}
+@media (max-width: 990px) {
+  .ember .stage {
+    padding-right: 3vw;
+  }
+  .ember .compass {
+    width: 410px;
+  }
+  .ember .stageMap {
+    grid-template-columns: 1fr 320px;
+    gap: 18px;
+    padding: 20px;
+  }
+  .ember .paper {
+    min-height: 526px;
+  }
+  .ember .mapinfo {
+    padding: 19px;
+  }
+  .ember .mapinfo h1 {
+    font-size: 27px;
+  }
+  .ember .dock a {
+    gap: 7px;
+    font-size: 16px;
+  }
+  .ember .dock .ic {
+    width: 26px;
+  }
+  .ember .hero {
+    left: 26%;
+    width: 44%;
+  }
+  .ember .stats {
+    gap: 10px;
+  }
+  .ember .dock .mark {
+    top: 0;
+  }
+  .ember .course {
+    margin: 0;
+    padding-left: 12px;
+  }
+  .ember .legend {
+    font-size: 11px;
+  }
+  .ember .token b {
+    font-size: 14px;
+  }
+}
+@media (max-width: 800px) {
+  .ember header {
+    height: auto;
+    padding: 10px 4%;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-height: 68px;
+  }
+  .ember header:after {
+    display: none;
+  }
+  .ember .avatar {
+    width: 38px;
+    height: 38px;
+  }
+  .ember .user {
+    gap: 10px;
+  }
+  .ember .user b {
+    font-size: 16px;
+  }
+  .ember .user small {
+    display: none;
+  }
+  .ember .stats {
+    font-size: 14px;
+  }
+  .ember .stats .demo {
+    padding: 2px 5px;
+    font-size: 11px;
+    min-height: 26px;
+  }
+  .ember .course {
+    font-size: 14px;
+  }
+  .ember .course .ic {
+    display: none;
+  }
+  .ember .stage {
+    display: block;
+    padding: 0 4% 18px;
+    min-height: 0;
+  }
+  .ember .place {
+    position: relative;
+    top: auto;
+    left: auto;
+    padding: 24px 0;
+    height: clamp(200px, 32svh, 335px);
+  }
+  .ember .place h1 {
+    font-size: 32px;
+  }
+  .ember .place .eyebrow {
+    font-size: 12px;
+  }
+  .ember .hero {
+    width: 56%;
+    height: clamp(174px, 29svh, 305px);
+    top: 2.5svh;
+    bottom: auto;
+    left: 65%;
+  }
+  .ember .ground {
+    display: none;
+  }
+  .ember .compass {
+    width: 100%;
+    gap: 13px;
+    padding: 0;
+  }
+  .ember .intel {
+    padding: 15px 20px 10px;
+  }
+  .ember .intel p {
+    font-size: 14px;
+  }
+  .ember .intel h2 {
+    font-size: 23px;
+  }
+  .ember .metrics {
+    margin: 9px 0 6px;
+    padding: 9px 0;
+  }
+  .ember .metric b {
+    font-size: 20px;
+  }
+  .ember .big {
+    font-size: 21px;
+    min-height: 57px;
+  }
+  .ember .door h3 {
+    font-size: 19px;
+  }
+  .ember .door {
+    padding: 0 6px;
+  }
+  .ember .dock {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 8px 6px;
+    gap: 0;
+  }
+  .ember .dock a {
+    min-height: 58px;
+    font-size: 15px;
+  }
+  .ember .dock .ic {
+    width: 24px;
+  }
+  .ember .dock a:nth-child(4):before {
+    display: none;
+  }
+  .ember .mark {
+    top: 5px;
+    right: 8%;
+  }
+  .ember .stageMap {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+    gap: 14px;
+    min-height: 0;
+  }
+  .ember .paper {
+    min-height: 489px;
+  }
+  .ember .paper > .maptitle {
+    font-size: 18px;
+    top: 5%;
+  }
+  .ember .mapinfo {
+    width: 100%;
+    padding: 20px;
+  }
+  .ember .mapinfo .buttons {
+    display: flex;
+  }
+  .ember .mapinfo .buttons button {
+    width: auto;
+    flex: 1;
+    white-space: nowrap;
+  }
+  .ember .token .coin {
+    width: 47px;
+    height: 47px;
+  }
+  .ember .token b {
+    font-size: 13px;
+  }
+  .ember .token {
+    min-width: 70px;
+  }
+  .ember .legend {
+    font-size: 11px;
+    bottom: 4%;
+  }
+  .ember .inner {
+    padding: 21px;
+  }
+  .ember .grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .ember .page {
+    padding: 12px 0 25px;
+  }
+  .ember h1 {
+    font-size: 28px;
+  }
+  .ember h2 {
+    font-size: 22px;
+  }
+  .ember .entry b {
+    font-size: 16px;
+  }
+  .ember .entry {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .ember .entry small {
+    font-size: 12px;
+  }
+  .ember .spread,
+  .ember .row {
+    gap: 9px;
+  }
+  .ember .subhead {
+    margin-bottom: 7px;
+  }
+  .ember .btn,
+  .ember .primary {
+    padding: 10px 14px;
+    font-size: 15px;
+  }
+  .ember .duel {
+    gap: 12px;
+  }
+  .ember .opponent {
+    width: 60px;
+    height: 67px;
+  }
+  .ember .duel b {
+    font-size: 15px;
+  }
+  .ember .question {
+    font-size: 18px;
+  }
+  .ember .toast {
+    width: max-content;
+    font-size: 14px;
+  }
+  .ember.home .backdrop {
+    background-position: 36% 0;
+    background-size: auto 63svh;
+    background-color: #0a1419;
+  }
+  .ember.home .backdrop:before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 35svh, #0a1419 61svh);
+  }
+}
+@media (max-width: 570px) {
+  .ember header {
+    padding: 10px 5% 6px;
+    gap: 0;
+  }
+  .ember header > .row:first-child {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .ember .stats {
+    justify-content: space-between;
+    width: 100%;
+    gap: 4px;
+    padding-top: 7px;
+  }
+  .ember .stats button {
+    min-height: 33px;
+  }
+  .ember .stats .ic {
+    width: 21px;
+  }
+  .ember .place {
+    padding-top: 18px;
+    height: clamp(163px, 24svh, 255px);
+  }
+  .ember .hero {
+    height: clamp(151px, 23svh, 235px);
+    left: 70%;
+    top: 1svh;
+    width: 57%;
+  }
+  .ember .intel h2 {
+    font-size: 21px;
+  }
+  .ember .metric b {
+    font-size: 18px;
+  }
+  .ember .metric small {
+    font-size: 12px;
+  }
+  .ember .todo {
+    font-size: 14px;
+  }
+  .ember .todo small {
+    font-size: 12px;
+  }
+  .ember .intel {
+    padding: 14px 15px 8px;
+  }
+  .ember .intel p {
+    line-height: 1.55;
+  }
+  .ember .place h1 {
+    font-size: 28px;
+  }
+  .ember .stageMap {
+    padding: 10px;
+  }
+  .ember .dock a {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .ember .dock .ic {
+    width: 21px;
+  }
+  .ember .mark {
+    right: 4%;
+  }
+  .ember .door .small {
+    font-size: 12px;
+  }
+  .ember .page .buttons {
+    gap: 8px;
+  }
+  .ember .paper > .maptitle {
+    font-size: 16px;
+  }
+  .ember .paper {
+    min-height: 458px;
+  }
+  .ember .legend {
+    font-size: 10px;
+  }
+  .ember .token b {
+    letter-spacing: 0;
+    padding: 1px 4px;
+  }
+  .ember .hero {
+    filter: drop-shadow(4px 6px 5px #090b0d);
+  }
+  .ember .inner {
+    padding: 16px;
+  }
+  .ember .tabs {
+    gap: 12px;
+  }
+  .ember .opponent {
+    display: none;
+  }
+  .ember .duel {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ember .choice {
+    padding: 12px;
+    margin: 8px 0;
+  }
+  .ember .entry > span:last-child {
+    gap: 3px;
+  }
+  .ember .entry {
+    font-size: 13px;
+  }
+  .ember .entry b {
+    font-size: 15px;
+  }
+  .ember .code {
+    font-size: 16px;
+  }
+  .ember .mapinfo .buttons {
+    margin-top: 13px;
+  }
+  .ember .mapinfo .line {
+    margin: 12px 0;
+  }
+  .ember .mapinfo h1 {
+    font-size: 24px;
+  }
+  .ember .big {
+    font-size: 20px;
+  }
+  .ember .slices span {
+    min-width: 40px;
+  }
+  .ember .course {
+    padding: 0;
+    border: none;
+  }
+  .ember .rail {
+    margin: 6px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ember * {
+    transition: none !important;
+  }
+}
+.ember .mapinfo .link {
+  font-size: 14px;
+}
+.ember .heart .ic {
+  color: #f59173;
+}
+.ember .battle .backdrop:after {
+  background: #030c1655 !important;
+}
+.ember .battle .inner {
+  background: linear-gradient(120deg, #112628f2, #0a161df2);
+}
+@media (min-width: 801px) and (max-height: 835px) {
+  .ember header {
+    height: 68px;
+  }
+  .ember header:after {
+    top: 67px;
+  }
+  .ember .dock {
+    padding: 8px 2vw;
+  }
+  .ember .dock a {
+    min-height: 59px;
+  }
+  .ember .stage {
+    min-height: 534px;
+    padding-block: 20px;
+  }
+  .ember .stageMap {
+    padding-block: 14px;
+    min-height: 535px;
+  }
+  .ember .paper {
+    min-height: 493px;
+  }
+  .ember .mapinfo {
+    padding: 19px 22px;
+  }
+  .ember .mapinfo .line {
+    margin: 12px 0;
+  }
+  .ember .mapinfo h1 {
+    font-size: 29px;
+    margin: 3px 0 7px;
+  }
+  .ember .mapinfo .tray {
+    padding: 11px 16px;
+    margin: 10px 0;
+  }
+  .ember .mapinfo .buttons {
+    margin-top: 12px;
+    gap: 9px;
+  }
+  .ember .mapinfo .buttons button {
+    min-height: 42px;
+    padding-block: 7px;
+  }
+  .ember .mapinfo p {
+    line-height: 1.62;
+  }
+  .ember .mapinfo .link {
+    min-height: 31px;
+  }
+  .ember .mapinfo small {
+    font-size: 12px;
+  }
+  .ember .paper .coin {
+    width: 51px;
+    height: 51px;
+  }
+  .ember .compass {
+    gap: 10px;
+  }
+  .ember .hero {
+    height: 62%;
+  }
+}
+@media (max-width: 570px) {
+  .ember .dock {
+    padding: 5px;
+  }
+  .ember .mapinfo .link {
+    font-size: 13px;
+  }
+  .ember .paper > .maptitle {
+    top: 4%;
+  }
+}
+.ember .actorHot,
+.ember .gateHot {
+  position: absolute;
+  background: transparent;
+  left: 26%;
+  bottom: 5%;
+  height: 51%;
+  width: 14%;
+  border: 0;
+}
+.ember .gateHot {
+  left: 30%;
+  bottom: 56%;
+  height: 28%;
+  width: 9%;
+}
+.ember .actorHot:focus-visible,
+.ember .gateHot:focus-visible {
+  outline-offset: 0;
+}
+.ember.home .user .avatar {
+  pointer-events: none;
+}
+@media (max-width: 990px) {
+  .ember .actorHot,
+  .ember .gateHot {
+    display: none;
+  }
+} /* 塔门与书房 */
+.ember {
+  --paper: #f7efdb;
+  --gold: #e6c28b;
+  --dim: #cdc8bb;
+  --sea: #a6d4c3;
+  --line: #dfc89e40;
+  --faint: #aea99d;
+}
+.ember {
+  background: #100f0e;
+}
+.ember:not(.home) .backdrop:after {
+  background: #0a0b0bc2;
+}
+.ember header,
+.ember .dock {
+  background: #121413f2;
+  border-color: #bda27745;
+}
+.ember header {
+  height: 74px;
+  padding-inline: 4.3%;
+}
+.ember header:after,
+.ember .dock:before,
+.ember .glass:before,
+.ember .glass:after,
+.ember .big:before,
+.ember .big:after,
+.ember .stageMap .paper:after,
+.ember .eyebrow:before {
+  display: none;
+}
+.ember .avatar {
+  background-size: cover;
+  background-position: 50% 42%;
+  background-color: #3e2d20;
+  width: 47px;
+  height: 47px;
+  box-shadow: none;
+  border-color: #a38758;
+}
+.ember .user small {
+  color: #c7bca8;
+  letter-spacing: 0.05em;
+}
+.ember .user {
+  gap: 13px;
+}
+.ember .user b {
+  font-family: inherit;
+  font-size: 17px;
+}
+.ember header .stats {
+  font-variant-numeric: tabular-nums;
+}
+.ember .stats span {
+  gap: 7px;
+}
+.ember .stats .demo {
+  border: 0;
+  padding-inline: 0;
+  font-size: 13px;
+}
+.ember .stats .ic {
+  width: 24px;
+  height: 24px;
+}
+.ember .stats .heart {
+  display: flex;
+}
+.ember .stats .heart .ic {
+  color: #ce836b;
+}
+.ember .stats .gold {
+  color: var(--dim);
+}
+.ember .course .ic {
+  display: none;
+}
+.ember .course {
+  padding-left: 22px;
+}
+.ember .stats .gold,
+.ember .smallAction {
+  min-width: 32px;
+}
+.ember .stamp {
+  display: inline-block;
+  flex-shrink: 0;
+  mask-image: var(--atlas);
+  mask-size: 400% 400%;
+  mask-position: var(--u) var(--v);
+  mask-repeat: no-repeat;
+  background-color: currentColor;
+}
+.ember .textIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: normal 1.3em/1 Georgia, serif;
+  min-width: 0.68em;
+  width: auto;
+  height: 1em;
+}
+.ember .textIcon.help {
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font: 600 14px Georgia;
+  width: 19px;
+  height: 19px;
+}
+.ember .textIcon.check {
+  font: 600 1.05em/1 'Segoe UI Symbol', sans-serif;
+}
+.ember .textIcon.play {
+  font-size: 1.1em;
+}
+.ember .link {
+  gap: 0.35em;
+}
+.ember .link:focus-visible,
+.ember .token:focus-visible {
+  outline-offset: 2px;
+}
+.ember button:focus-visible,
+.ember select:focus-visible {
+  outline: 2px solid #f9d69a;
+}
+.ember button:not(:disabled):hover {
+  filter: brightness(1.1);
+}
+.ember .glass {
+  background: linear-gradient(128deg, #212622fa, #171918f7);
+  box-shadow: 0 10px 25px #05050433;
+  border: 1px solid #d3b58256;
+  border-radius: 5px;
+}
+.ember .page .inner {
+  background: #191c1af7;
+}
+.ember .btn,
+.ember .tag,
+.ember .choice {
+  border-radius: 4px;
+}
+.ember .btn {
+  background: #ffffff08;
+  border-color: #b6a48565;
+  color: var(--paper);
+}
+.ember .btn:hover,
+.ember .btn.selected {
+  background: #364940;
+  color: #d4f1dc;
+  border-color: #94b2a1;
+}
+.ember .primary,
+.ember .primary:hover:not(:disabled) {
+  border: 1px solid #f5d299;
+  background: linear-gradient(#f2d19a, #e1b875);
+  color: #382711;
+  box-shadow: inset 0 0 0 2px #d0a664, 0 3px 9px #100b0626;
+  border-radius: 4px;
+}
+.ember .big {
+  min-height: 61px;
+  margin-top: 6px;
+  letter-spacing: 0.08em;
+  clip-path: none;
+  font-size: 23px;
+}
+.ember .big .ic {
+  width: 1.29em;
+  height: 1.29em;
+}
+.ember .primary .ic {
+  color: inherit;
+}
+.ember .red {
+  color: #e7a489;
+}
+.ember .notice {
+  background-color: #a3e4c00b;
+  border-color: var(--sea);
+}
+.ember .tray {
+  background: #0a0c0a55;
+}
+.ember .door h3 {
+  font-size: 20px;
+  letter-spacing: 0.02em;
+}
+.ember .door .link {
+  font-size: 15px;
+}
+.ember .door {
+  padding: 0;
+}
+.ember .dock {
+  padding: 0 4%;
+  min-height: 78px;
+}
+.ember .dock a {
+  min-height: 72px;
+  font-family: inherit;
+  font-weight: 500;
+  font-size: clamp(15px, 1.15vw, 19px);
+  letter-spacing: 0.025em;
+  gap: 9px;
+  color: #cfc8b8;
+}
+.ember .dock a + a:before {
+  height: 38%;
+  background: #dfc38c26;
+}
+.ember .dock a.active {
+  background: linear-gradient(0deg, #e2bf8521, transparent 95%);
+  box-shadow: inset 0 -3px #e1bd81;
+  color: #f1d19b;
+}
+.ember .dock .ic {
+  filter: none;
+  color: #c4b494;
+  width: 31px;
+  height: 31px;
+}
+.ember .dock .mark {
+  height: 6px;
+  width: 6px;
+  background: #e29167;
+  box-shadow: none;
+  top: 24%;
+  right: 14%;
+  border-radius: 50%;
+}
+.ember .stage {
+  padding-right: 7vw;
+  min-height: 535px;
+}
+.ember .compass {
+  gap: 26px;
+  width: clamp(424px, 34.8vw, 525px);
+}
+.ember.home .backdrop:after {
+  background: linear-gradient(90deg, #070a0b33, transparent 39%, #100f0c45 56%, #080906a6 86%);
+}
+.ember.home .backdrop {
+  background-image: linear-gradient(180deg, #08080875, transparent 33%, transparent 69%, #090a0abd),
+    var(--camp);
+}
+.ember .place {
+  left: 6%;
+  top: 9%;
+}
+.ember .place h1 {
+  font-size: clamp(36px, 3.4vw, 52px);
+  letter-spacing: 0.09em;
+}
+.ember .place .eyebrow {
+  letter-spacing: 0.14em;
+  color: #e2bc81;
+}
+.ember .place .link {
+  font-size: 14px;
+  color: var(--dim);
+}
+.ember .hero {
+  height: 60%;
+  bottom: 3.5%;
+  left: 32%;
+  transform: translateX(-50%) scaleX(-1);
+  filter: drop-shadow(-2px 9px 7px #0b0a098c);
+}
+.ember .actorHot {
+  left: 24%;
+  height: 54%;
+}
+.ember .gateHot {
+  left: 29%;
+  bottom: 60%;
+  height: 22%;
+}
+.ember .intel {
+  padding: 20px 26px 10px;
+  background: linear-gradient(105deg, #17201ef5, #171b19ed);
+  border-color: #e4c18a50;
+}
+.ember .headline {
+  color: var(--gold);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+}
+.ember .headline .ic {
+  width: 24px;
+  height: 24px;
+}
+.ember .intel .spread > .link:last-child {
+  font-size: 14px;
+  color: #cfc9b9;
+}
+.ember .intel h2 {
+  font-size: clamp(23px, 1.86vw, 29px);
+  margin: 7px 0 4px;
+}
+.ember .intel p {
+  margin-bottom: 4px;
+  color: #c6c4b9;
+}
+.ember .intel .link {
+  font-size: 15px;
+}
+.ember .metrics {
+  margin: 13px 0 6px;
+  padding: 15px 0;
+}
+.ember .metric b {
+  font: 500 20px/1.4 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ember .metric small {
+  font-size: 13px;
+}
+.ember .metric + .metric {
+  border-color: var(--line);
+}
+.ember .todo small {
+  color: #e7bc91;
+}
+.ember .todo .ic {
+  width: 20px;
+  height: 20px;
+}
+.ember .metric:hover b {
+  color: #ffdf9e;
+}
+/* 路线的线段和命中区域始终由关卡数据确定 */
+.ember.tower .backdrop:after {
+  background: #0b0b0a9c;
+}
+.ember .stageMap {
+  padding: 26px 6%;
+  grid-template-columns: minmax(0, 1fr) clamp(350px, 30vw, 443px);
+  gap: 4vw;
+  min-height: 555px;
+}
+.ember .paper {
+  background: linear-gradient(#efd1a23b, #efce9b24), var(--map) center/184% 108% no-repeat;
+  border: 0;
+  min-height: 514px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 36px #2b1c10ae, 0 6px 25px #07060469;
+}
+.ember .paper:before {
+  border-color: #5734186b;
+}
+.ember .paper > .maptitle {
+  left: 6%;
+  color: #442d1a;
+  font-size: 23px;
+}
+.ember .token {
+  gap: 6px;
+}
+.ember .token b {
+  padding: 1px 7px;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 1.5;
+  background: #e1bd89ed;
+  color: #3b2614;
+}
+.ember .token b .ic {
+  width: 16px;
+  height: 16px;
+}
+.ember .token .coin {
+  background: #4e3928;
+  color: #fbdfaa;
+  border: 0;
+  box-shadow: 0 0 0 3px #dec394, 0 0 0 4px #482e1a, 0 5px 7px #2312064a;
+}
+.ember .token.open .coin {
+  background: #224e48;
+  color: #fff1d7;
+}
+.ember .token.locked .coin {
+  background: #564736;
+  color: #cbb390;
+}
+.ember .token.done .coin {
+  background: #5c612f;
+}
+.ember .token .ic {
+  width: 72%;
+  height: 72%;
+}
+.ember .token .check {
+  font-size: 27px;
+}
+.ember .token.focus .coin {
+  outline: 2px solid #54351c;
+  outline-offset: 8px;
+  box-shadow: 0 0 0 4px #f1d29c, 0 0 0 5px #462615, 0 6px 10px #28150165;
+}
+.ember .token.focus b {
+  background: #46301f;
+  color: #fff1d3;
+}
+.ember .token.focus.open .coin {
+  background: #7d3424;
+}
+.ember .legend {
+  color: #341d10;
+  background: #e3c699b3;
+  padding: 2px 8px 6px;
+}
+.ember .mapinfo {
+  padding: 24px 26px;
+}
+.ember .mapinfo h1 {
+  font-size: 32px;
+}
+.ember .mapinfo .buttons {
+  gap: 10px;
+}
+.ember .mapinfo .eyebrow {
+  letter-spacing: 0.1em;
+}
+.ember .mapinfo .tray {
+  border-color: var(--line);
+}
+.ember .mapinfo .tag {
+  border: 0;
+  padding: 0;
+  font-size: 14px;
+}
+.ember .mapinfo .line {
+  margin: 15px 0;
+}
+/* 实景对话，人物站位与选择区分开 */
+.ember:is(.battle, .event) .backdrop {
+  background: var(--art) center/cover no-repeat;
+}
+.ember:is(.battle, .event) .backdrop:after {
+  background: linear-gradient(
+    180deg,
+    #090a0af0 0%,
+    #0a0c0dba 9%,
+    #0c101026 27%,
+    #0b0b0b08 54%,
+    #0b0b0be6 88%
+  ) !important;
+}
+.ember .sceneTalk {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 100svh;
+}
+.ember .battleTop,
+.ember .screenTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4%;
+  padding: clamp(21px, 3svh, 38px) 5vw 0;
+  text-shadow: 0 1px 3px #080909;
+}
+.ember .battleTop {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 2.5vw;
+  align-items: start;
+}
+.ember .battleHud {
+  min-width: 0;
+}
+.ember .meter {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 7px;
+}
+.ember .meter strong {
+  color: var(--paper);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.ember .meter span {
+  font: 500 15px 'Microsoft YaHei UI';
+  color: #ede5d6;
+}
+.ember .battleHud .rail {
+  height: 6px;
+  border: 0;
+  box-shadow: none;
+  margin: 8px 0;
+  background: #ffffff29;
+  border-radius: 6px;
+}
+.ember .rail i {
+  background: #89c5b1;
+}
+.ember .rail.enemy i {
+  background: #da8c6a;
+}
+.ember .battleHud.foe small {
+  display: block;
+  text-align: right;
+}
+.ember .roundName {
+  text-align: center;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 4px;
+}
+.ember .roundName b,
+.ember .screenTop b {
+  font-size: 23px;
+  letter-spacing: 0.045em;
+  color: #f3e9d5;
+}
+.ember .roundName small,
+.ember .battleHud small {
+  color: #d8d1c0;
+  font-size: 14px;
+}
+.ember .pauser,
+.ember .smallAction {
+  padding: 0 15px;
+  min-height: 39px;
+  background: #12141066;
+  border: 1px solid #e4d3aa73;
+  border-radius: 30px;
+  color: #f3e8cd;
+  font-size: 14px;
+}
+.ember .screenTop {
+  align-items: center;
+}
+.ember .screenTop .link {
+  font-size: 16px;
+  color: var(--paper);
+}
+.ember .actors {
+  display: flex;
+  min-height: 245px;
+  flex: 1;
+  position: relative;
+  margin: 0 8%;
+  z-index: -1;
+}
+.ember .actors > div {
+  position: absolute;
+  bottom: 1%;
+  background: var(--me) center bottom/contain no-repeat;
+  filter: drop-shadow(0 10px 7px #0a050578);
+}
+.ember .actors > div:before {
+  content: '';
+  position: absolute;
+  bottom: -2%;
+  left: 50%;
+  width: 77%;
+  transform: translateX(-50%);
+  height: 8%;
+  background: radial-gradient(closest-side, #080806b5, transparent);
+  z-index: -1;
+}
+.ember .actors .player {
+  left: 20%;
+  height: 84%;
+  aspect-ratio: 0.88;
+  transform: translateX(-50%) scaleX(-1);
+  max-height: 435px;
+}
+.ember .actors .casting {
+  background-image: var(--cast);
+  aspect-ratio: 0.7;
+}
+.ember .actors .rival {
+  right: 20%;
+  height: 66%;
+  transform: translateX(50%);
+  max-height: 355px;
+  background-image: var(--foes);
+  aspect-ratio: 1;
+  background-size: 300% 100%;
+  background-position: center;
+}
+.ember .warden .rival {
+  height: 87%;
+  max-height: 475px;
+  background-position: right;
+}
+.ember .grimoire .rival {
+  height: 71%;
+  background-position: left;
+  bottom: 4%;
+}
+.ember .grimoire .rival:before {
+  bottom: 1%;
+}
+.ember .actors.defeated .rival {
+  filter: grayscale(0.6) brightness(0.7);
+  opacity: 0.68;
+}
+.ember .talkBase {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 8vw;
+  align-items: center;
+  padding: 2.3svh 7vw 4.5svh;
+  background: linear-gradient(#0d1010b0, #0d1111ef 48%, #0c0f0ffa);
+  min-height: 32svh;
+}
+.ember .talkBase:before {
+  position: absolute;
+  content: '';
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 12svh;
+  transform: translateY(-100%);
+  background: linear-gradient(transparent, #0d1010b0);
+  pointer-events: none;
+}
+.ember .speech {
+  align-self: center;
+  min-width: 0;
+}
+.ember .speaker {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  padding-bottom: 9px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #e1c69746;
+}
+.ember .speaker h1 {
+  font-size: clamp(21px, 1.7vw, 27px);
+  color: var(--gold);
+}
+.ember .speaker span {
+  font-size: 14px;
+  color: var(--dim);
+}
+.ember .words {
+  color: #fff7e7;
+  font: 500 clamp(22px, 1.9vw, 31px) / 1.6 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+  overflow-wrap: anywhere;
+}
+.ember .words code {
+  font: inherit;
+  font-family: Consolas, monospace;
+}
+.ember .qline {
+  display: block;
+}
+.ember .minor {
+  color: #c5c1b6;
+  font-size: 14px;
+  margin-top: 10px;
+}
+.ember .explain {
+  font-size: 18px;
+  color: #eee6d5;
+  margin-top: 9px;
+}
+.ember .gear,
+.ember .gear .buttons {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.ember .gear {
+  margin-top: 14px;
+  gap: 13px;
+}
+.ember .gear .buttons {
+  margin: 0;
+}
+.ember .gear .btn {
+  min-height: 37px;
+  font-size: 14px;
+  padding: 5px 13px;
+  border-radius: 4px;
+}
+.ember .gear .selected {
+  background: #38504b;
+  color: #c8eddf;
+  border-color: #829e90;
+}
+.ember .gear small {
+  font-size: 13px;
+}
+.ember .responses {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ember .reply {
+  color: #f4edde;
+  display: flex;
+  min-height: clamp(49px, 6.1svh, 64px);
+  align-items: center;
+  gap: 18px;
+  text-align: left;
+  padding: 9px 21px;
+  border-radius: 32px;
+  background: #222622dc;
+  border: 1px solid #eee2c245;
+  font: 500 19px/1.4 'Consolas', 'Microsoft YaHei UI', sans-serif;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.ember .reply:not(:disabled):hover {
+  border-color: #e4d09c;
+  background: #413d32;
+  color: #ffe6b3;
+}
+.ember .reply .pickmark,
+.ember .reply .textIcon.arr {
+  margin-left: auto;
+}
+.ember .opt {
+  display: inline-grid;
+  place-items: center;
+  font: 500 16px Georgia;
+  color: #ddc59a;
+  min-width: 26px;
+  border-right: 1px solid #eee0c03d;
+  padding-right: 14px;
+}
+.ember .reply.selected,
+.ember .reply.selected:hover:not(:disabled) {
+  background: #ede1c4;
+  border-color: #faf0d5;
+  color: #392d1c;
+}
+.ember .selected .opt {
+  border-color: #46331955;
+  color: #594020;
+}
+.ember .sendAnswer {
+  padding: 5px 17px;
+  align-self: flex-end;
+  background: transparent;
+  border-bottom: 1px solid #dfbf87;
+  min-height: 45px;
+  color: #ffdaa2;
+  font: 600 18px var(--serif);
+  letter-spacing: 0.03em;
+  gap: 15px;
+  margin-top: 4px;
+}
+.ember .sendAnswer:disabled {
+  opacity: 0.48;
+}
+.ember .story {
+  border-radius: 9px;
+  font-family: inherit;
+  gap: 16px;
+  padding: 12px 20px;
+  background: #1e221ff0;
+}
+.ember .story .stamp {
+  color: #d8bb88;
+  width: 31px;
+  height: 31px;
+}
+.ember .story b {
+  display: block;
+  font: 600 17px 'Microsoft YaHei UI';
+}
+.ember .story small {
+  font-size: 13px;
+  display: block;
+  margin-top: 4px;
+}
+.ember .battleNote {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+}
+.ember .battleNote b {
+  font: 500 22px Consolas, 'Microsoft YaHei UI', sans-serif;
+}
+.ember .encounter .talkBase {
+  min-height: 34svh;
+}
+@media (min-width: 801px) and (max-height: 835px) {
+  .ember header {
+    height: 65px;
+  }
+  .ember .dock,
+  .ember .dock a {
+    min-height: 66px;
+  }
+  .ember .compass {
+    gap: 15px;
+  }
+  .ember .stageMap {
+    padding-block: 16px;
+  }
+  .ember .paper {
+    min-height: 492px;
+  }
+  .ember .mapinfo {
+    padding: 18px 22px;
+  }
+  .ember .mapinfo h1 {
+    font-size: 28px;
+  }
+  .ember .mapinfo .line {
+    margin: 12px 0;
+  }
+  .ember .talkBase {
+    padding-block: 12px 25px;
+  }
+  .ember .reply {
+    min-height: 47px;
+  }
+  .ember .story {
+    padding-block: 10px;
+  }
+  .ember .speaker {
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+  }
+  .ember .minor {
+    margin-top: 7px;
+  }
+  .ember .gear {
+    margin-top: 8px;
+  }
+}
+@media (min-width: 801px) and (max-width: 1050px) {
+  .ember .stage {
+    padding-right: 3vw;
+  }
+  .ember .compass {
+    width: 46vw;
+  }
+  .ember .intel {
+    padding: 14px 19px 9px;
+  }
+  .ember .intel h2 {
+    font-size: 22px;
+  }
+  .ember .metric b {
+    font-size: 17px;
+  }
+  .ember .hero {
+    left: 26%;
+    height: 54%;
+  }
+  .ember .stageMap {
+    gap: 2vw;
+    padding: 15px 2vw;
+    grid-template-columns: 1fr 333px;
+  }
+  .ember .mapinfo {
+    padding: 17px;
+  }
+  .ember .token {
+    min-width: 69px;
+  }
+  .ember .paper > .maptitle {
+    font-size: 18px;
+  }
+  .ember .dock {
+    padding: 0 2%;
+  }
+  .ember .dock a {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .ember .dock .mark {
+    right: 7%;
+  }
+  .ember .talkBase {
+    padding-inline: 5%;
+    gap: 5vw;
+    grid-template-columns: 1.15fr 1fr;
+  }
+  .ember .actors .player {
+    max-height: 35vw;
+  }
+  .ember .actors .rival {
+    max-height: 30vw;
+  }
+  .ember .meter strong {
+    font-size: 16px;
+  }
+  .ember .meter span {
+    font-size: 13px;
+  }
+  .ember .story {
+    padding-inline: 13px;
+    gap: 9px;
+  }
+  .ember .screenTop .link {
+    font-size: 15px;
+  }
+}
+@media (max-width: 800px) {
+  .ember header {
+    height: auto;
+    min-height: 63px;
+    padding: 9px 4%;
+  }
+  .ember .avatar {
+    width: 37px;
+    height: 37px;
+  }
+  .ember .user b {
+    font-size: 16px;
+  }
+  .ember .course {
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+  .ember .stats .ic {
+    width: 21px;
+    height: 21px;
+  }
+  .ember .stats .help {
+    width: 18px;
+    height: 18px;
+  }
+  .ember .stats .gold {
+    min-width: 32px;
+  }
+  .ember .stats button {
+    min-height: 30px;
+  }
+  .ember .stats .demo {
+    font-size: 12px;
+  }
+  .ember.home .backdrop {
+    background-position: 35% 0;
+    background-size: auto 60svh;
+  }
+  .ember.home .backdrop:before {
+    background: linear-gradient(transparent 32svh, #101212 54svh);
+  }
+  .ember .place {
+    top: auto;
+    left: auto;
+    height: clamp(156px, 25svh, 255px);
+    padding: 26px 0 0 3%;
+  }
+  .ember .place h1 {
+    font-size: clamp(26px, 6.6vw, 36px);
+  }
+  .ember .place .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.03em;
+  }
+  .ember .hero {
+    height: clamp(143px, 23.2svh, 244px);
+    top: 1.5svh;
+    left: 72%;
+    width: 50%;
+  }
+  .ember .stage {
+    padding: 0 4% 16px;
+    min-height: 0;
+  }
+  .ember .compass {
+    width: 100%;
+    gap: 12px;
+  }
+  .ember .intel {
+    padding: 11px 16px 7px;
+  }
+  .ember .intel p {
+    font-size: 13px;
+  }
+  .ember .intel h2 {
+    font-size: 21px;
+    margin: 2px 0 4px;
+  }
+  .ember .intel .link,
+  .ember .intel .spread > .link:last-child {
+    font-size: 13px;
+  }
+  .ember .metrics {
+    padding: 10px 0;
+    margin: 7px 0 4px;
+  }
+  .ember .metric b {
+    font-size: 17px;
+  }
+  .ember .metric small {
+    font-size: 12px;
+  }
+  .ember .todo {
+    font-size: 14px;
+  }
+  .ember .todo small {
+    font-size: 12px;
+  }
+  .ember .door h3 {
+    font-size: 18px;
+  }
+  .ember .big {
+    min-height: 52px;
+    font-size: 20px;
+    margin-top: 2px;
+  }
+  .ember .dock {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 3px 3%;
+  }
+  .ember .dock a {
+    min-height: 53px;
+    font-size: 14px;
+    gap: 5px;
+  }
+  .ember .dock .ic {
+    width: 25px;
+    height: 25px;
+  }
+  .ember .dock .mark {
+    top: 8px;
+    right: 9%;
+  }
+  .ember .stageMap {
+    display: flex;
+    padding: 13px;
+    gap: 14px;
+    min-height: 0;
+  }
+  .ember .paper {
+    min-height: 465px;
+  }
+  .ember .paper > .maptitle {
+    font-size: 17px;
+  }
+  .ember .mapinfo {
+    padding: 16px 20px;
+  }
+  .ember .mapinfo h1 {
+    font-size: 23px;
+    margin: 3px 0 6px;
+  }
+  .ember .mapinfo .line {
+    margin-block: 10px;
+  }
+  .ember .mapinfo .buttons {
+    margin: 12px 0;
+  }
+  .ember .mapinfo .buttons button {
+    width: auto;
+    padding-inline: 9px;
+  }
+  .ember .mapinfo .link {
+    font-size: 13px;
+  }
+  .ember .legend {
+    font-size: 11px;
+    bottom: 5%;
+  }
+  .ember .token .coin {
+    width: 48px;
+    height: 48px;
+  }
+  .ember .token b {
+    font-size: 13px;
+  }
+  .ember .token {
+    min-width: 68px;
+  }
+  .ember .paper .token .check {
+    font-size: 22px;
+  }
+  .ember .battleTop,
+  .ember .screenTop {
+    padding: 13px 5% 0;
+    gap: 11px;
+  }
+  .ember .battleTop {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 9vw;
+  }
+  .ember .battleHud {
+    grid-row: 2;
+  }
+  .ember .roundName {
+    grid-row: 1;
+    grid-column: 1/3;
+    align-items: center;
+    flex-direction: row;
+    gap: 15px;
+    padding-right: 64px;
+    min-height: 36px;
+  }
+  .ember .roundName b,
+  .ember .screenTop b {
+    font-size: 18px;
+  }
+  .ember .roundName small,
+  .ember .battleHud small {
+    font-size: 12px;
+  }
+  .ember .battleHud .meter {
+    gap: 4px;
+  }
+  .ember .meter strong {
+    font-size: 15px;
+  }
+  .ember .meter span {
+    font-size: 12px;
+  }
+  .ember .pauser {
+    position: absolute;
+    right: 5%;
+    top: 13px;
+    min-height: 34px;
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .ember .screenTop .link,
+  .ember .smallAction {
+    font-size: 13px;
+  }
+  .ember .smallAction {
+    padding: 5px 9px;
+    min-height: 34px;
+  }
+  .ember .actors {
+    margin: 0 4%;
+    min-height: 190px;
+  }
+  .ember .actors .player {
+    height: 83%;
+    max-height: 42vw;
+    left: 24%;
+  }
+  .ember .actors .rival {
+    height: 69%;
+    max-height: 40vw;
+    right: 23%;
+  }
+  .ember .warden .rival {
+    height: 87%;
+    max-height: 44vw;
+  }
+  .ember .talkBase,
+  .ember .encounter .talkBase {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    min-height: 0;
+    padding: 12px 5% max(19px, env(safe-area-inset-bottom));
+  }
+  .ember .speaker {
+    gap: 12px;
+    margin-bottom: 9px;
+    padding-bottom: 6px;
+  }
+  .ember .speaker h1 {
+    font-size: 19px;
+  }
+  .ember .speaker span {
+    font-size: 13px;
+  }
+  .ember .words {
+    font-size: 20px;
+    line-height: 1.52;
+  }
+  .ember .qline {
+    display: inline;
+  }
+  .ember .qline + .qline:before {
+    content: '，';
+  }
+  .ember .minor,
+  .ember .explain {
+    font-size: 13px;
+    margin-top: 6px;
+    line-height: 1.55;
+  }
+  .ember .gear {
+    gap: 5px 10px;
+    margin-top: 10px;
+  }
+  .ember .gear .btn {
+    font-size: 13px;
+    min-height: 36px;
+    padding: 4px 11px;
+  }
+  .ember .gear small {
+    font-size: 12px;
+  }
+  .ember .responses {
+    gap: 8px;
+  }
+  .ember .reply {
+    font-size: 17px;
+    gap: 14px;
+    padding: 8px 15px;
+    min-height: 47px;
+  }
+  .ember .story {
+    padding: 10px 13px;
+    gap: 10px;
+  }
+  .ember .story b {
+    font-size: 16px;
+  }
+  .ember .story small {
+    font-size: 12px;
+  }
+  .ember .story .stamp {
+    width: 26px;
+    height: 26px;
+  }
+  .ember .sendAnswer {
+    margin-top: 0;
+    font-size: 17px;
+    min-height: 42px;
+  }
+  .ember .battleNote {
+    align-items: flex-start;
+  }
+  .ember .battleNote b {
+    font-size: 18px;
+  }
+  .ember .battle .backdrop,
+  .ember .event .backdrop {
+    background-size: auto 70svh !important;
+    background-position: center top !important;
+  }
+}
+@media (max-width: 570px) {
+  .ember header {
+    padding: 11px 5% 5px;
+  }
+  .ember .stats {
+    padding-top: 0;
+  }
+  .ember .stage .place {
+    padding-left: 1.8%;
+  }
+  .ember .actorHot,
+  .ember .gateHot {
+    display: none;
+  }
+  .ember .page .buttons button {
+    min-height: 44px;
+  }
+  .ember .screenTop b {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .ember .screenTop {
+    gap: 3px;
+  }
+  .ember .screenTop .link,
+  .ember .screenTop .smallAction {
+    font-size: 12px;
+  }
+  .ember .screenTop .smallAction {
+    padding: 3px 7px;
+  }
+  .ember .paper > .maptitle {
+    top: 5.5%;
+    font-size: 15px;
+  }
+  .ember .legend {
+    font-size: 10px;
+    right: 3%;
+  }
+  .ember .token b {
+    padding-inline: 5px;
+  }
+  .ember .dock a {
+    font-size: 13px;
+    gap: 3px;
+  }
+  .ember .dock .ic {
+    width: 23px;
+    height: 23px;
+  }
+  .ember .metric b {
+    font-size: 16px;
+  }
+  .ember .door .link {
+    font-size: 14px;
+  }
+  .ember .paper {
+    min-height: 454px;
+  }
+}
+@media (max-width: 360px) {
+  .ember .place h1 {
+    font-size: 24px;
+  }
+  .ember .place .eyebrow {
+    font-size: 11px;
+  }
+  .ember .metric b {
+    font-size: 14px;
+  }
+  .ember .todo,
+  .ember .todo small {
+    font-size: 12px;
+  }
+  .ember .todo span {
+    gap: 2px;
+  }
+  .ember .meter span,
+  .ember .battleHud small {
+    font-size: 11px;
+  }
+  .ember .roundName b {
+    font-size: 16px;
+  }
+  .ember .meter strong {
+    font-size: 13px;
+  }
+  .ember .actorHot {
+    display: none;
+  }
+  .ember .actors {
+    min-height: 158px;
+  }
+  .ember .talkBase {
+    gap: 11px;
+  }
+  .ember .minor {
+    font-size: 12px;
+  }
+  .ember .words {
+    font-size: 18px;
+  }
+  .ember .mapinfo .buttons {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ember .screenTop b {
+    font-size: 13px;
+  }
+  .ember .dock .mark {
+    right: 2px;
+  }
+  .ember .legend {
+    padding: 0 2px 4px;
+  }
+  .ember .reply {
+    font-size: 16px;
+  }
+}
+/* 压住亮度，脚落在地面，保证首领场景底部的题干不随选项变化 */
+.ember .record {
+  font-size: 15px;
+  line-height: 1.55;
+  padding: 6px 0;
+  border-bottom: 1px solid #e7ce971a;
+}
+.ember .record span {
+  color: #e7c99a;
+}
+.ember .record + .record {
+  margin-top: 0;
+}
+.ember .report .inner,
+.ember .reportold .inner {
+  padding-block: 27px;
+}
+.ember .report .inner h1,
+.ember .reportold .inner h1 {
+  font-size: 30px;
+  margin: 9px 0;
+}
+.ember .report .inner .notice {
+  margin-block: 14px;
+}
+.ember .report .page {
+  padding-block: 20px;
+}
+.ember .hero {
+  bottom: 1.6%;
+}
+.ember .ground {
+  height: 8%;
+  bottom: 4.7%;
+  left: 19%;
+  width: 23%;
+}
+.ember .actors .player {
+  bottom: -4%;
+}
+.ember .actors .player:before {
+  bottom: 6%;
+  height: 7%;
+  left: 56%;
+}
+.ember .actors .casting {
+  bottom: 0;
+}
+.ember .actors .casting:before {
+  bottom: 1%;
+}
+.ember .actors .rival:before {
+  bottom: 0;
+}
+.ember .actors.warden .player {
+  bottom: -7%;
+}
+.ember .actors.warden .rival {
+  bottom: -3%;
+}
+.ember .actors .player,
+.ember .actors .rival {
+  filter: drop-shadow(0 9px 4px #0805018c);
+}
+.ember .actors .player,
+.ember .hero {
+  filter: brightness(0.96) saturate(0.88) drop-shadow(0 8px 4px #0805018c);
+}
+.ember .battleHud,
+.ember .roundName {
+  color: #eee5d5;
+}
+.ember .battleTop {
+  grid-template-columns: 1fr 0.88fr 1fr auto;
+}
+.ember .reply .pickmark {
+  min-width: 1em;
+}
+.ember .story .textIcon {
+  min-width: 0.5em;
+}
+.ember .reply > span:nth-child(2) {
+  min-width: 0;
+}
+.ember .talkBase:before {
+  height: 9svh;
+}
+.ember .gear .btn {
+  min-height: 40px;
+}
+.ember .stageMap .paper > .maptitle {
+  background: #e2c291bf;
+  padding: 0 7px 2px;
+  top: 4%;
+  left: 4%;
+}
+.ember .token .coin {
+  box-shadow: 0 0 0 2px #ddbe8a, 0 0 0 3px #4f3422, 0 5px 7px #180a0347;
+}
+.ember .paper .mapline {
+  pointer-events: none;
+}
+.ember .stats .gold {
+  min-height: 40px;
+  min-width: 40px;
+}
+.ember .stats {
+  gap: 16px;
+}
+@media (max-width: 800px) {
+  .ember .stats {
+    gap: 7px;
+  }
+  .ember .stats .gold {
+    min-width: 35px;
+    min-height: 35px;
+  }
+  .ember .battleTop {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ember .battle .backdrop,
+  .ember .event .backdrop {
+    background-size: auto 78svh !important;
+  }
+  .ember .actors .player {
+    max-height: 49vw;
+    left: 24%;
+  }
+  .ember .actors .rival {
+    max-height: 44vw;
+    right: 24%;
+  }
+  .ember .actors.warden .rival {
+    max-height: 48vw;
+  }
+  .ember .actors.warden .player {
+    bottom: -3%;
+  }
+  .ember .actors .player:before {
+    bottom: 7.5%;
+  }
+  .ember .actors .casting:before {
+    bottom: 1%;
+  }
+  .ember .gear .btn {
+    min-height: 40px;
+  }
+  .ember .stageMap .paper > .maptitle {
+    left: 4.1%;
+    font-size: 15px;
+  }
+  .ember .record {
+    font-size: 13px;
+  }
+  .ember .battleHud small {
+    font-size: 12px;
+  }
+  .ember .hero {
+    bottom: auto;
+  }
+}
+@media (max-width: 570px) {
+  .ember .fight .actors {
+    min-height: 160px;
+  }
+  .ember .stageMap .paper > .maptitle {
+    max-width: 29%;
+    white-space: nowrap;
+  }
+  .ember .stats {
+    gap: 4px;
+  }
+  .ember .actors .player {
+    height: 89%;
+    max-height: 51vw;
+    left: 23%;
+  }
+  .ember .actors .rival {
+    height: 73%;
+    max-height: 45vw;
+    right: 23%;
+  }
+  .ember .actors.warden .rival {
+    height: 92%;
+    max-height: 49vw;
+  }
+  .ember .actors .casting {
+    height: 88%;
+  }
+  .ember .actors.warden .player {
+    bottom: -4%;
+  }
+  .ember .gear {
+    margin-top: 6px;
+  }
+  .ember .battleHud small {
+    font-size: 11px;
+  }
+  .ember .minis .ic {
+    height: 24px;
+    width: 24px;
+  }
+  .ember .reply .pickmark {
+    font-size: 15px;
+  }
+  .ember .gear .buttons {
+    gap: 6px;
+  }
+  .ember .gear .btn {
+    font-size: 13px;
+  }
+  .ember .gear small {
+    font-size: 12px;
+  }
+  .ember .mapinfo .tray {
+    margin: 12px 0;
+    padding: 10px 15px;
+  }
+}
+@media (min-width: 801px) and (max-width: 900px) {
+  .ember .stats {
+    gap: 8px;
+  }
+  .ember .stats .gold {
+    min-width: 31px;
+  }
+  .ember .course {
+    padding-left: 11px;
+    font-size: 15px;
+  }
+  .ember .user {
+    gap: 9px;
+  }
+  .ember .avatar {
+    width: 41px;
+    height: 41px;
+  }
+  .ember .dock a {
+    font-size: 14px;
+  }
+  .ember .dock .ic {
+    width: 27px;
+    height: 27px;
+  }
+  .ember .gear small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .ember .stats .gold {
+    min-width: 32px;
+  }
+  .ember .stageMap .paper > .maptitle {
+    font-size: 13px;
+    padding-inline: 2px;
+  }
+  .ember .stats span {
+    gap: 4px;
+  }
+  .ember .battleHud small {
+    font-size: 11px;
+  }
+  .ember .battleTop {
+    gap: 9px 6vw;
+  }
+}
+.ember .actors .player.defending {
+  background-image: var(--guard);
+  transform: translateX(-50%);
+  bottom: 0;
+  aspect-ratio: 0.78;
+  height: 74%;
+  max-height: 390px;
+}
+.ember .actors .player.defending:before {
+  bottom: 0;
+  left: 50%;
+}
+.ember .actors.warden .player.defending {
+  bottom: -3%;
+}
+.ember .gear .btn {
+  font-variant-numeric: tabular-nums;
+}
+.ember .battleHud .meter span {
+  font-variant-numeric: tabular-nums;
+}
+.ember .qline,
+.ember .reply > span {
+  font-variant-ligatures: none;
+}
+.ember .record {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1050px) {
+  .ember .actors .player.defending {
+    max-height: 33vw;
+  }
+}
+@media (max-width: 800px) {
+  .ember .actors .player.defending {
+    max-height: 49vw;
+    height: 84%;
+  }
+  .ember .gear small {
+    font-size: 12px;
+  }
+  .ember .actors {
+    max-height: 54vw;
+    min-height: 158px;
+    width: 92%;
+    flex: auto;
+    margin: auto 4% 0;
+  }
+  .ember .fight .actors,
+  .ember .encounter .actors {
+    margin-top: auto;
+  }
+  .ember .sceneTalk {
+    background: linear-gradient(0deg, #0d1010 0, transparent 57%);
+  }
+  .ember .event .sceneTalk,
+  .ember .battle .sceneTalk {
+    justify-content: space-between;
+  }
+  .ember .screenTop {
+    padding-bottom: 8px;
+  }
+  .ember .gear .buttons {
+    margin: 0;
+  }
+  .ember .actors > div {
+    bottom: 1%;
+  }
+  .ember .encounter .actors {
+    max-height: none;
+  }
+  .ember .fight .talkBase {
+    min-height: 41svh;
+  }
+}
+@media (max-width: 570px) {
+  .ember .actors {
+    max-height: none;
+  }
+  .ember .fight .actors {
+    min-height: 150px;
+  }
+  .ember .actors .player.defending {
+    max-height: 47vw;
+  }
+  .ember .actors .rival {
+    max-height: 43vw;
+  }
+}
+@media (max-width: 360px) {
+  .ember .qline {
+    display: block;
+  }
+  .ember .qline + .qline:before {
+    content: none;
+  }
+  .ember .speaker {
+    margin-bottom: 5px;
+  }
+  .ember .words {
+    line-height: 1.4;
+  }
+  .ember .responses {
+    gap: 6px;
+  }
+  .ember .gear .btn {
+    min-height: 39px;
+  }
+  .ember .fight .actors {
+    min-height: 138px;
+  }
+  .ember .reply {
+    min-height: 44px;
+  }
+  .ember .gear {
+    gap: 4px;
+  }
+  .ember .speech .minor {
+    font-size: 12px;
+  }
+  .ember .screenTop b {
+    font-size: 12px;
+  }
+  .ember .event .screenTop {
+    padding-inline: 3%;
+  }
+  .ember .talkBase {
+    padding: 8px 5% 12px;
+  }
+  .ember .gear small {
+    font-size: 11px;
+  }
+  .ember .sendAnswer {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 360px) and (max-height: 690px) {
+  .ember .battleTop {
+    padding-top: 8px;
+    gap: 6px 6vw;
+  }
+  .ember .pauser {
+    top: 8px;
+  }
+  .ember .fight .actors {
+    min-height: 126px;
+  }
+  .ember .talkBase {
+    padding-block: 6px 9px;
+    gap: 9px;
+  }
+  .ember .speaker {
+    margin-bottom: 3px;
+    padding-bottom: 3px;
+  }
+  .ember .gear {
+    margin-top: 5px;
+  }
+  .ember .gear .btn {
+    min-height: 38px;
+  }
+  .ember .sendAnswer {
+    min-height: 40px;
+  }
+}
+.ember.dock-wrap.pinned {position:fixed;inset:auto 0 0;z-index:35}
+.ember .camp-dialog {margin:auto;width:min(92vw,530px);max-height:86dvh;color:var(--paper);padding:0}
+.ember .camp-dialog::backdrop {background:#060a0bbd}
+.ember .camp-dialog article,.ember .quest-panel {display:flex;flex-direction:column;gap:16px;padding:clamp(20px,3vw,42px)}
+.ember .quest-panel {width:min(92vw,760px);margin:auto;overflow-wrap:anywhere}
+.ember .quest-panel label,.ember .quest-panel summary,.ember .mapinfo summary {display:block;padding:8px 0;cursor:pointer}
+.ember .quest-panel label:hover {color:var(--gold)}
+.ember .quest-panel input:not([type]) {padding:10px;width:100%;font-size:16px}
+.ember .quest-panel details {border-top:1px solid var(--line);padding:8px}
+.ember .scroll-map {overflow:auto;max-height:calc(100dvh - 210px);scrollbar-color:#856344 #d3af7e}
+.ember .scroll-map:before {pointer-events:none}
+.ember .map-board {position:relative;min-height:100%}
+.ember .map-board .token b {max-width:146px;white-space:normal;line-height:1.2;font-size:14px}
+.ember .map-board .token {width:148px;min-height:0}
+.ember .scroll-map .legend {position:sticky;left:12px;bottom:6px;pointer-events:none;display:inline-block;background:#e1bc87df;padding:2px 6px}
+.ember .intel p {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ember .intel .todo span,.ember .intel h2,.ember .roundName b {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ember .responses .reply,.ember .speech .words {overflow-wrap:anywhere;white-space:pre-wrap}
+.ember .gear button[aria-pressed=true]{color:var(--sea);border-color:var(--sea)}
+.ember .stageMap>.mapinfo {min-width:0;overflow-wrap:anywhere}
+.ember .quest-panel .tray {display:grid;gap:8px}
+.ember .mapinfo details {max-height:106px;overflow:auto}
+@media(max-width:950px){.ember .scroll-map {height:43dvh;min-height:300px;max-height:510px}.ember .stageMap {min-width:0;grid-template-columns:minmax(0,1fr)}.ember .map-board .token b {font-size:12px}}
+@media(max-width:620px){.ember .quest-panel {margin:14px auto}.ember .dock a{min-width:0;padding:4px 0}.ember .course{max-width:40vw;overflow:hidden}.ember .camp-dialog article{padding:18px}}
+
+.ember .dock a { display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer; }
+.ember .dock a:hover {color:#fff0cc;background-color:#f1cd9010}
+.ember .dock a:focus-visible {outline:2px solid var(--sea);outline-offset:-3px}
+
+@media(max-width:620px){.ember .scroll-map{height:31dvh;min-height:245px}.ember .mapinfo{padding:16px}.ember .stageMap{gap:10px}.ember .dock a{line-height:1.4}}

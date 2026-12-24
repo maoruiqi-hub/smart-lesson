@@ -157,11 +157,8 @@ export function trailOptions(nodes, edges, focus, rooms, width, height) {
     }
   })
   // Invisible extent points keep ECharts zoom centred on small or one-dimensional graphs.
-  for (const [x, y] of [
-    [0, 0],
-    [width, height],
-  ])
-    data.push({ x, y, symbol: 'none', label: { show: false }, tooltip: { show: false } })
+  for (const [index, [x, y]] of [[0, 0], [width, height]].entries())
+    data.push({ id: `__extent:${index}`, silent: true, x, y, symbol: 'none', label: { show: false }, tooltip: { show: false } })
   return {
     animation: false,
     tooltip: { renderMode: 'richText' },

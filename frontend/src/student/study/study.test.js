@@ -168,7 +168,11 @@ describe('B learning flow', () => {
     for (const field of w.findAll('input')) await field.setValue('2')
     await w.get('form').trigger('submit')
     await flushPromises()
-    expect(w.text()).toContain(count === 2 ? '带凭证回到原关' : '回去重试')
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('runId')
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('nodeId')
+    expect(w.text()).toContain(count === 2 ? '训练达标' : '继续巩固')
+    expect(w.get('a[href="TowerMap"]').attributes('data-run')).toBe('R7')
+    expect(w.text()).not.toContain('带凭证')
     expect(w.text()).toContain('D9')
     expect(w.emitted('finished')).toHaveLength(1)
     w.unmount()
@@ -282,6 +286,12 @@ describe('B study navigation and feedback', () => {
     expect(link.attributes('data-kp')).toBeUndefined()
     expect(link.attributes('data-run')).toBe('R7')
     w.unmount()
+  })
+  it('keeps all 17 real nodes distinct from graph extents', () => {
+    const nodes = Array.from({ length: 17 }, (_, i) => ({ kpId: String(i + 1), name: `课时${i+1}`, state: 'unknown' }))
+    const data = trailOptions(nodes, [], '1', [], 980, 500).series[0].data
+    expect(new Set(data.map(n => n.id)).size).toBe(19)
+    expect(data.slice(-2).every(n => n.silent)).toBe(true)
   })
   it('orders prerequisites, including in portrait layout, ignoring unrelated links', () => {
     const points = ['C', 'B', 'A'].map((kpId) => ({ kpId, name: kpId, state: 'unknown' }))

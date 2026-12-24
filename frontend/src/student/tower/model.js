@@ -21,3 +21,12 @@ export function readRun(run, courseId, target = {}) {
     matches.find(n => available(n) && !n.optional) || matches.find(n => !n.optional) || current || run.nodes[0]
   return { ...run, selected, pendingRewards: run.pendingRewards || [] }
 }
+
+// Events and supplies are decisions along the route, not additional combat stages.
+export function battleNumber(run) {
+  const nodes = run?.nodes || []
+  const current = nodes.find(n => n.nodeId === run?.currentNodeId)
+  const target = current?.boundEliteId || current?.nodeId
+  const index = nodes.filter(n => !n.optional && n.roomType !== 'event').findIndex(n => n.nodeId === target)
+  return index < 0 ? 1 : index + 1
+}

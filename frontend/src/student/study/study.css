@@ -553,3 +553,8 @@
     width: calc(100% - 20px);
   }
 }
+
+.study .trail-bar {background:#171a18;border-bottom:1px solid #af9362}
+.study .trail-bar .trail-brand {color:#f3ddb2;text-decoration:none}
+.study .trail-bar .trail-width {justify-content:space-between}
+.study .trail-body {padding-bottom:105px}

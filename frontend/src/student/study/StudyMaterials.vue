@@ -70,7 +70,9 @@
                 >从 {{ timeLabel(r.lastSec) }} 继续</router-link
               >
             </div>
-            <small v-else>材料暂时不可用</small>
+            <div v-else class="st-row">材料暂时不可用
+              <router-link v-if="r.kpIds.length" :to="{name:'KnowledgePointDetail',params:{knowledgePointId:r.kpIds[0]},query:{courseId:context(route).courseId,from:'resources'}}">阅读知识点讲解</router-link>
+            </div>
           </div>
         </article>
       </div>
@@ -83,7 +85,7 @@ import { useRoute } from 'vue-router'
 import { timeLabel, dateLabel, progress } from './presentation'
 import Icon from './TrailIcon.vue'
 import StudyShell from './StudyShell.vue'
-import { materialLink, snapshot } from './api'
+import { context, materialLink, snapshot } from './api'
 const route = useRoute(),
   kp = ref(route.query.kpId || ''),
   media = ref(''),

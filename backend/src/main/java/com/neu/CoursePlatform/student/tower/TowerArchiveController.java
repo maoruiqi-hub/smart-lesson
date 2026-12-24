@@ -18,11 +18,13 @@ public class TowerArchiveController {
     private final JdbcTemplate db;
     private final Auth auth;
     private final TowerRoutes routes;
+    private final TowerGame game;
 
-    public TowerArchiveController(JdbcTemplate db, Auth auth, TowerRoutes routes) {
+    public TowerArchiveController(JdbcTemplate db, Auth auth, TowerRoutes routes, TowerGame game) {
         this.db = db;
         this.auth = auth;
         this.routes = routes;
+        this.game = game;
     }
 
     @PostMapping("/session/logout")
@@ -39,6 +41,17 @@ public class TowerArchiveController {
             @RequestParam("course_id") String course, HttpServletRequest request) {
         check(studentNo, course, request);
         return Result.ok(read(studentNo,course));
+    }
+
+    @GetMapping("/students/{studentNo}/tower-run/v2/preview")
+    @Transactional(readOnly=true)
+    public Result<?> preview(@PathVariable String studentNo,@RequestParam("course_id") String course,
+            @RequestParam(required=false) String focusKpId,HttpServletRequest request) {
+        check(studentNo,course,request);
+        var plan=routes.preview(studentNo,course,focusKpId);
+        var battles=plan.nodes().stream().filter(n->n.enemyHp()>0).toList();
+        return Result.ok(Map.of("battles",battles.size(),"first",battles.isEmpty()?"":battles.get(0).kpName(),
+                "warnings",plan.warnings(),"remaining",plan.remaining().size()));
     }
 
     public record Start(String courseCode, String focusKpId) {}
@@ -64,6 +77,29 @@ public class TowerArchiveController {
         check(studentNo,course,request);
         routes.enter(studentNo,course,runId,nodeId);
         return Result.ok(read(studentNo,course));
+    }
+
+    @PostMapping("/students/{studentNo}/tower-run/v2/{runId}/actions")
+    @Transactional
+    public Result<Map<String,Object>> action(@PathVariable String studentNo,@PathVariable String runId,
+            @RequestParam("course_id") String course,@RequestBody TowerGame.Command command,HttpServletRequest request) {
+        check(studentNo,course,request);
+        game.execute(studentNo,course,runId,command);
+        return Result.ok(read(studentNo,course));
+    }
+
+    @GetMapping("/students/{studentNo}/tower-run/v2/reports")
+    public Result<?> reports(@PathVariable String studentNo,@RequestParam("course_id") String course,HttpServletRequest request) {
+        check(studentNo,course,request);
+        return Result.ok(db.queryForList("select ai_snapshot_json from student_tower_run where student_no=? and course_code=? and route_source='t62' order by version desc",String.class,studentNo,course)
+                .stream().flatMap(raw -> routes.decode(raw).game().reports.stream()).toList());
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    org.springframework.http.ResponseEntity<Result<?>> failure(ResponseStatusException e) {
+        var result = Result.fail(e.getReason()==null ? "请求不可用" : e.getReason());
+        result.setCode(e.getStatusCode().value());
+        return org.springframework.http.ResponseEntity.status(e.getStatusCode()).body(result);
     }
 
     private void check(String studentNo,String course,HttpServletRequest request) {

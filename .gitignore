@@ -53,3 +53,7 @@ MyApplication1/
 
 # 个人 AI 配置
 CLAUDE.md
+
+# Runtime copies created by the isolated student demo
+/resource/study-demo/
+/private-resource/study-demo/

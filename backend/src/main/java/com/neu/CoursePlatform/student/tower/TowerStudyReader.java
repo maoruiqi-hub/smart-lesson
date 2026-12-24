@@ -66,6 +66,8 @@ public class TowerStudyReader {
                 from learning_answer_evidence where student_no=? and course_code=? group by question_id
             ) e on e.question_id=q.question_id
             where q.course_code=? and q.type in ('single','multi') and q.knowledge_point_id is not null
+            and not exists(select 1 from task_question t where t.question_id=q.question_id)
+            and not exists(select 1 from exam_question x where x.question_id=q.question_id)
             and trim(q.stem)<>'' and trim(q.answer)<>'' and trim(q.options)<>'' and trim(q.options)<>'[]'
             order by q.knowledge_point_id,coalesce(e.seen,0),q.question_id
             """, (org.springframework.jdbc.core.RowCallbackHandler) r ->

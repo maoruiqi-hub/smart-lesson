@@ -3,7 +3,7 @@
     <el-alert
       v-if="!studentNo || !courseId"
       title="缺少学习上下文"
-      description="请先登录并选择课程后再进入学习驾驶舱。"
+      description="请先登录并选择课程后再进入成长档案。"
       type="warning"
       show-icon
       :closable="false"
@@ -11,10 +11,10 @@
     <div v-else class="data-shell">
       <header class="data-header">
         <div class="header-main">
-          <el-button class="back-button" @click="$router.back()">← 返回登塔</el-button>
-          <p class="kicker">STUDENT CAMP · 学习驾驶舱</p>
-          <h1>学习驾驶舱</h1>
-          <p class="header-sub">从证据出发，决定下一步怎么学。</p>
+          <el-button class="back-button" @click="$router.push({name:'DataCenter',query:{courseId}})">‹ 回营地</el-button>
+          <p class="kicker">星火营地</p>
+          <h1>成长档案</h1>
+          <p class="header-sub">查看学习进度、能力和已发布成绩。</p>
         </div>
         <div class="header-side">
           <div class="course-bar">
@@ -65,7 +65,7 @@
       />
 
       <el-tabs v-model="activeTab" class="guide-tabs" @tab-change="syncTabToRoute">
-        <el-tab-pane label="学习首页" name="home">
+        <el-tab-pane label="学习概览" name="home">
           <div v-if="activeTab === 'home'" class="tab-content">
             <div v-if="home" class="home-grid">
               <div class="area-focus">
@@ -95,7 +95,7 @@
               </div>
             </div>
             <div v-else-if="!loading" class="empty-state">
-              <p>{{ homeError || '学习驾驶舱数据暂未获取' }}</p>
+              <p>{{ homeError || '成长档案数据暂未获取' }}</p>
               <el-button size="small" @click="loadHome">重新加载</el-button>
             </div>
 
@@ -168,11 +168,13 @@
 </template>
 
 <script setup>
+import { battleNumber } from '../student/tower/model'
+import { ElCollapse, ElCollapseItem } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCourseList } from '../api'
 import { getProfileSummary } from '../api/profile'
-import { getCurrentUser, getCourseId, getStudentId } from '../utils/authContext'
+import { getCurrentUser, getCourseId, getStudentId, rememberCourse } from '../utils/authContext'
 import { gameBackgrounds } from '../data/gameAssetManifest'
 import StudentAbilityMapPanel from '../components/StudentAbilityMapPanel.vue'
 import { useGuideData } from '../student/guide/useGuideData'
@@ -222,11 +224,7 @@ const pageStyle = computed(() => ({
 
 const runActive = computed(() =>
   Boolean(latestRun.value?.runId && latestRun.value?.currentNodeId && latestRun.value?.status === 'active'))
-const runNodeNumber = computed(() => {
-  const nodes = Array.isArray(latestRun.value?.nodes) ? latestRun.value.nodes : []
-  const index = nodes.findIndex(n => String(n.nodeId) === String(latestRun.value?.currentNodeId))
-  return index >= 0 ? index + 1 : 1
-})
+const runNodeNumber = computed(() => battleNumber(latestRun.value))
 const continueButtonText = computed(() => runActive.value ? `继续第 ${runNodeNumber.value} 关` : '开始本次远征')
 
 const levelLabel = computed(() => `Lv.${profile.value?.level || 1}`)
@@ -246,8 +244,7 @@ const attributes = computed(() => {
 const navigationContext = computed(() => ({
   courseId: courseId.value,
   studentNo: studentNo.value,
-  runId: runActive.value ? latestRun.value?.runId : '',
-  nodeId: runActive.value ? latestRun.value?.currentNodeId : '',
+  from: 'home',
   recId: home.value?.focus?.recId || ''
 }))
 const sourceTags = computed(() => formatSourceStatus(home.value?.sourceStatus || []))
@@ -313,13 +310,14 @@ const loadProfile = async () => {
 const handleCourseChange = value => {
   const next = String(value || '')
   if (!next || next === String(courseId.value)) return
-  const query = { ...route.query, courseId: next }
-  delete query.taskNo
+  const course = courseOptions.value.find(item => String(item.courseCode) === next)
+  if (course) rememberCourse(course)
+  const query = { courseId: next, tab: activeTab.value }
   router.replace({ path: route.path, query })
 }
 
 const continueExpedition = () => {
-  const query = { courseId: String(courseId.value), from: 'guide' }
+  const query = { courseId: String(courseId.value), from: 'home' }
   if (runActive.value) {
     query.runId = String(latestRun.value.runId)
     query.nodeId = String(latestRun.value.currentNodeId)

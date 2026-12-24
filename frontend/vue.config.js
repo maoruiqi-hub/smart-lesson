@@ -35,7 +35,7 @@ module.exports = {
     },
     proxy: {
       '/practical-training': {
-        target: 'http://localhost:8081',
+        target: process.env.STUDENT_API_TARGET || 'http://localhost:8081',
         changeOrigin: true
       }
     }

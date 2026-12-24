@@ -25,6 +25,7 @@ class CurriculumGateway {
     private final CourseResourceService uploads;
     private final LessonService lessons;
     private final AbilityMapService abilities;
+    @Value("${course-platform.resource-root:../resource}") private String resourceRoot;
     @Value("${T62_CURRICULUM_URL:}") private String base;
     @Value("${T62_CURRICULUM_TOKEN:}") private String token;
 
@@ -144,6 +145,13 @@ class CurriculumGateway {
                         .put("chapter",raw.path("chapter").asText(""))
                         .put("previewStatus",raw.path("previewStatus").asText(""));
                 boolean available = raw.path("canOpen").asBoolean(external() || !raw.path(upload?"fileUrl":"resourceUrl").asText("").isBlank());
+                // The bundled course catalog can be installed without its optional video directory.
+                String path=raw.path(upload?"fileUrl":"resourceUrl").asText("");
+                if (!external() && path.startsWith("/LessonResource/")) {
+                    var root=java.nio.file.Path.of(resourceRoot).resolve("LessonResource").toAbsolutePath().normalize();
+                    var file=root.resolve(path.substring("/LessonResource/".length())).normalize();
+                    available &= file.startsWith(root) && java.nio.file.Files.isRegularFile(file);
+                }
                 if (raw.hasNonNull("expiresAt")) {
                     try { available &= Instant.parse(raw.get("expiresAt").asText()).isAfter(Instant.now()); }
                     catch (Exception ex) { available = false; }

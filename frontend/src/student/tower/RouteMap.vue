@@ -1,164 +1,186 @@
 <template>
-  <section class="atlas">
-    <div class="rotate">请旋转设备，横屏探索地图</div>
-    <header>
-      <div><small>{{ courseName }}　/　学院试炼</small><h1>探索路线</h1></div>
-      <span>必经战　{{ cleared }} / {{ required.length }}</span>
-      <button @click="locate(selected)">定位节点</button>
-      <button @click="emit('refresh')">刷新</button>
-    </header>
-    <p class="notice" v-if="notice || run.warnings.length || run.remaining.length">
-      {{ notice }} {{ run.warnings.join(' · ') }}
-      <span v-if="run.remaining.length">后续目标：{{ run.remaining.join('、') }}</span>
-    </p>
-    <div class="workspace">
-      <div class="scroll" ref="scroll">
-        <div class="canvas" :style="{width:width+'px',height:height+'px'}">
-          <svg :width="width" :height="height" aria-hidden="true">
-            <path v-for="edge in run.edges" :key="edge.fromNodeId+edge.toNodeId" :d="line(edge)"
-              :class="{branch:edge.kind==='optional',lit:edge.toNodeId===selected.nodeId || edge.fromNodeId===selected.nodeId}" />
-          </svg>
-          <button v-for="n in run.nodes" :key="n.nodeId" :data-node="n.nodeId"
-            :class="['pin',n.status,{chosen:selected.nodeId===n.nodeId}]" :aria-pressed="selected.nodeId===n.nodeId"
-            :style="{left:xy[n.nodeId].x+'px',top:xy[n.nodeId].y+'px'}" @click="preview(n)">
-            <component :is="icons[n.roomType]" />
-            <span><small>{{ labels[n.roomType] }} · {{ states[n.status] }}</small>
-              <b>{{ title(n) }}</b></span>
-          </button>
-        </div>
-      </div>
-      <article aria-live="polite">
-        <small v-if="selected.nodeId===run.selected.nodeId && $route.query.kpId===selected.kpId">推荐目标 · </small>
-        <small>{{ entered ? '已进入房间' : '节点预览' }}　/　{{ labels[selected.roomType] }}</small>
-        <h2>{{ title(selected) }}</h2>
-        <p>{{ selected.reason }}{{ selected.optional ? '，不影响通关' : '' }}</p>
-        <p v-if="selected.roomType==='event'">绑定精英 · {{ lookup[selected.boundEliteId]?.kpName }}。三题全对跳过精英，答对两题得盾，直攻通关额外获得 10 金币。</p>
-        <p v-if="selected.roomType==='shop'">出售护盾和恢复生命值的道具。</p>
-        <p v-if="selected.roomType==='rest'">可恢复一次生命值，也可反复复习。</p>
-        <p v-if="selected.enemyHp">预计 {{ selected.total }} 题 · 敌方血量 {{ selected.enemyHp }}<br>答错伤害 12 · 基础 {{ gold[selected.roomType] }} 金币<br>击败额外获得 5 金币</p>
-        <p v-if="selected.roomType!=='boss' && !selected.optional">掌握度　{{ selected.mastery == null ? '暂无记录' : selected.mastery+'%' }}</p>
-        <template v-if="selected.missing.length">
-          <small>尚需完成 · 点击定位</small>
-          <button class="dep" v-for="id in selected.missing" :key="id" @click="locate(lookup[id])">
-            {{ labels[lookup[id].roomType] }} · {{ title(lookup[id]) }} ↗
-          </button>
-        </template>
-        <p v-if="warning" role="alert">{{ warning }}</p>
-        <template v-if="entered && !selected.enemyHp">
-          <dialog ref="modal" @close="entered=false">
-            <small>已进入房间</small>
-            <h2>{{ labels[selected.roomType] }} · {{ selected.kpName }}</h2>
-            <p>{{ selected.reason }}</p>
-            <p>位置已保存，房间内操作尚未接入。</p>
-            <button class="primary" @click="modal.close()">返回地图</button>
-          </dialog>
-        </template>
-        <template v-else-if="entered">
-          <p>位置已保存。当前版本仅开放地图探索，房间内操作尚未接入。</p>
-          <button class="primary" @click="entered=false">返回地图</button>
-        </template>
-        <button v-else class="primary" :disabled="busy || !['available','failed'].includes(selected.status)" @click="visit">
-          {{ busy ? '正在核对进度…' : selected.status==='available' ? '确认进入' : states[selected.status] }}
+  <section class="stageMap">
+    <div ref="scroll" class="paper scroll-map">
+      <div
+        class="map-board"
+        :style="{ height: `max(100%, ${board.height}px)`, minWidth: board.width + 'px' }"
+      >
+        <svg class="mapline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path
+            v-for="edge in board.edges"
+            :key="edge.key"
+            :d="edge.d"
+            fill="none"
+            vector-effect="non-scaling-stroke"
+            :stroke="edge.done ? '#42605a' : '#80552a'"
+            :stroke-width="edge.optional ? 2 : 3"
+            :stroke-dasharray="edge.optional ? '6 7' : 'none'"
+          />
+        </svg>
+        <button
+          v-for="m in board.markers"
+          :key="m.nodeId"
+          :data-node="m.nodeId"
+          :aria-pressed="m.nodeId === node.nodeId"
+          class="token"
+          :class="[
+            m.status === 'locked' ? 'locked' : m.status === 'cleared' ? 'done' : 'open',
+            { focus: m.nodeId === node.nodeId },
+          ]"
+          :style="{ left: m.x + '%', top: m.y + '%' }"
+          @click="emit('select', m.nodeId)"
+        >
+          <span class="coin"><Stamp :id="stamp[m.roomType]" /></span
+          ><b
+            ><Stamp v-if="m.status === 'locked'" :id="13" />{{ m.status === 'cleared' ? '✓ ' : ''
+            }}{{ title(m) }}</b
+          >
         </button>
-        <footer><router-link :to="destination('home',runContext)">返回营地</router-link>
-          <router-link :to="destination('resources',runContext)">学习资源</router-link></footer>
-      </article>
+      </div>
+      <div class="legend">实线 · 主线　┄ 补给</div>
+    </div>
+    <div class="glass mapinfo">
+      <div class="spread">
+        <span class="eyebrow">第 {{ run.game.section }} 章　/　塔图</span
+        ><button class="link" @click="emit('home')">回营地</button>
+      </div>
+      <h1>{{ title(node) }}</h1>
+      <span class="tag"
+        >{{ roomTitle[node.roomType] }} ·
+        {{
+          { available: '可进入', failed: '可重试', locked: '未开放', cleared: '已通过' }[node.status]
+        }}</span
+      >
+      <div class="line" />
+      <p>{{ description }}</p>
+      <div v-if="node.missing.length" class="buttons">
+        <button v-for="id of node.missing" :key="id" class="link" @click="emit('select', id)">
+          定位前置 · {{ title(byId[id]) }} ›
+        </button>
+      </div>
+      <div v-else-if="battle" class="tray">
+        <div class="spread">
+          题量<strong>{{ node.total }} 题</strong>
+        </div>
+        <div class="spread">
+          敌方生命<strong>{{ node.enemyHp }}</strong>
+        </div>
+        <div class="spread">答错一次<span class="red">−12 体力</span></div>
+      </div>
+      <div class="buttons">
+        <button v-if="run.game.nextSection" class="primary" :disabled="busy" @click="emit('act', 'next')">
+          前往下一章
+        </button>
+        <button
+          v-else-if="node.status === 'locked' || (node.status === 'cleared' && !battle)"
+          class="primary"
+          @click="emit('select', run.currentNodeId)"
+        >
+          定位下一关
+        </button>
+        <button v-else class="primary" :disabled="busy" @click="emit('open')">
+          {{
+            node.status === 'cleared'
+              ? '复习本关'
+              : node.roomType === 'event'
+              ? '查看精英事件'
+              : node.optional
+              ? '进入' + roomTitle[node.roomType]
+              : '准备挑战'
+          }}
+        </button>
+        <button class="btn" @click="emit('learn')">查看知识点</button>
+      </div>
+      <div class="line" />
+      <small
+        >本章已完成 {{ done }} / {{ battles.length }} 场挑战　·　<button
+          class="link"
+          @click="emit('history')"
+        >
+          历次战报
+        </button></small
+      >
+      <details v-if="run.warnings?.length">
+        <summary>路线说明</summary>
+        <small v-for="msg in run.warnings" :key="msg">{{ msg }}<br /></small>
+      </details>
     </div>
   </section>
 </template>
-
 <script setup>
-import { ref, onMounted, nextTick } from 'vue'
-import { Reading, Trophy, MagicStick, Sunny, ShoppingBag, Lightning } from '@element-plus/icons-vue'
-import { getStudentId } from '../../utils/authContext'
-import { visitRoom } from './api'
-import { destination } from './navigation'
-
-const props = defineProps({run:Object,courseName:String,notice:String})
-const emit = defineEmits(['refresh'])
-const {run} = props
-const runContext = {courseId:run.courseCode}
-const student = getStudentId()
-const labels = {battle:'普通战',elite:'精英战',event:'事件房',rest:'休息点',shop:'商店',boss:'最终 Boss'}
-const icons = {battle:Reading,elite:Lightning,event:MagicStick,rest:Sunny,shop:ShoppingBag,boss:Trophy}
-const states = {locked:'未解锁',available:'可进入',failed:'重试',cleared:'已通关',disabled:'暂不可用'}
-const gold = {battle:10,elite:15,boss:20}
-const title = n => n.optional ? labels[n.roomType] : n.roomType==='boss' ? '本段综合试炼' : n.kpName
-const required = run.nodes.filter(n=>n.enemyHp>0)
-const cleared = required.filter(n=>n.status==='cleared').length
-const lookup = Object.fromEntries(run.nodes.map(n=>[n.nodeId,n]))
-const selected = ref(run.selected)
-const scroll = ref(null)
-const entered = ref(false)
-const modal = ref(null)
-const busy = ref(false)
-const warning = ref('')
-const rows = Math.max(...run.nodes.map(n=>n.row))
-const width = Math.max(440,Math.max(...run.nodes.map(n=>n.col))*216+28)
-const height = rows*132+24
-const xy = {}
-for (const n of run.nodes) {
-  const count = run.nodes.filter(other=>other.row===n.row).length
-  xy[n.nodeId] = {x:width/2+(n.col-(count+1)/2)*216,y:(rows-n.row)*132+78}
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { roomTitle, stamp } from './rooms'
+import Stamp from '../camp/Stamp.vue'
+const props = defineProps({ run: Object, node: Object, busy: Boolean })
+const emit = defineEmits(['select', 'act', 'home', 'history', 'learn', 'open'])
+const scroll = ref()
+const title = (m) =>
+  m.optional
+    ? roomTitle[m.roomType]
+    : m.roomType === 'boss'
+    ? '章节首领'
+    : m.kpName + (m.roomType === 'event' ? ' · 抉择' : '')
+const byId = computed(() => Object.fromEntries(props.run.nodes.map((n) => [n.nodeId, n])))
+const battles = computed(() => props.run.nodes.filter((n) => n.enemyHp))
+const battle = computed(() => !!props.node.enemyHp)
+const done = computed(() => battles.value.filter((n) => n.status === 'cleared').length)
+const description = computed(() => {
+  const n = props.node
+  if (n.missing.length) return '先完成以下关卡。现在也可以直接查看课程资料。'
+  if (n.status === 'cleared')
+    return battle.value ? '复习更新学习记录，不消耗道具，也不重复发放奖励。' : '此处已经完成。'
+  if (props.run.game.shields.includes(n.nodeId)) return '专项盾已放入背包，本关可抵挡一次 12 点伤害。'
+  if (props.run.game.strategy[n.nodeId] === 'direct')
+    return '已选择直攻。首次通过额外获得 10 金，失败可重试。'
+  return (
+    {
+      event: '守书鸮正在等你。先复习、练三题，或直攻精英，选择适合自己的打法。',
+      rest: '每个篝火可恢复 20 生命一次。满血时保留机会。',
+      shop: '使用金币购买轻盾、强盾或恢复药。',
+      boss: '综合本章知识，答完所有题并击败守关骑士。',
+    }[n.roomType] || '答完所有题目且体力大于零即可通过。提前击败对手可追击回血。'
+  )
+})
+const board = computed(() => {
+  const nodes = props.run.nodes,
+    rows = Math.max(...nodes.map((n) => n.row)),
+    cols = Math.max(...nodes.map((n) => n.col))
+  const markers = nodes.map((n) => {
+    const count = nodes.filter((m) => m.row === n.row).length
+    return {
+      ...n,
+      x: count === 1 ? 50 + Math.sin(n.row * 1.9) * 12 : (100 * (n.col - 0.5)) / count,
+      y: (100 * (rows - n.row + 0.65)) / (rows + 0.42),
+    }
+  })
+  const coords = Object.fromEntries(markers.map((m) => [m.nodeId, m]))
+  const edges = props.run.edges.map((e) => {
+    const a = coords[e.fromNodeId],
+      b = coords[e.toNodeId],
+      mid = (a.y + b.y) / 2
+    return {
+      key: a.nodeId + b.nodeId,
+      d: `M${a.x} ${a.y} C${a.x} ${mid},${b.x} ${mid},${b.x} ${b.y}`,
+      done: a.status === 'cleared',
+      optional: b.optional,
+    }
+  })
+  return { markers, edges, width: Math.max(270, cols * 160), height: rows * 132 + 65 }
+})
+function centerSelection() {
+  const root = scroll.value
+  const el = root?.querySelector('[aria-pressed=true]')
+  if (!el) return
+  root.scrollTop = el.offsetTop - root.clientHeight * 0.55
+  root.scrollLeft = el.offsetLeft - root.clientWidth / 2
 }
-function line(edge) {
-  const a = xy[edge.fromNodeId], b = xy[edge.toNodeId]
-  const y = (a.y+b.y)/2
-  return 'M '+a.x+' '+a.y+' C '+a.x+' '+y+' '+b.x+' '+y+' '+b.x+' '+b.y
-}
-function preview(node) {
-  if (busy.value) return
-  selected.value = node
-  entered.value = false
-  warning.value = ''
-}
-function locate(node) {
-  preview(node)
-  const el = scroll.value
-  const pos = xy[node.nodeId]
-  el.scrollTo({left:pos.x-el.clientWidth/2,top:pos.y-el.clientHeight/2})
-}
-onMounted(()=>locate(selected.value))
-async function visit() {
-  if (busy.value || student!==getStudentId()) return
-  busy.value = true
-  try {
-    const {data} = await visitRoom(student,run.courseCode,run.runId,selected.value.nodeId)
-    if (data.code!==200 || data.data?.currentNodeId!==selected.value.nodeId) throw new Error()
-    entered.value = true
-    await nextTick()
-    modal.value?.showModal()
-  } catch (e) {
-    warning.value = e.response?.status===409 ? '前置条件或题库已变化，请刷新地图或查看学习资源。' : '未能确认入场，请刷新核对进度。'
-  } finally { busy.value = false }
-}
+let observer
+onMounted(() => {
+  centerSelection()
+  if (typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(centerSelection)
+  observer.observe(scroll.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
+watch(() => props.node.nodeId, centerSelection, { flush: 'post' })
 </script>
-
-<style scoped>
-.rotate{display:none}
-dialog{border:0;border-radius:20px;padding:24px;color:#193d54;max-width:min(420px,80vw);max-height:80dvh}
-dialog::backdrop{background:#12365455}
-.atlas{height:calc(100dvh - 54px);display:flex;flex-direction:column;color:#193d54;background:linear-gradient(130deg,#e1f5ff,#f0faf5);font:16px/1.55 system-ui}
-header,footer,.workspace,.pin{display:flex;align-items:center;gap:14px}
-header{padding:14px 4%;background:#ffffff8a}header div{margin-right:auto}
-h1,h2,p{margin:4px 0 14px}h1{font-size:24px;margin:0}small{color:#486e85}
-button,a{font:inherit;color:#156085;cursor:pointer;text-decoration:none}
-button{border:1px solid #c9e2ed;background:white;border-radius:12px;padding:9px 14px}
-button:disabled{cursor:default;background:#e0ebf0;color:#486277}
-.workspace{min-height:0;flex:1;align-items:stretch;padding:0 3% 18px}
-.scroll{flex:1;overflow:auto;min-width:0;background:radial-gradient(#87bcd24d 1px,transparent 1px) 0 0/22px 22px}
-.canvas{margin:auto;position:relative}
-path{fill:none;stroke:#86b6ca;stroke-width:3}
-.branch{stroke-dasharray:6 6}.lit{stroke:#167cb0;stroke-width:4}
-.pin{position:absolute;transform:translate(-50%,-50%);width:194px;height:82px;text-align:left;box-shadow:0 6px 16px #38668214}
-.pin svg{width:26px;flex:none}.pin span{min-width:0}.pin b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.locked{background:#f2f7fa;color:#50697c}.cleared{background:#d6f6e6}.chosen{outline:3px solid #158cc7;outline-offset:3px}
-article{margin-top:16px;align-self:center;max-height:100%;overflow:auto;box-sizing:border-box;background:white;padding:26px;width:320px;border-radius:22px;box-shadow:0 10px 30px #31658912;overflow-wrap:anywhere}
-.dep,.primary{display:block;width:100%;margin:8px 0}.primary{color:white;background:#116e9b;margin:18px 0}
-.notice{padding:6px 4%;margin:0;background:#fff9de;max-height:15vh;overflow:auto}
-@media(max-width:960px),(max-height:520px){header{padding:4px 2%;font-size:14px}header small{display:none}h1{font-size:18px}.workspace{padding:0 6px;gap:5px}article{width:260px;margin:0;padding:14px;font-size:14px}.rotate{display:none}
-dialog{border:0;border-radius:20px;padding:24px;color:#193d54;max-width:min(420px,80vw);max-height:80dvh}
-dialog::backdrop{background:#12365455}
-.atlas{height:calc(100dvh - 58px)}}
-@media(orientation:portrait) and (max-width:600px){.atlas .workspace,.atlas header,.atlas .notice{display:none}.rotate{display:block;margin:auto}}
-</style>

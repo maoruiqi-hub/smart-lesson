@@ -24,7 +24,7 @@ public class GuideEvidenceAssembler {
     public static final double W_M = 0.30;
     public static final double W_T = 0.20;
     public static final double W_R = 0.10;
-    public static final String RULE_VERSION = "g1";
+    public static final String RULE_VERSION = "g2";
     private static final Set<String> COMPLETED_STATES =
             Set.of("completed", "done", "graded", "passed", "submitted");
 

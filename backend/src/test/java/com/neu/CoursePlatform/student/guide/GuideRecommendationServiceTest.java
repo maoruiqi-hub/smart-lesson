@@ -113,7 +113,7 @@ class GuideRecommendationServiceTest {
                 GuideModels.AssessmentSnapshot a = assessmentRef.get();
                 String ev = s == null || s.evidenceVersion() == null ? "unavailable" : s.evidenceVersion();
                 String gv = a == null || a.gradeVersion() == null ? "unavailable" : a.gradeVersion();
-                String composite = ev + "|" + gv + "|g1|" + feedbackVersionOf(feedbacks);
+                String composite = ev + "|" + gv + "|" + GuideEvidenceAssembler.RULE_VERSION + "|" + feedbackVersionOf(feedbacks);
                 return recs.values().stream().filter(r -> composite.equals(r.getCompositeVersion())).toList();
             });
             when(fbMapper.insert(any(GuideRecommendationFeedback.class))).thenAnswer(inv -> {

@@ -1,0 +1,14 @@
+{
+  "camp": "backgrounds/generated/bg-run-entry-python-tower.jpg",
+  "map": "backgrounds/generated/bg-route-map-act1.jpg",
+  "arena": "backgrounds/generated/bg-combat-classroom-arena.jpg",
+  "room": "backgrounds/generated/bg-rest-site-study-campfire.jpg",
+  "boss": "backgrounds/generated/bg-boss-python-core.jpg",
+  "shop": "backgrounds/generated/bg-shop-mystic-bookstore.jpg",
+  "me": "characters/player-knight-idle.png",
+  "head": "characters/player-knight-avatar.png",
+  "guard": "characters/player-knight-guard.png",
+  "cast": "characters/player-knight-casting.png",
+  "atlas": "美术/印章.png",
+  "foes": "美术/守关者.png"
+}

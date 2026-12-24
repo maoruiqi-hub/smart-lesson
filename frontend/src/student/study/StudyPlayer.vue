@@ -5,12 +5,12 @@
       <div v-if="loading">正在打开材料…</div>
       <div v-else-if="src" class="st-grid">
         <article class="st-panel st-stack">
-          <div v-if="range" class="st-row">
+          <div v-if="range && !mediaFailed" class="st-row">
             <span class="st-tag learning">推荐片段 {{ time(start) }} – {{ time(end) }}</span>
             <button @click="jump">重新看这段</button>
           </div>
           <video
-            v-if="type === 'video'"
+            v-if="type === 'video' && !mediaFailed"
             :key="src"
             ref="video"
             controls
@@ -20,8 +20,13 @@
             v-on="handlers"
             @timeupdate="current = $event.target.currentTime"
             @loadedmetadata="mediaLength = $event.target.duration"
-            @error="error = '视频暂时无法播放，可下载或返回知识地图。'"
+            @error="mediaFailed=true"
           ></video>
+          <div v-else-if="mediaFailed" class="st-stack">
+            <h2>视频暂时不可用</h2><p>{{point?.description || '可以先查看课程知识点和其他材料。'}}</p>
+            <router-link class="primary" :to="graphLink(local,kp)">查看知识地图</router-link>
+            <button class="secondary" @click="load">重试播放</button>
+          </div>
           <iframe
             v-else-if="['text', 'pdf'].includes(type)"
             :src="src"
@@ -31,7 +36,7 @@
           ></iframe>
           <img v-else-if="['image', 'img'].includes(type)" :src="src" alt="课程图片" @load="open" />
           <p v-else>当前格式不支持在线预览，可下载后阅读。</p>
-          <div v-if="type === 'video' && lengthSec" class="time-area">
+          <div v-if="type === 'video' && lengthSec && !mediaFailed" class="time-area">
             <div class="time-rail">
               <button
                 v-if="range"
@@ -56,7 +61,7 @@
                 duration ? ' / ' + Math.ceil(duration) + ' 秒' : ''
               }}</small
             >
-            <a :href="fileUrl" target="_blank" rel="noopener" @click="download">下载原文件</a>
+            <a v-if="!mediaFailed" :href="fileUrl" target="_blank" rel="noopener" @click="download">下载原文件</a>
             <a
               v-if="!['video', 'text', 'pdf', 'img', 'image'].includes(type)"
               :href="fileUrl"
@@ -184,12 +189,14 @@ const { video, handlers, warning, reached, opened, open, finish, download } = us
       warning.value = '阅读已记录，未找到可完成的有效分配。'
   },
 })
+const mediaFailed = ref(false)
 let started = 0
 const path = (url) => (url ? '/practical-training/' + url.replace(/^\/+/, '') : '')
 async function load() {
   loading.value = true
   error.value = ''
   src.value = ''
+  mediaFailed.value = false
   try {
     const item = await unwrap(kind === 'lesson' ? getLessonDetail(id) : getCourseResourcePreview(id))
     if (!item || (item.courseCode && String(item.courseCode) !== course))

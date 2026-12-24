@@ -3,13 +3,7 @@
     <div v-if="!packet && !receipt" class="st-stack">
       <div class="field-banner">
         <h2>{{ point.name }} · 三题专项</h2>
-        <p>
-          {{
-            runId
-              ? '为当前关卡备战，答对至少两题即可带回执回塔。'
-              : '用三道题检验掌握情况，完成后查看薄弱环节。'
-          }}
-        </p>
+        <p>自主练习只更新学习记录。要获取专项盾或跳关，请从塔图的精英事件领取三题。</p>
       </div>
       <div class="st-panel st-stack">
         <h3><Icon name="sword" />训练目标</h3>
@@ -22,11 +16,8 @@
           <div><small>有效时长</small><strong>30 分钟</strong></div>
         </div>
         <p>训练结果会更新学习记录，不占用正式作业次数，也不计入课程成绩。</p>
-        <p v-if="runId" class="muted">
-          <Icon name="shield" /> 回塔后由塔局校验护盾资格。未达标也能返回挑战。
-        </p>
         <div v-if="point.canDrill === false && !stored(key)" class="st-alert">
-          当前可用题目不足或专项服务暂不可用，不能获得本次护盾凭证。可先复习材料或回到塔图。
+          当前可用题目不足或专项服务暂不可用，可先复习材料或回到塔图。
         </div>
         <button v-else class="primary" :disabled="busy" @click="begin">
           {{ busy ? '正在准备…' : '开始三题专项' }} <Icon name="arrow" />
@@ -71,18 +62,8 @@
           }"
           >去错题本复习「{{ point.name }}」 →</router-link
         >
-        <div v-if="receipt.runId" class="outcome">
-          <Icon name="shield" />
-          {{
-            receipt.correctCount >= 2
-              ? '已满足练习条件，回塔后由本局校验护盾。'
-              : '还未达到护盾要求，可以重练或直接挑战。'
-          }}
-        </div>
         <div class="st-actions">
-          <router-link v-if="receipt.runId" class="primary" :to="backToRun(route, receipt)"
-            >{{ receipt.correctCount >= 2 ? '带凭证回到原关' : '回去重试' }} <Icon name="arrow"
-          /></router-link>
+          <router-link v-if="route.query.runId" class="primary" :to="{name:'TowerMap',query:context(route)}">回到塔图</router-link>
           <button class="secondary" @click="reset">再练一组</button>
         </div>
         <details>
@@ -137,9 +118,6 @@
       <button class="primary" :disabled="busy">{{ busy ? '正在判题…' : '提交三题' }}</button>
     </form>
     <div v-if="error" class="st-alert" role="alert">{{ error }} <button @click="reset">重新开始</button></div>
-    <router-link v-if="last && !receipt" :to="backToRun(route, last)"
-      >使用此节点最近一次达标记录回塔</router-link
-    >
   </section>
 </template>
 <script setup>
@@ -148,19 +126,18 @@ import { dateLabel } from './presentation'
 import { onMounted, ref, watch, computed, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { parseQuestionOptions } from '../../utils/answerMatcher'
-import { startDrill, submitDrill, context, backToRun, draftKey, stored, uid, recent } from './api'
+import { startDrill, submitDrill, context, draftKey, stored, uid } from './api'
 const props = defineProps({ point: Object, course: String }),
   emit = defineEmits(['finished'])
 const route = useRoute(),
-  { runId, nodeId, recId } = context(route)
-const base = { courseCode: props.course, kpId: props.point.kpId, runId, nodeId, recId }
+  { recId } = context(route)
+const base = { courseCode: props.course, kpId: props.point.kpId, recId }
 const key = draftKey(JSON.stringify(base), 'drill')
 const packet = ref(),
   answers = ref({}),
   receipt = ref(),
   busy = ref(false),
-  error = ref(''),
-  last = ref()
+  error = ref('')
 let action = stored(key)?.action || uid(),
   submitId = stored(key)?.submitId || uid()
 const panel = ref()
@@ -242,10 +219,6 @@ async function submit() {
 }
 onMounted(async () => {
   if (stored(key)) await begin()
-  if (runId)
-    last.value = (await recent({ courseCode: props.course, runId, nodeId }).catch(() => [])).find(
-      (r) => r.kpId === props.point.kpId && r.correctCount >= 2
-    )
 })
 </script>
 

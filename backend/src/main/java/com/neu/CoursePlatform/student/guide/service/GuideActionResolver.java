@@ -165,7 +165,7 @@ public class GuideActionResolver {
             fact = parts.get(0) + (parts.size() > 1 ? joinFactTail(parts) : "");
         } else if (parts.isEmpty()) {
             if ("cold_start".equals(candidate.category())) {
-                fact = "《" + ev.name() + "》尚无作答证据，先从首次诊断开始。";
+                fact = "《" + ev.name() + "》还没有作答记录。";
             } else if ("new".equals(candidate.category())) {
                 fact = "先修条件已满足，开始《" + ev.name() + "》的首次学习。";
             } else if ("task".equals(candidate.category())) {
@@ -183,13 +183,14 @@ public class GuideActionResolver {
             suffix = "近 7 天已练达标（" + recentGood.correctCount() + "/" + recentGood.total()
                     + "），优先回原关核对错因，不再重复推视频。";
         } else if (!steps.isEmpty() && "resource".equals(steps.get(0).type()) && video != null) {
-            suffix = "先看对应片段，再练 3 题。";
+            suffix = (steps.get(0).startSec()!=null ? "先看对应片段" : "先看课程资料")
+                    + (steps.stream().anyMatch(step -> "drill".equals(step.type())) ? "，再练 3 题。" : "。");
         } else if (!steps.isEmpty() && "drill".equals(steps.get(0).type())) {
             suffix = "先做专项练习，完成后系统会按新证据更新建议。";
         } else if (!steps.isEmpty() && "task".equals(steps.get(0).type())) {
             suffix = "先完成临近截止的任务。";
         } else {
-            suffix = "打开推荐行动继续学习。";
+            suffix = "可以先阅读知识点讲解，再选择下一步。";
         }
         String result = fact + suffix;
         return result.length() > 240 ? result.substring(0, 240) : result;

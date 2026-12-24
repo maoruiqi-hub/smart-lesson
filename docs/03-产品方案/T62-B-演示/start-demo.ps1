@@ -1,4 +1,5 @@
 # Run from PowerShell 7. This script starts an isolated local demonstration.
+param([int]$Port=8081)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $backend = Join-Path $root 'backend'
@@ -19,16 +20,17 @@ foreach ($folder in 'resource/study-demo','private-resource/study-demo') {
         } else { Copy-Item -LiteralPath $source -Destination $path }
     }
 }
+$env:JAVA_TOOL_OPTIONS='-Dfile.encoding=UTF-8 -Dspring.devtools.restart.enabled=false'
 $env:AGENTIC_MODE='mock'
 $env:PERFORMANCE_INDEXES_ENABLED='false'
 $env:T62_CURRICULUM_URL=''
 $env:SPRING_APPLICATION_JSON = (@{
-    server=@{address='127.0.0.1';port=8081}
+    server=@{address='127.0.0.1';port=$Port}
     spring=@{
         devtools=@{restart=@{enabled=$false}}
         h2=@{console=@{enabled=$false}}
         datasource=@{url='jdbc:h2:mem:study_demo;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1';'driver-class-name'='org.h2.Driver';username='sa';password=''}
-        sql=@{init=@{mode='always';'schema-locations'='file:./target/study-h2.sql,classpath:migration-t62-b.sql';'data-locations'='file:./src/test/resources/study-demo.sql'}}
+        sql=@{init=@{encoding='UTF-8';mode='always';'schema-locations'='file:./target/study-h2.sql,classpath:migration-t62-b.sql,classpath:migration-t62-c.sql';'data-locations'='file:./src/test/resources/study-demo.sql,file:./src/test/resources/tower-demo.sql'}}
     }
 } | ConvertTo-Json -Depth 6 -Compress)
 Push-Location $backend

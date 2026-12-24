@@ -5,6 +5,7 @@
         <p class="kicker">PROGRESS · 学习进度</p>
         <h2>课程推进与远征</h2>
       </div>
+      <el-button v-if="latestRun?.game" size="small" @click="$emit('navigate', { name: 'TowerMap', query: { courseId, view: 'history', from: 'progress' } })">历次战报</el-button>
       <el-button size="small" type="warning" plain @click="$emit('navigate', towerLocation)">
         {{ runActive ? `继续第 ${currentNodeNumber} 关` : '开始本次远征' }}
       </el-button>
@@ -42,7 +43,7 @@
         <template v-if="runActive">
           <strong>第 {{ currentNodeNumber }} 关<small> · {{ runStatusLabel }}</small></strong>
           <p>当前节点：{{ currentNode?.kpName || currentNode?.kpId || latestRun.currentNodeId }}</p>
-          <p>远征编号 {{ latestRun.runId }} · 共 {{ runNodes.length }} 个节点</p>
+          <p>已通过 {{ runNodes.filter(n => n.status === 'cleared' && !n.optional && n.roomType!=='event').length }} / {{ runNodes.filter(n => !n.optional && n.roomType!=='event').length }} 场挑战</p>
         </template>
         <template v-else-if="latestRunError">
           <p class="empty">闯关进度暂不可用：{{ latestRunError }}</p>
@@ -60,6 +61,7 @@
 </template>
 
 <script setup>
+import { battleNumber } from '../../tower/model'
 import { computed } from 'vue'
 import { buildProgressView, buildTaskCountsView } from '../model'
 
@@ -81,14 +83,10 @@ const completionPct = computed(() => {
 const runActive = computed(() => Boolean(props.latestRun?.runId && props.latestRun?.currentNodeId && props.latestRun?.status === 'active'))
 const runNodes = computed(() => Array.isArray(props.latestRun?.nodes) ? props.latestRun.nodes : [])
 const currentNode = computed(() => runNodes.value.find(n => String(n.nodeId) === String(props.latestRun?.currentNodeId)) || null)
-const currentNodeNumber = computed(() => {
-  if (!props.latestRun?.currentNodeId) return 1
-  const index = runNodes.value.findIndex(n => String(n.nodeId) === String(props.latestRun.currentNodeId))
-  return index >= 0 ? index + 1 : 1
-})
+const currentNodeNumber = computed(() => battleNumber(props.latestRun))
 const runStatusLabel = computed(() => props.latestRun?.status === 'active' ? '进行中' : (props.latestRun?.status || ''))
 const towerLocation = computed(() => {
-  const query = { courseId: String(props.courseId || ''), from: 'guide' }
+  const query = { courseId: String(props.courseId || ''), from: 'home' }
   if (runActive.value) {
     query.runId = String(props.latestRun.runId)
     query.nodeId = String(props.latestRun.currentNodeId)
@@ -100,7 +98,7 @@ const towerLocation = computed(() => {
 
 <style scoped>
 .guide-progress { padding: 18px 20px; border: 1px solid rgba(232, 184, 91, .28); border-radius: 9px; background: linear-gradient(145deg, rgba(55, 29, 21, .86), rgba(9, 11, 15, .9)); }
-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .kicker { margin: 0 0 5px; color: #dfa54f; font-size: 11px; font-weight: 800; letter-spacing: .16em; }
 h2 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: 24px; }
 .progress-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }

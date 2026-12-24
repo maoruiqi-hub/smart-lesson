@@ -78,6 +78,7 @@ export function context(route, extra = {}) {
   const q = route.query || {}
   const courseId = route.params?.code || route.params?.courseCode || getCourseId(route)
   const out = { courseId, kpId: q.kpId, recId: q.recId, from: sources.includes(q.from) ? q.from : 'graph' }
+  if (q.reportId) out.reportId = q.reportId
   if (q.runId && q.nodeId) Object.assign(out, { runId: q.runId, nodeId: q.nodeId })
   return Object.fromEntries(
     Object.entries({ ...out, ...extra }).filter(([, v]) => typeof v === 'string' && v.length > 0)
