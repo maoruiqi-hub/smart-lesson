@@ -3,11 +3,11 @@ package com.neu.CoursePlatform.student.study;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neu.CoursePlatform.entity.Student;
+import com.neu.CoursePlatform.student.StudentStudySchema;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.*;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -16,7 +16,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.function.BiFunction;
@@ -35,14 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class StudyIntegrationTest {
     @DynamicPropertySource
     static void schema(DynamicPropertyRegistry props) throws Exception {
-        // H2 requires DEFAULT before PRIMARY KEY and does not implement filtered indexes.
-        String source=new ClassPathResource("schema-kingbase.sql").getContentAsString(StandardCharsets.UTF_8)
-                .replaceAll("PRIMARY KEY DEFAULT (CAST\\(nextval\\([^\\n]+? AS VARCHAR\\(64\\)\\))","DEFAULT $1 PRIMARY KEY")
-                .replaceAll("(?is)CREATE UNIQUE INDEX IF NOT EXISTS [^;]+?\\sWHERE status = '(?:published|active)';","");
-        var file=Files.createTempFile("study-test-", ".sql");
-        Files.writeString(file,source);
-        file.toFile().deleteOnExit();
-        props.add("spring.sql.init.schema-locations",()->file.toUri()+",classpath:migration-t62-b.sql");
+        StudentStudySchema.register(props);
     }
 
     @Autowired MockMvc mvc;

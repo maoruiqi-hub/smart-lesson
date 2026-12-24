@@ -2,12 +2,15 @@ package com.neu.CoursePlatform.student.tower;
 import java.util.List;
 
 import com.neu.CoursePlatform.entity.Student;
+import com.neu.CoursePlatform.student.StudentStudySchema;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -16,16 +19,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(properties={
     "spring.datasource.url=jdbc:h2:mem:tower_archive;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
     "spring.datasource.driver-class-name=org.h2.Driver","spring.sql.init.mode=always",
-    "spring.sql.init.schema-locations=classpath:profile-projection-chain-schema.sql",
+    "T62_CURRICULUM_URL=","agentic.mode=mock",
     "app.performance-indexes.enabled=false"})
 @AutoConfigureMockMvc
 class TowerArchiveTest {
+    @DynamicPropertySource
+    static void schema(DynamicPropertyRegistry props) throws Exception {
+        StudentStudySchema.register(props);
+    }
+
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
     @Autowired TowerStudyReader studies;
 
     @Test void archiveDoesNotCreateRunsOrOptions() throws Exception {
-        db.execute("create table if not exists course(course_code varchar(64) primary key)");
         db.update("insert into course(course_code) values ('1'),('01')");
         String url="/api/students/7701/tower-run/latest?course_id=1";
         var session=new MockHttpSession();
@@ -51,7 +58,6 @@ class TowerArchiveTest {
         mvc.perform(get(url).session(session)).andExpect(jsonPath("$.data.pendingRewards").isEmpty());
         db.update("update student_tower_run set status='archived' where run_id='R7'");
         mvc.perform(get(url).session(session)).andExpect(jsonPath("$.data.runId").value("old"));
-        db.execute("create table if not exists knowledge_relation(course_code varchar,from_knowledge_point_id varchar,to_knowledge_point_id varchar,relation_type varchar)");
         for (String id : List.of("101","102","104","105")) {
             db.update("insert into knowledge_point(knowledge_point_id,course_code,name,importance) values (?,'1',?,1)",id,id);
             db.update("insert into knowledge_mastery(mastery_id,student_no,course_code,knowledge_point_id,mastery_score,updated_at) values (?,'7701','1',?,70,current_timestamp)",id,id);
