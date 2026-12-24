@@ -7,6 +7,7 @@ import com.neu.CoursePlatform.student.guide.service.GuideEvidenceAssembler;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -186,6 +187,60 @@ class GuideRuleEngineTest {
         assertEquals(1.0, assembler.replayFactor(b2), 0.0001);
         GuideModels.StudyBehavior noReplay = new GuideModels.StudyBehavior("102", "upload", "701", 1, 20, 5, 0, null, null);
         assertEquals(0.0, assembler.replayFactor(noReplay), 0.0001);
+    }
+
+    @Test
+    void closedUnfinishedTaskExcludedFromTaskDenominator() {
+        JsonNode input = GuideTestFixtures.baseInput();
+        GuideModels.StudySnapshot base = GuideTestFixtures.study(input);
+        List<GuideModels.StudyTask> tasks = new ArrayList<>(base.tasks());
+        tasks.add(new GuideModels.StudyTask("999", List.of("102"), "pending", false, null, "quiz", "已关闭任务", "closed"));
+        GuideModels.StudySnapshot study = new GuideModels.StudySnapshot(base.courseCode(), base.graphVersion(),
+                base.evidenceVersion(), base.nodes(), base.edges(), base.abilities(), base.resources(), tasks,
+                base.behavior(), base.recentDrills());
+        List<GuideModels.KpEvidence> evidences = assembler.assemble(study, GuideTestFixtures.assessment(input),
+                GuideTestFixtures.at());
+        GuideModels.KpEvidence kp102 = find(evidences, "102");
+        assertNotNull(kp102);
+        assertEquals(57.5, kp102.priority(), 0.0001);
+        assertEquals(2, kp102.taskDenominator());
+        assertEquals(1, kp102.backlogCount());
+        assertEquals(List.of("grade:82", "task:503", "video:701:120"), kp102.evidenceIds());
+    }
+
+    @Test
+    void closedCompletedTaskStillCountsInTaskDenominator() {
+        JsonNode input = GuideTestFixtures.baseInput();
+        GuideModels.StudySnapshot base = GuideTestFixtures.study(input);
+        List<GuideModels.StudyTask> tasks = new ArrayList<>(base.tasks());
+        tasks.add(new GuideModels.StudyTask("999", List.of("102"), "graded", false, null, "quiz", "已关闭已完成", "closed"));
+        GuideModels.StudySnapshot study = new GuideModels.StudySnapshot(base.courseCode(), base.graphVersion(),
+                base.evidenceVersion(), base.nodes(), base.edges(), base.abilities(), base.resources(), tasks,
+                base.behavior(), base.recentDrills());
+        List<GuideModels.KpEvidence> evidences = assembler.assemble(study, GuideTestFixtures.assessment(input),
+                GuideTestFixtures.at());
+        GuideModels.KpEvidence kp102 = find(evidences, "102");
+        assertNotNull(kp102);
+        assertEquals(54.2, kp102.priority(), 0.0001);
+        assertEquals(3, kp102.taskDenominator());
+        assertEquals(1, kp102.backlogCount());
+    }
+
+    @Test
+    void nonClosedUnsubmittableUnfinishedTaskExcludedFromDenominator() {
+        JsonNode input = GuideTestFixtures.baseInput();
+        GuideModels.StudySnapshot base = GuideTestFixtures.study(input);
+        List<GuideModels.StudyTask> tasks = new ArrayList<>(base.tasks());
+        tasks.add(new GuideModels.StudyTask("999", List.of("102"), "pending", false, null, "quiz", "不可提交", "published"));
+        GuideModels.StudySnapshot study = new GuideModels.StudySnapshot(base.courseCode(), base.graphVersion(),
+                base.evidenceVersion(), base.nodes(), base.edges(), base.abilities(), base.resources(), tasks,
+                base.behavior(), base.recentDrills());
+        List<GuideModels.KpEvidence> evidences = assembler.assemble(study, GuideTestFixtures.assessment(input),
+                GuideTestFixtures.at());
+        GuideModels.KpEvidence kp102 = find(evidences, "102");
+        assertNotNull(kp102);
+        assertEquals(57.5, kp102.priority(), 0.0001);
+        assertEquals(2, kp102.taskDenominator());
     }
 
     private GuideModels.KpEvidence find(List<GuideModels.KpEvidence> list, String kpId) {

@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 证据特征计算：G=0.40 最近 30 天得分缺口，M=0.30 掌握缺口，T=0.20 可提交任务积压，R=0.10 近 7 天同段视频重看。
@@ -24,6 +25,8 @@ public class GuideEvidenceAssembler {
     public static final double W_T = 0.20;
     public static final double W_R = 0.10;
     public static final String RULE_VERSION = "g1";
+    private static final Set<String> COMPLETED_STATES =
+            Set.of("completed", "done", "graded", "passed", "submitted");
 
     public List<GuideModels.KpEvidence> assemble(GuideModels.StudySnapshot study,
                                                  GuideModels.AssessmentSnapshot assessment,
@@ -234,13 +237,18 @@ public class GuideEvidenceAssembler {
             if ("draft".equals(status) || "cancelled".equals(status)) {
                 continue;
             }
-            if ("closed".equals(status) && isBacklog(task)) {
-                // 已关闭且未完成不进入分母
+            if (!isCompleted(task) && !Boolean.TRUE.equals(task.canSubmit())) {
+                // 已完成或可提交的任务才进入分母；已关闭/不可提交且未完成的任务不进入
                 continue;
             }
             unique.putIfAbsent(task.taskNo(), task);
         }
         return new ArrayList<>(unique.values());
+    }
+
+    private static boolean isCompleted(GuideModels.StudyTask task) {
+        String state = task.state() == null ? "" : task.state().toLowerCase(Locale.ROOT);
+        return COMPLETED_STATES.contains(state);
     }
 
     public static boolean isBacklog(GuideModels.StudyTask task) {
