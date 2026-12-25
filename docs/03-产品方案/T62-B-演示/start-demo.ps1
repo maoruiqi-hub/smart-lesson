@@ -30,7 +30,7 @@ $env:SPRING_APPLICATION_JSON = (@{
         devtools=@{restart=@{enabled=$false}}
         h2=@{console=@{enabled=$false}}
         datasource=@{url='jdbc:h2:mem:study_demo;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1';'driver-class-name'='org.h2.Driver';username='sa';password=''}
-        sql=@{init=@{encoding='UTF-8';mode='always';'schema-locations'='file:./target/study-h2.sql,classpath:migration-t62-b.sql,classpath:migration-t62-c.sql';'data-locations'='file:./src/test/resources/study-demo.sql,file:./src/test/resources/tower-demo.sql'}}
+        sql=@{init=@{encoding='UTF-8';mode='always';'schema-locations'='file:./target/study-h2.sql,classpath:migration-t62-a.sql,classpath:migration-t62-b.sql,classpath:migration-t62-c.sql';'data-locations'='file:./src/test/resources/study-demo.sql,file:./src/test/resources/tower-demo.sql'}}
     }
 } | ConvertTo-Json -Depth 6 -Compress)
 Push-Location $backend

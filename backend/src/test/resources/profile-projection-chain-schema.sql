@@ -164,3 +164,7 @@ CREATE TABLE task_submission (
     status VARCHAR(32),
     feedback TEXT
 );
+
+-- Tower practice excludes items reserved for graded tasks and exams.
+CREATE TABLE IF NOT EXISTS task_question (id VARCHAR(64) PRIMARY KEY, task_no VARCHAR(64), question_id VARCHAR(64));
+CREATE TABLE IF NOT EXISTS exam_question (id VARCHAR(64) PRIMARY KEY, exam_id VARCHAR(64), question_id VARCHAR(64));

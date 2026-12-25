@@ -70,6 +70,11 @@ class TowerArchiveTest {
                 difficulty,attempt_no,first_attempt,correct,source_type,source_id,idempotency_key,formula_version,answered_at)
             values ('err','7701','1','102','102',1,1,true,false,'tower','a','key','v1',current_timestamp)
             """);
+        for (String id : List.of("formal-task", "formal-exam")) {
+            db.update("insert into question(question_id,course_code,knowledge_point_id,type,stem,options,answer) values (?,'1','102','single','reserved','[1,2]','A')",id);
+        }
+        db.update("insert into task_question(task_no,question_id) values ('task-1','formal-task')");
+        db.update("insert into exam_question(exam_id,question_id) values ('exam-1','formal-exam')");
         assertThat(studies.candidates("7701","1").get("102")).containsExactly("variant","102");
         for (String edge : List.of("101102","101104","102105","104105"))
             db.update("insert into knowledge_relation(course_code,from_knowledge_point_id,to_knowledge_point_id,relation_type) values ('1',?,?,'prerequisite')",edge.substring(0,3),edge.substring(3));
