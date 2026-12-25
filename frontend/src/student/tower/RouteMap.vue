@@ -42,10 +42,7 @@
       <div class="legend">实线 · 主线　┄ 补给</div>
     </div>
     <div class="glass mapinfo">
-      <div class="spread">
-        <span class="eyebrow">第 {{ run.section || 1 }} 章　/　塔图</span
-        ><button class="link" @click="emit('home')">回营地</button>
-      </div>
+      <span class="eyebrow">第 {{ run.section || 1 }} 章　/　塔图</span>
       <h1>{{ node.roomType==='event'?node.kpName:title(node) }}</h1>
       <span class="tag"
         >{{ roomTitle[node.roomType] }} ·
@@ -112,7 +109,7 @@ import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { roomTitle, stamp } from './rooms'
 import Stamp from '../camp/Stamp.vue'
 const props = defineProps({ run: Object, node: Object, busy: Boolean })
-const emit = defineEmits(['select', 'act', 'home', 'history', 'learn', 'open'])
+const emit = defineEmits(['select', 'act', 'history', 'learn', 'open'])
 const scroll = ref()
 const stateText = { available: '可进入', failed: '可重试', locked: '未开放', cleared: '已通过' }
 const title = (m) =>

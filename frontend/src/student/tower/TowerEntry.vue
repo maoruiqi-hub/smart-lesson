@@ -6,11 +6,13 @@
   <div v-else class="ember" :class="scene">
     <div class="backdrop" :style="{'--art':`var(--${art})`}" />
     <div class="ember-screen">
-      <CampHeader v-if="!immersive" :game="game" :course-name="courseName" @show="panel=$event"/>
+      <CampHeader v-if="!immersive" :game="game" :course-name="courseName" @show="panel=$event">
+        <template #leading><button class="link" @click="home">返回</button></template>
+      </CampHeader>
       <div v-if="loading || error" class="glass quest-panel">
         <h2>{{loading?'正在读取进度…':'暂时无法读取进度'}}</h2>
         <p v-if="error" role="alert">{{error}}</p>
-        <button v-if="error" class="btn" @click="load">重新读取</button><button class="link" @click="home">回营地</button>
+        <button v-if="error" class="btn" @click="load">重新读取</button>
       </div>
       <section v-else-if="page==='history'" class="glass quest-panel ledger">
         <div class="spread"><h1>历次战报</h1><button class="link" @click="exitHistory">{{['profile','progress'].includes(route.query.from)?'返回成长档案':active?'继续本局':'返回登塔入口'}}</button></div>
@@ -21,7 +23,7 @@
         </button>
         <div class="spread"><button v-if="history.page>1" class="link" @click="showHistory(history.page-1)">上一页</button><button v-if="history.hasNext" class="link" @click="showHistory(history.page+1)">下一页</button></div>
       </section>
-      <BattleReport v-else-if="page==='report'" :run="reportRun" :evaluation-id="reportId" @home="home" @learn="learn" @mistakes="reviewMistakes">
+      <BattleReport v-else-if="page==='report'" :run="reportRun" :evaluation-id="reportId" @learn="learn" @mistakes="reviewMistakes">
         <p v-if="currentReport && !active">{{run.status==='failed'?'生命已耗尽，本局结束。':'你已登顶！'}} 本章通过 {{progress.cleared}} / {{progress.required.length}} 场挑战。重新开局会保留学习记录和战报。</p>
         <div class="spread report-links">
           <button class="link" @click="showHistory()">历次战报</button>
@@ -45,7 +47,7 @@
         <button v-if="!run?.pendingRewards?.length && preview?.battles!==0" class="primary" :disabled="busy" @click="startOrConfirm">{{active?'归档旧局并开始登塔':'确认登塔'}}</button>
         <button v-if="preview?.battles===0" class="btn" @click="go('resources')">查看课程资料</button>
         <p v-if="notice" role="alert">{{notice}}</p>
-        <div class="spread"><button class="link" @click="home">回营地</button><button class="link" @click="go('graph')">知识地图</button><button class="link" @click="showHistory()">历次战报</button></div>
+        <div class="spread"><button class="link" @click="go('graph')">知识地图</button><button class="link" @click="showHistory()">历次战报</button></div>
       </div>
       <BattleRoom v-else-if="immersive" :run="run" :node="node" :feed="feed" :choosing="page==='event'" :busy="busy" :modal="panel" :notice="notice"
         @back="page='tower'" @pause="panel='pause'" @help="panel='help'" @path="path" @turn="turn" @next="next" @repair="send('repair')" />
@@ -64,9 +66,8 @@
           <button class="btn" @click="learn()">复习本关知识点</button>
         </template>
       </div>
-      <RouteMap v-else-if="node" :run="run" :node="node" :busy="busy" @select="selectNode" @open="openRoom" @history="showHistory()" @home="home" @learn="learn()" />
-      <div v-else class="glass quest-panel"><p>本课还没有开放关卡。</p><button class="btn" @click="home">回营地</button></div>
-      <CampDock v-if="!immersive" :context="dockContext"/>
+      <RouteMap v-else-if="node" :run="run" :node="node" :busy="busy" @select="selectNode" @open="openRoom" @history="showHistory()" @learn="learn()" />
+      <div v-else class="glass quest-panel"><p>本课还没有开放关卡。</p></div>
     </div>
     <CampDialog v-if="panel" :key="panel" :kind="panel" :title="titles[panel]" :game="game" :ended="!active" :busy="busy" @close="closeDialog" @shop="locateShop" @potion="send('actions',{choice:'use'})">
       <template v-if="panel==='pause'">
@@ -92,7 +93,6 @@ import { destination } from './navigation'
 import { unwrap } from '../study/api'
 import CampHeader from '../camp/CampHeader.vue'
 import CampDialog from '../camp/CampDialog.vue'
-import CampDock from '../camp/CampDock.vue'
 import BattleRoom from './BattleRoom.vue'
 import BattleReport from './BattleReport.vue'
 import RouteMap from './RouteMap.vue'
@@ -113,7 +113,7 @@ const node=computed(()=>run.value?.nodes.find(n=>n.nodeId===(page.value==='battl
 const reportId=computed(()=>route.query.reportId||b.value?.evaluationId)
 const reportRun=computed(()=>({runId:route.query.reportId?route.query.runId||run.value?.runId:run.value?.runId,courseCode:course}))
 const currentReport=computed(()=>b.value?.phase==='settled' && b.value.evaluationId===reportId.value && reportRun.value.runId===run.value.runId)
-const dockContext=computed(()=>({courseId:course,runId:run.value?.runId,nodeId:node.value?.nodeId,from:'map'}))
+const mapContext=computed(()=>({courseId:course,runId:run.value?.runId,nodeId:node.value?.nodeId,from:'map'}))
 const rested=computed(()=>b.value?.rested?.includes(node.value?.nodeId)),products=computed(()=>b.value?.products||[])
 const titles={legacy:'归档旧局',restart:'开启新局',bag:'角色与背包',help:'玩法手册',pause:'已暂停',direct:'直接迎战',prepare:'先练三题',abandon:'确认撤退',buy:'确认购买',enter:'准备挑战',review:'复习本关',retry:'重试精英战'}
 const confirmText=computed(()=>({
@@ -130,7 +130,7 @@ const confirmText=computed(()=>({
 const go=key=>router.push(destination(key,{courseId:course,from:'map'})),home=()=>go('home')
 const reportContext=r=>({courseId:course,from:'report',reportId:r.evaluationId,runId:r.runId,nodeId:r.nodeId})
 function learn(kpId=node.value.kpId,report){
-  const ctx=report?reportContext(report):dockContext.value
+  const ctx=report?reportContext(report):mapContext.value
   router.push({name:'KnowledgePointDetail',params:{knowledgePointId:kpId},query:{...ctx,kpId}})
 }
 function reviewMistakes(r){

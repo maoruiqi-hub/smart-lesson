@@ -30,7 +30,6 @@
     </template>
     <div class="spread">
       <button v-if="step" class="link" @click="step--">上一步</button>
-      <button v-else class="link" @click="emit('finish')">自己逛逛</button>
       <button class="primary" @click="step<2 ? step++ : emit('finish')">{{['试试护盾','看看战报','知道了'][step]}}</button>
     </div>
   </section>
@@ -46,7 +45,7 @@ const shields={'不用盾':0,'轻盾':8,'强盾':12}
 .walkthrough{display:grid;gap:14px;line-height:1.65}
 .walkthrough .sample-path {display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--gold)}
 .walkthrough .btn,.walkthrough .primary{min-width:0;width:auto;flex:1;padding:10px 7px;font-size:15px;white-space:nowrap}
-.walkthrough .primary{max-width:58%}
+.walkthrough .primary{max-width:58%;margin-left:auto}
 .walkthrough .btn[aria-pressed=true],.walkthrough .trail {border-color:var(--gold);background:#d4a0542b;color:#ffdfa1}
 .walkthrough .forecast{padding:9px 0;border-block:1px solid var(--line);text-align:center;color:var(--dim)}
 .forecast b{color:var(--sea);font-size:21px}

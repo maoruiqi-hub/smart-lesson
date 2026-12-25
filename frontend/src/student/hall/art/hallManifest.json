@@ -1,0 +1,256 @@
+{
+  "schemaVersion": "1.2.0",
+  "timeOfDay": {
+    "dayStartHour": 6,
+    "nightStartHour": 19,
+    "defaultTheme": "day"
+  },
+  "world": {
+    "width": 1600,
+    "height": 900,
+    "spawn": { "x": 800, "y": 688, "dir": "down" },
+    "walkBounds": { "x": 112, "y": 278, "w": 1376, "h": 552 },
+    "colliders": [
+      { "id": "bonfire-pit", "x": 718, "y": 446, "w": 164, "h": 86 },
+      { "id": "lamp-left", "x": 112, "y": 268, "w": 62, "h": 36 },
+      { "id": "lamp-right", "x": 1426, "y": 268, "w": 62, "h": 36 }
+    ]
+  },
+  "layers": {
+    "themes": {
+      "day": {
+        "background": "hall-bg-day.webp",
+        "foreground": null,
+        "entityBrightness": 1.0,
+        "heroBrightness": 1.0,
+        "shadowColor": "rgba(65, 50, 32, 0.25)"
+      },
+      "night": {
+        "background": "hall-bg-night.webp",
+        "foreground": null,
+        "entityBrightness": 0.85,
+        "heroBrightness": 0.94,
+        "shadowColor": "rgba(8, 6, 20, 0.46)"
+      }
+    }
+  },
+  "decorations": [
+    {
+      "id": "camp-bonfire-night",
+      "visibleIn": ["night"],
+      "x": 800,
+      "y": 505,
+      "renderWidth": 132,
+      "renderHeight": 132,
+      "anchor": { "x": 0.5, "y": 0.953 },
+      "zBaselineY": 502,
+      "collider": null,
+      "lightGlow": {
+        "x": 800,
+        "y": 479,
+        "radius": 138,
+        "color": "rgba(255, 204, 102, 0.32)",
+        "pulse": true
+      },
+      "sprite": {
+        "type": "sheet",
+        "idle": "decor-bonfire-night.png",
+        "frameWidth": 256,
+        "frameHeight": 256,
+        "frames": 6,
+        "fps": 8.5
+      }
+    }
+  ],
+  "hero": {
+    "spriteSheet": "hero-witch-256.png",
+    "idleFrontSheet": "hero-witch-idle-256.png",
+    "frameWidth": 256,
+    "frameHeight": 256,
+    "renderWidth": 192,
+    "renderHeight": 192,
+    "anchor": { "x": 0.5, "y": 0.953 },
+    "shadow": { "rx": 42, "ry": 14, "offsetY": 0 },
+    "footHitbox": { "offsetX": -24, "offsetY": -18, "w": 48, "h": 24 },
+    "directions": { "down": 0, "left": 1, "right": 2, "up": 3 },
+    "animations": {
+      "idleFront": {
+        "sheet": "hero-witch-idle-256.png",
+        "fps": 2.8,
+        "frames": [0, 0, 0, 1, 2, 2, 3, 3, 4, 4, 5, 0]
+      },
+      "idleOther": {
+        "sheet": "hero-witch-256.png",
+        "frameCol": 0,
+        "breatheOffsetY": 2.0
+      },
+      "walk": {
+        "sheet": "hero-witch-256.png",
+        "fps": 7.6,
+        "frames": [1, 2, 3, 0],
+        "stepBobY": [-5, 0, -5, 0]
+      }
+    }
+  },
+  "entities": [
+    {
+      "id": "gate-tower",
+      "name": "知识之塔",
+      "prompt": "推开星月大门 · 进入爬塔",
+      "triggerKey": "F",
+      "layer": "wall",
+      "target": { "kind": "route", "action": "map" },
+      "x": 800,
+      "y": 275,
+      "renderWidth": 260,
+      "renderHeight": 210,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "zBaselineY": 265,
+      "labelPoint": { "x": 800, "y": 82 },
+      "collider": null,
+      "interactZone": { "x": 670, "y": 265, "w": 260, "h": 110 },
+      "sprite": {
+        "type": "baked",
+        "highlightGlow": {
+          "x": 800,
+          "y": 195,
+          "radius": 130,
+          "color": "rgba(255, 224, 120, 0.36)"
+        }
+      }
+    },
+    {
+      "id": "board-tasks",
+      "name": "课程任务",
+      "prompt": "查看悬赏任务",
+      "triggerKey": "F",
+      "layer": "wall",
+      "target": { "kind": "route", "action": "tasks" },
+      "x": 388,
+      "y": 254,
+      "renderWidth": 236,
+      "renderHeight": 160,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "zBaselineY": 265,
+      "labelPoint": { "x": 388, "y": 82 },
+      "collider": null,
+      "interactZone": { "x": 268, "y": 265, "w": 240, "h": 105 },
+      "sprite": {
+        "type": "static",
+        "idle": "entity-tasks.png",
+        "highlight": "entity-tasks-highlight.png"
+      }
+    },
+    {
+      "id": "wall-achievements",
+      "name": "成就勋章墙",
+      "prompt": "打开荣誉勋章墙",
+      "triggerKey": "F",
+      "layer": "wall",
+      "target": { "kind": "modal", "action": "achievements" },
+      "x": 1212,
+      "y": 254,
+      "renderWidth": 236,
+      "renderHeight": 160,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "zBaselineY": 265,
+      "labelPoint": { "x": 1212, "y": 82 },
+      "collider": null,
+      "interactZone": { "x": 1092, "y": 265, "w": 240, "h": 105 },
+      "sprite": {
+        "type": "static",
+        "idle": "entity-achievements.png",
+        "highlight": "entity-achievements-highlight.png"
+      }
+    },
+    {
+      "id": "board-graph",
+      "name": "知识地图",
+      "prompt": "查看立体知识沙盘",
+      "triggerKey": "F",
+      "layer": "ground",
+      "target": { "kind": "route", "action": "graph" },
+      "x": 325,
+      "y": 546,
+      "renderWidth": 238,
+      "renderHeight": 233,
+      "anchor": { "x": 0.5, "y": 0.953 },
+      "zBaselineY": 534,
+      "labelPoint": { "x": 325, "y": 312 },
+      "shadow": { "rx": 98, "ry": 24, "offsetY": -9 },
+      "collider": { "x": 224, "y": 454, "w": 202, "h": 86 },
+      "interactZone": { "x": 184, "y": 412, "w": 282, "h": 170 },
+      "sprite": {
+        "type": "static",
+        "idle": "entity-graph.png",
+        "highlight": "entity-graph-highlight.png"
+      }
+    },
+    {
+      "id": "shelf-resources",
+      "name": "资源中心",
+      "prompt": "翻阅魔导藏书架",
+      "triggerKey": "F",
+      "layer": "ground",
+      "target": { "kind": "route", "action": "resources" },
+      "x": 1242,
+      "y": 668,
+      "renderWidth": 424,
+      "renderHeight": 273,
+      "anchor": { "x": 0.5, "y": 0.956 },
+      "zBaselineY": 656,
+      "labelPoint": { "x": 1242, "y": 400 },
+      "shadow": { "rx": 178, "ry": 32, "offsetY": -10 },
+      "nightLightGlow": {
+        "x": 1426,
+        "y": 548,
+        "radius": 48,
+        "color": "rgba(255, 225, 125, 0.55)",
+        "pulse": true
+      },
+      "collider": { "x": 1054, "y": 564, "w": 368, "h": 96 },
+      "interactZone": { "x": 1010, "y": 522, "w": 454, "h": 186 },
+      "sprite": {
+        "type": "static",
+        "idle": "entity-resources.png",
+        "highlight": "entity-resources-highlight.png"
+      }
+    },
+    {
+      "id": "dummy-mistakes",
+      "name": "错题本",
+      "prompt": "挑战历战错题木桩",
+      "triggerKey": "F",
+      "layer": "ground",
+      "target": { "kind": "route", "action": "mistakes" },
+      "x": 325,
+      "y": 804,
+      "renderWidth": 182,
+      "renderHeight": 221,
+      "anchor": { "x": 0.5, "y": 0.955 },
+      "zBaselineY": 792,
+      "labelPoint": { "x": 325, "y": 578 },
+      "shadow": { "rx": 64, "ry": 18, "offsetY": -8 },
+      "collider": { "x": 262, "y": 738, "w": 126, "h": 58 },
+      "interactZone": { "x": 220, "y": 688, "w": 212, "h": 146 },
+      "sprite": {
+        "type": "static",
+        "idle": "entity-mistakes.png",
+        "highlight": "entity-mistakes-highlight.png"
+      }
+    }
+  ],
+  "badges": {
+    "iconSize": 128,
+    "lockedIcon": "badge-locked.png",
+    "items": {
+      "combo_10": "badge-combo-10.png",
+      "perfect_score": "badge-perfect-score.png",
+      "timed_complete": "badge-timed-complete.png",
+      "pythonic_3": "badge-pythonic-3.png",
+      "self_correction_5": "badge-self-correction-5.png",
+      "night_5": "badge-night-5.png",
+      "helpful_3": "badge-helpful-3.png"
+    }
+  }
+}

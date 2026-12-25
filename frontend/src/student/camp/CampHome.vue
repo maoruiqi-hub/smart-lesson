@@ -1,90 +1,87 @@
 <template>
-  <div class="ember home" data-testid="camp">
-    <div class="backdrop" />
+  <div class="ember home" :class="{ exploring }" data-testid="camp">
+    <div v-if="!exploring" class="backdrop" />
     <div class="ember-screen">
-      <CampHeader :game="game" :course-name="courseName" @show="panel = $event" />
-      <div class="stage">
-        <div class="place">
-          <div class="eyebrow">第 {{ game?.section || 1 }} 章　·　{{ courseName }}</div>
-          <h1>星火营地</h1>
-          <button class="link" @click="panel = 'tour'">新手指引　›</button>
-        </div>
-        <div class="ground" />
-        <div class="hero" />
-        <button class="actorHot" aria-label="查看角色与背包" @click="panel = 'bag'" /><button
-          class="gateHot"
-          :aria-label="cta"
-          :disabled="loading"
-          @click="continueRun"
-        />
-        <div class="compass">
-          <section class="glass intel">
-            <div class="spread">
-              <span class="headline"><Stamp :id="15" />学习建议</span
-              ><button v-if="focus" class="link" @click="panel = 'why'">为什么推荐</button>
-            </div>
-            <h2>{{ focus?.kpName || (loading ? '读取学习进度…' : studyIssue ? '学习建议暂不可用' : emptyMap ? '课程准备中' : '从知识地图出发') }}</h2>
-            <p role="status">{{ studyIssue || suggestion || (emptyMap ? '老师还没有发布知识点。你可以先看看课程概览和已有资料。' : '选择想了解的知识点，查看课程资料和练习。') }}</p>
-            <div class="spread">
-              <button v-if="studyIssue" class="link" @click="go('tasks')">查看课程任务</button>
-              <button v-else-if="emptyMap" class="link" @click="openOverview">查看课程概览</button>
-              <button v-else class="link" @click="follow(first)">
-                <Stamp :id="first?.type === 'resource' ? 3 : 1" />{{ label(first) }}
-              </button>
-              <button v-if="focus?.recId" class="link" :disabled="loading" @click="respond('skip')">
-                换一个</button
-              ><button v-else class="link" :disabled="loading" @click="loadHome">{{ studyIssue ? '重新加载' : '刷新' }}</button>
-            </div>
-            <div class="metrics">
-              <button class="metric" @click="go('progress')">
-                <small>已掌握</small
-                ><b>{{ emptyMap ? '尚未发布' : home?.progress ? `${home.progress.mastered} / ${home.progress.total}` : '—' }}</b>
-                <span class="mini-track" v-if="home?.progress?.total"><i :style="{width:ratio(home.progress.mastered,home.progress.total)}"/></span>
-              </button>
-              <button class="metric" @click="go('grades')">
-                <small>{{ trendTitle }}</small><b>{{ trend || (gradeStatus === 'unavailable' || homeError ? '暂未同步' : loading ? '—' : '暂无成绩') }}</b>
-                <svg v-if="trendPoints.length>1" class="mini-chart" viewBox="0 0 100 24" role="img" :aria-label="'最近成绩 '+trendPoints.map(p=>p.scorePct+'%').join('、')">
-                  <polyline :points="trendPath" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                  <circle v-for="(p,i) of trendPoints" :key="p.key" :cx="trendX(i)" :cy="trendY(p.scorePct)" r="2.4" fill="currentColor"/>
-                </svg>
-              </button>
-              <button class="metric" @click="go('tasks')">
-                <small>任务完成</small><b>{{ counts?.total === 0 ? '暂无任务' : counts ? `${counts.done} / ${counts.total}` : '—' }}</b>
-                <span class="mini-track" v-if="counts?.total"><i :style="{width:ratio(counts.done,counts.total)}"/></span>
-              </button>
-            </div>
-            <button class="todo" @click="go(todo ? 'task' : 'tasks', { taskNo: todo?.taskNo })">
-              <span><Stamp :id="2" />{{ todo?.taskName || (counts?.total && counts.done===counts.total ? '本课任务已全部完成' : '课程任务') }}</span
-              ><small>{{ todo ? todo.deadline ? todo.deadlineLabel : '去完成' : home ? '查看全部任务' : '查看任务' }} ›</small>
-            </button>
-          </section>
-          <section class="door">
-            <div class="spread">
-              <h3>
-                {{ latestRunError || (ended ? run.status==='completed'?'已登顶':'本局失利' : node?.kpName || (emptyMap ? '本课尚未开放登塔' : '知识之塔'))
-                }}{{ node && !ended ? '　·　' + (roomTitle[node.roomType] || '旧版关卡') : '' }}
-              </h3>
-              <button class="link" @click="panel = 'bag'"><Stamp :id="10" />备战</button>
-            </div>
-            <button class="primary big" :disabled="loading" @click="continueRun">
-              <Stamp :id="7" />{{ cta }}
-            </button>
-          </section>
-        </div>
+      <HallStatus v-if="exploring" :game="game" :course-name="courseName" @show="panel=$event" />
+      <CampHeader v-else :game="game" :course-name="courseName" @show="panel = $event">
+        <button class="link records" @click="panel='study'">学习档案</button>
+      </CampHeader>
+      <div :class="exploring ? 'hall-stage' : 'stage'">
+        <ExplorationHall v-if="exploring" :manifest="hall" :student="student" :course-id="courseId"
+          :paused="!!panel" :gate-label="cta" @unavailable="exploring=false"
+          @action="openHallTarget" />
+        <template v-else>
+          <div class="place">
+            <div class="eyebrow">第 {{ game?.section || 1 }} 章　·　{{ courseName }}</div>
+            <h1>星火营地</h1>
+            <button class="link" @click="panel = 'tour'">新手指引　›</button>
+          </div>
+          <div class="ground" />
+          <div class="hero" />
+          <button class="actorHot" aria-label="查看角色与背包" @click="panel = 'bag'" /><button
+            class="gateHot"
+            :aria-label="cta"
+            :disabled="loading"
+            @click="continueRun"
+          />
+        </template>
       </div>
-      <CampDock />
+      <CampDock v-if="!exploring" />
     </div>
     <CampDialog
       v-if="panel"
       :key="panel"
       :kind="panel"
-      :title="{ bag: '角色与背包', tour:'新手指引', help: '玩法手册', why: '学习建议' }[panel]"
+      :class="{ 'honor-dialog': panel==='achievements' }"
+      :title="{ study:'学习档案', achievements:'成就勋章墙', bag: '角色与背包', tour:'新手指引', help: '玩法手册', why: '学习建议' }[panel]"
       :game="game"
       :ended="ended"
       :busy="busy"
       @close="panel = ''"
       @potion="potion"
     >
+      <section v-if="panel==='study'" class="intel">
+        <div class="spread">
+          <span class="headline"><Stamp :id="15" />学习建议</span
+          ><button v-if="focus" class="link" @click="panel = 'why'">为什么推荐</button>
+        </div>
+        <button v-if="!exploring" class="link honors" @click="panel='achievements'">✦ 成就勋章墙</button>
+        <h2>{{ focus?.kpName || (loading ? '读取学习进度…' : studyIssue ? '学习建议暂不可用' : emptyMap ? '课程准备中' : '从知识地图出发') }}</h2>
+        <p role="status">{{ studyIssue || suggestion || (emptyMap ? '老师还没有发布知识点。你可以先看看课程概览和已有资料。' : '选择想了解的知识点，查看课程资料和练习。') }}</p>
+        <div class="spread">
+          <button v-if="studyIssue" class="link" @click="go('tasks')">查看课程任务</button>
+          <button v-else-if="emptyMap" class="link" @click="openOverview">查看课程概览</button>
+          <button v-else class="link" @click="follow(first)">
+            <Stamp :id="first?.type === 'resource' ? 3 : 1" />{{ label(first) }}
+          </button>
+          <button v-if="focus?.recId" class="link" :disabled="loading" @click="respond('skip')">
+            换一个</button
+          ><button v-else class="link" :disabled="loading" @click="loadHome">{{ studyIssue ? '重新加载' : '刷新' }}</button>
+        </div>
+        <div class="metrics">
+          <button class="metric" @click="go('progress')">
+            <small title="已掌握知识点">成长档案</small
+            ><b>{{ emptyMap ? '尚未发布' : home?.progress ? `${home.progress.mastered} / ${home.progress.total}` : '—' }}</b>
+            <span class="mini-track" v-if="home?.progress?.total"><i :style="{width:ratio(home.progress.mastered,home.progress.total)}"/></span>
+          </button>
+          <button class="metric" @click="go('grades')">
+            <small>{{ trendTitle }}</small><b>{{ trend || (gradeStatus === 'unavailable' || homeError ? '暂未同步' : loading ? '—' : '暂无成绩') }}</b>
+            <svg v-if="trendPoints.length>1" class="mini-chart" viewBox="0 0 100 24" role="img" :aria-label="'最近成绩 '+trendPoints.map(p=>p.scorePct+'%').join('、')">
+              <polyline :points="trendPath" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <circle v-for="(p,i) of trendPoints" :key="p.key" :cx="trendX(i)" :cy="trendY(p.scorePct)" r="2.4" fill="currentColor"/>
+            </svg>
+          </button>
+          <button class="metric" @click="go('tasks')">
+            <small>任务完成</small><b>{{ counts?.total === 0 ? '暂无任务' : counts ? `${counts.done} / ${counts.total}` : '—' }}</b>
+            <span class="mini-track" v-if="counts?.total"><i :style="{width:ratio(counts.done,counts.total)}"/></span>
+          </button>
+        </div>
+        <button class="todo" @click="go(todo ? 'task' : 'tasks', { taskNo: todo?.taskNo })">
+          <span><Stamp :id="2" />{{ todo?.taskName || (counts?.total && counts.done===counts.total ? '本课任务已全部完成' : '课程任务') }}</span
+          ><small>{{ todo ? todo.deadline ? todo.deadlineLabel : '去完成' : home ? '查看全部任务' : '查看任务' }} ›</small>
+        </button>
+      </section>
+      <AchievementWall v-if="panel==='achievements'" :student="student" :course-id="courseId" :course-name="courseName" />
       <template v-if="panel === 'why' && focus"
         ><div class="advice-head"><h3>{{ focus.kpName }}</h3>
         <small>{{ focus.source==='llm' ? 'AI 助教' : focus.modelStatus==='pending' ? '助教正在看你的学习记录' : '根据近期学习记录推荐' }}</small></div>
@@ -120,14 +117,20 @@ import { resolveStepLocation } from '../guide/destinations'
 import { destination } from '../tower/navigation'
 import { battleAction, newActionId, previewRoute } from '../tower/api'
 import { unwrap } from '../study/api'
-import { campGame, resumeRoom } from '../tower/model'
+import { campGame } from '../tower/model'
 import { feedbackFor } from '../tower/turnDraft'
-import { roomTitle } from '../tower/rooms'
+import { hall, asset } from '../hall/assets'
+import HallStatus from '../hall/HallStatus.vue'
+import ExplorationHall from '../hall/ExplorationHall.vue'
+import AchievementWall from '../hall/AchievementWall.vue'
 import CampHeader from './CampHeader.vue'
 import CampDialog from './CampDialog.vue'
 import RecommendationEvidence from './RecommendationEvidence.vue'
 import Stamp from './Stamp.vue'
 import CampDock from './CampDock.vue'
+const exploring = ref(!!hall)
+const portrait = hall ? 'url('+asset(hall.hero.spriteSheet)+')' : 'none'
+const portraitSize = hall ? Object.keys(hall.hero.directions).length*145+'%' : 'cover'
 const courseId = getCourseId(useRoute()),
   student = getStudentId(),
   router = useRouter()
@@ -151,7 +154,6 @@ const panel = ref(useRoute().query.panel === 'bag' ? 'bag' : ''),
   busy = ref(false),
   game = computed(() => campGame(run.value)),
   ended = computed(() => !!run.value && run.value.status !== 'active')
-const node = computed(() => resumeRoom(run.value))
 const focus = computed(() => home.value?.focus),
   first = computed(() => focus.value?.steps?.[0]),
   todo = computed(() => sortUrgentTasks(home.value?.urgentTasks)[0])
@@ -208,6 +210,13 @@ const cta = computed(() => {
   if (game.value?.settled) return ended.value ? '查看结局与战报' : game.value.nextSection ? '查看章末战报' : '查看本场战报'
   return ended.value ? '再来一局' : run.value ? '继续登塔' : '开始登塔'
 })
+function openHallTarget(action) {
+  if (action === 'achievements') panel.value = 'achievements'
+  else if (action === 'map') {
+    if (loading.value) return ElMessage.info('正在读取登塔进度，请稍候')
+    continueRun()
+  } else go(action)
+}
 function go(key, extra = {}) {
   router.push(destination(key, { courseId, from: 'home', ...extra }))
 }
@@ -247,7 +256,7 @@ async function respond(event) {
       ElMessage.warning('这次没有保存成功，请再试一次。')
       return
     }
-    panel.value=''
+    if (event!=='skip') panel.value=''
     if (event==='skip') {
       await loadHome()
       if (!focus.value || focus.value.recId===recId) ElMessage.info('暂时没有其他建议，可以去知识地图看看。')
@@ -288,3 +297,11 @@ onMounted(() => {
 })
 onBeforeUnmount(dispose)
 </script>
+
+<style scoped>
+.ember.home .camp-dialog.honor-dialog {width:min(94vw,920px)}
+.ember.home.exploring :deep(.avatar) {background-image:v-bind(portrait);background-size:auto v-bind(portraitSize);background-position:4.6% 3%}
+.ember.home .camp-dialog .intel {background:none;padding:0}
+.ember.home.exploring, .exploring .ember-screen {height:100dvh;min-height:0;overflow:clip}
+.hall-stage {position:absolute;inset:0}
+</style>

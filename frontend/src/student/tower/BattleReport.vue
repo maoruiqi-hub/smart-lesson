@@ -1,6 +1,6 @@
 <template>
   <section class="glass quest-panel ledger" aria-live="polite">
-    <div class="spread"><span class="eyebrow">{{ report?.review ? '复习记录' : '本场战报' }}</span><button class="link" @click="emit('home')">回营地</button></div>
+    <span class="eyebrow">{{ report?.review ? '复习记录' : '本场战报' }}</span>
     <p v-if="loading&&!report">正在翻阅战报…</p>
     <template v-else-if="!report"><p>这份战报暂时无法读取，已结算的奖励会保留。</p><button class="btn" @click="retry">重新读取</button></template>
     <template v-if="report">
@@ -51,7 +51,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { getStudentId } from '../../utils/authContext'
 import { battleReport } from './api'
 import { resultName, battleReviewHint } from './model'
-const emit=defineEmits(['mistakes','learn','home'])
+const emit=defineEmits(['mistakes','learn'])
 const reasons={abandoned:'已撤退。',stamina_depleted:'体力已耗尽。',boss_alive:'还差一点就能击败守关骑士。'}
 const groups=computed(()=>[
   {label:'备战三题',turns:report.value?.practiceTurns},
