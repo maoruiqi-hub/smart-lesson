@@ -145,4 +145,18 @@ class GuideModelClientTest {
     private static void assertNotNull(Object value) {
         org.junit.jupiter.api.Assertions.assertNotNull(value);
     }
+
+    @Test
+    void evidenceForAnotherCandidateCannotExplainTheChosenTopic() {
+        var client = mock(AgenticClient.class);
+        when(client.isConfiguredForRealAi()).thenReturn(true);
+        var data = validData();
+        data.put("evidenceIds", List.of("grade:other"));
+        when(client.invoke(eq("student-guide"), any())).thenReturn(new AgenticResponse(true, data, "ok"));
+        var second = new GuideModels.FocusRecommendation("rec-1", "103", "遍历", "rule", 45.0,
+                "原因", List.of("grade:other"), List.of(), null, "自测", "pending", null, null);
+        var result = new GuideModelClient(client, mapper).analyze(List.of(candidates().get(0), second), Map.of());
+        assertFalse(result.success());
+        assertEquals("hallucinated_id", result.failureCategory());
+    }
 }

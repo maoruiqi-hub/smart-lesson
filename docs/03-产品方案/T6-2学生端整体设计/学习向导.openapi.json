@@ -1,0 +1,1218 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "学习向导｜两组数据接口",
+    "version": "1.0.0",
+    "description": "学生端后端向子项目一和三读取数据的推荐交付格式。请求路径相对各自服务根地址。请将占位域名替换为真实测试地址。仅在服务端设置令牌。兼容的旧字段见配套接口文档。"
+  },
+  "tags": [
+    {
+      "name": "子项目一",
+      "description": "课程目录、知识图谱、能力和资源"
+    },
+    {
+      "name": "子项目三",
+      "description": "正式成绩和知识点得分率"
+    }
+  ],
+  "paths": {
+    "/api/knowledge-graph": {
+      "get": {
+        "tags": [
+          "子项目一"
+        ],
+        "operationId": "graph",
+        "summary": "知识点与先修关系",
+        "parameters": [
+          {
+            "name": "courseCode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "1"
+          }
+        ],
+        "security": [
+          {
+            "CurriculumToken": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "https://curriculum.example.invalid",
+            "description": "导入后替换为子项目一的服务根地址，含实际的上下文路径。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "业务成功，data 中的 ID 与课程和学生一致。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ]
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Graph"
+                    }
+                  }
+                },
+                "example": {
+                  "code": 200,
+                  "data": {
+                    "courseCode": "1",
+                    "graphVersion": "v2",
+                    "nodes": [
+                      {
+                        "knowledgePointId": "101",
+                        "name": "索引",
+                        "chapter": "序列",
+                        "importance": 3
+                      },
+                      {
+                        "knowledgePointId": "102",
+                        "name": "列表切片",
+                        "lessonNo": "8",
+                        "chapter": "序列",
+                        "importance": 2,
+                        "description": "切片包含起点，不含终点。"
+                      }
+                    ],
+                    "edges": [
+                      {
+                        "fromKnowledgePointId": "101",
+                        "toKnowledgePointId": "102",
+                        "relationType": "prerequisite"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败。出现权限、业务或网络错误时不使用未验证的数据。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 403,
+                  "msg": "无权访问"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ability-map": {
+      "get": {
+        "tags": [
+          "子项目一"
+        ],
+        "operationId": "abilities",
+        "summary": "能力点与知识点的对应关系",
+        "parameters": [
+          {
+            "name": "courseCode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "1"
+          }
+        ],
+        "security": [
+          {
+            "CurriculumToken": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "https://curriculum.example.invalid",
+            "description": "导入后替换为子项目一的服务根地址，含实际的上下文路径。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "业务成功，data 中的 ID 与课程和学生一致。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ]
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AbilityMap"
+                    }
+                  }
+                },
+                "example": {
+                  "code": 200,
+                  "data": {
+                    "courseCode": "1",
+                    "abilityPoints": [
+                      {
+                        "abilityPointId": "202",
+                        "name": "区间判断"
+                      }
+                    ],
+                    "mappings": [
+                      {
+                        "abilityPointId": "202",
+                        "knowledgePointId": "102"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败。出现权限、业务或网络错误时不使用未验证的数据。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 403,
+                  "msg": "无权访问"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/resources": {
+      "get": {
+        "tags": [
+          "子项目一"
+        ],
+        "operationId": "resources",
+        "summary": "课程资料和视频片段",
+        "parameters": [
+          {
+            "name": "courseCode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "1"
+          }
+        ],
+        "security": [
+          {
+            "CurriculumToken": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "https://curriculum.example.invalid",
+            "description": "导入后替换为子项目一的服务根地址，含实际的上下文路径。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "业务成功，data 中的 ID 与课程和学生一致。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ]
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Resource"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "code": 200,
+                  "data": [
+                    {
+                      "resourceId": "701",
+                      "title": "切片右边界",
+                      "courseCode": "1",
+                      "resourceType": "video",
+                      "durationSec": 180,
+                      "canOpen": true,
+                      "contentKey": "slice-intro",
+                      "kpIds": [
+                        "102"
+                      ],
+                      "segments": [
+                        {
+                          "kpId": "102",
+                          "title": "右边界",
+                          "startSec": 120,
+                          "endSec": 150
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败。出现权限、业务或网络错误时不使用未验证的数据。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 403,
+                  "msg": "无权访问"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{courseCode}/lessons": {
+      "get": {
+        "tags": [
+          "子项目一"
+        ],
+        "operationId": "lessons",
+        "summary": "课时目录和视频片段",
+        "parameters": [
+          {
+            "name": "courseCode",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "1"
+          }
+        ],
+        "security": [
+          {
+            "CurriculumToken": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "https://curriculum.example.invalid",
+            "description": "导入后替换为子项目一的服务根地址，含实际的上下文路径。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "业务成功，data 中的 ID 与课程和学生一致。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ]
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Lesson"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "code": 200,
+                  "data": [
+                    {
+                      "lessonNo": "8",
+                      "lessonTitle": "索引与切片",
+                      "courseCode": "1",
+                      "resourceType": "video",
+                      "durationSec": 180,
+                      "canOpen": true,
+                      "contentKey": "slice-intro",
+                      "kpIds": [
+                        "102"
+                      ],
+                      "segments": [
+                        {
+                          "kpId": "102",
+                          "title": "右边界",
+                          "startSec": 120,
+                          "endSec": 150
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败。出现权限、业务或网络错误时不使用未验证的数据。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 403,
+                  "msg": "无权访问"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/students/{studentNo}/results": {
+      "get": {
+        "tags": [
+          "子项目三"
+        ],
+        "operationId": "results",
+        "summary": "个人正式成绩和待处理记录",
+        "parameters": [
+          {
+            "name": "studentNo",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "7701"
+          },
+          {
+            "name": "courseCode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "1"
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "首屏省略。后续使用上一页的 nextCursor，仅做一次 URL 编码。"
+          }
+        ],
+        "security": [
+          {
+            "AssessmentToken": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "https://assessment.example.invalid",
+            "description": "导入后替换为子项目三的服务根地址，含实际的上下文路径。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "业务成功，data 中的 ID 与课程和学生一致。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ]
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Results"
+                    }
+                  }
+                },
+                "example": {
+                  "code": 200,
+                  "data": {
+                    "courseCode": "1",
+                    "studentNo": "7701",
+                    "gradeVersion": "g17",
+                    "results": [
+                      {
+                        "taskNo": "492",
+                        "taskName": "切片的边界",
+                        "submissionId": "782",
+                        "attemptNo": 1,
+                        "revision": 2,
+                        "status": "graded",
+                        "published": true,
+                        "score": 11,
+                        "maxScore": 20,
+                        "scorePct": 55,
+                        "gradedAt": "2026-12-16T14:00:00+08:00",
+                        "kpIds": [
+                          "102"
+                        ],
+                        "feedback": "右端下标本身不取，可以用 a[1:4] 验证。"
+                      }
+                    ],
+                    "nextCursor": null
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败。出现权限、业务或网络错误时不使用未验证的数据。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 403,
+                  "msg": "无权访问"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/students/{studentNo}/knowledge-scores": {
+      "get": {
+        "tags": [
+          "子项目三"
+        ],
+        "operationId": "knowledgeScores",
+        "summary": "个人知识点得分率",
+        "parameters": [
+          {
+            "name": "studentNo",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "7701"
+          },
+          {
+            "name": "courseCode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "1"
+          }
+        ],
+        "security": [
+          {
+            "AssessmentToken": []
+          }
+        ],
+        "servers": [
+          {
+            "url": "https://assessment.example.invalid",
+            "description": "导入后替换为子项目三的服务根地址，含实际的上下文路径。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "业务成功，data 中的 ID 与课程和学生一致。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ]
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/KnowledgeScores"
+                    }
+                  }
+                },
+                "example": {
+                  "code": 200,
+                  "data": {
+                    "courseCode": "1",
+                    "studentNo": "7701",
+                    "gradeVersion": "g17",
+                    "kpScores": [
+                      {
+                        "kpId": "102",
+                        "name": "列表切片",
+                        "scorePct": 55,
+                        "sampleCount": 20,
+                        "wrongCount": 9,
+                        "updatedAt": "2026-12-16T14:00:00+08:00"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "请求失败。出现权限、业务或网络错误时不使用未验证的数据。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "code": 403,
+                  "msg": "无权访问"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "CurriculumToken": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "AssessmentToken": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Node": {
+        "type": "object",
+        "required": [
+          "knowledgePointId",
+          "name"
+        ],
+        "properties": {
+          "knowledgePointId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "courseCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string"
+          },
+          "chapter": {
+            "type": "string"
+          },
+          "lessonNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "description": {
+            "type": "string"
+          },
+          "importance": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "Edge": {
+        "type": "object",
+        "required": [
+          "fromKnowledgePointId",
+          "toKnowledgePointId",
+          "relationType"
+        ],
+        "properties": {
+          "fromKnowledgePointId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "toKnowledgePointId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "relationType": {
+            "type": "string",
+            "description": "prerequisite 表示先修关系，方向从前置点指向后续点。"
+          },
+          "courseCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "Graph": {
+        "type": "object",
+        "required": [
+          "courseCode",
+          "nodes",
+          "edges"
+        ],
+        "properties": {
+          "courseCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "graphVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Node"
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Edge"
+            }
+          }
+        }
+      },
+      "AbilityMap": {
+        "type": "object",
+        "required": [
+          "courseCode",
+          "abilityPoints",
+          "mappings"
+        ],
+        "properties": {
+          "courseCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "abilityPoints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "abilityPointId",
+                "name"
+              ],
+              "properties": {
+                "abilityPointId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "name": {
+                  "type": "string"
+                },
+                "courseCode": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "mappings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "abilityPointId",
+                "knowledgePointId"
+              ],
+              "properties": {
+                "abilityPointId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "knowledgePointId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "courseCode": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              }
+            }
+          }
+        }
+      },
+      "Segment": {
+        "type": "object",
+        "required": [
+          "kpId",
+          "startSec",
+          "endSec"
+        ],
+        "properties": {
+          "kpId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "title": {
+            "type": "string"
+          },
+          "startSec": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "endSec": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "以秒计，须大于 startSec 且不超过视频时长。"
+          }
+        }
+      },
+      "Resource": {
+        "type": "object",
+        "required": [
+          "resourceId",
+          "title",
+          "resourceType",
+          "canOpen"
+        ],
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "title": {
+            "type": "string"
+          },
+          "courseCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "resourceType": {
+            "type": "string"
+          },
+          "canOpen": {
+            "type": "boolean"
+          },
+          "chapter": {
+            "type": "string"
+          },
+          "knowledgePointId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kpIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "contentKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationSec": {
+            "type": "number",
+            "exclusiveMinimum": true,
+            "minimum": 0
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            }
+          }
+        }
+      },
+      "Lesson": {
+        "type": "object",
+        "required": [
+          "lessonNo",
+          "lessonTitle",
+          "resourceType",
+          "canOpen"
+        ],
+        "properties": {
+          "lessonNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "lessonTitle": {
+            "type": "string"
+          },
+          "courseCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "resourceType": {
+            "type": "string"
+          },
+          "canOpen": {
+            "type": "boolean"
+          },
+          "chapter": {
+            "type": "string"
+          },
+          "knowledgePointId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kpIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "contentKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationSec": {
+            "type": "number",
+            "exclusiveMinimum": true,
+            "minimum": 0
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            }
+          }
+        }
+      },
+      "Result": {
+        "type": "object",
+        "required": [
+          "taskNo",
+          "submissionId",
+          "revision",
+          "status",
+          "published"
+        ],
+        "properties": {
+          "studentNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "courseCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "taskNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "taskName": {
+            "type": "string"
+          },
+          "submissionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "attemptNo": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "description": "graded 或 published 且 published 为 true 才发布。withdrawn、revoked 和 superseded 表示失效。"
+          },
+          "withdrawn": {
+            "type": "boolean"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxScore": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scorePct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "gradedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "feedback": {
+            "type": "string"
+          },
+          "kpIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        }
+      },
+      "Results": {
+        "type": "object",
+        "required": [
+          "courseCode",
+          "studentNo",
+          "gradeVersion",
+          "results"
+        ],
+        "properties": {
+          "studentNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "courseCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "gradeVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Result"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "空值为末页，下一页原样传入 cursor。"
+          }
+        }
+      },
+      "KpScore": {
+        "type": "object",
+        "required": [
+          "kpId",
+          "scorePct",
+          "updatedAt"
+        ],
+        "properties": {
+          "studentNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "courseCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kpId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string"
+          },
+          "scorePct": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "sampleCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "wrongCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "KnowledgeScores": {
+        "type": "object",
+        "required": [
+          "courseCode",
+          "studentNo",
+          "gradeVersion",
+          "kpScores"
+        ],
+        "properties": {
+          "studentNo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "courseCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "gradeVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kpScores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KpScore"
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "code",
+          "msg"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "msg": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

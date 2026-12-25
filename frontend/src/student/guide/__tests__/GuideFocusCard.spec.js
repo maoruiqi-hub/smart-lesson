@@ -45,20 +45,22 @@ describe('GuideFocusCard', () => {
       recId: 'rec-1', actionId: 's0', event: 'open', stepId: 's0'
     })
 
-    const altButton = wrapper.findAll('button').find(b => b.text().includes('503'))
+    const altButton = wrapper.find('.alternative-row button')
     await altButton.trigger('click')
     expect(wrapper.emitted('navigate')).toHaveLength(2)
+    expect(wrapper.emitted('navigate')[1][0].params.taskNo).toBe('503')
     expect(wrapper.emitted('feedback')[1][0]).toMatchObject({ actionId: 'alt', event: 'open' })
   })
 
   it('mock/fallback 不标记 AI 分析，llm 才标记', () => {
     const mock = mountCard(baseFocus())
     expect(mock.text()).toContain('规则建议')
-    expect(mock.text()).toContain('联调模式（不计为 AI 分析）')
+    expect(mock.text()).toContain('本次按学习记录推荐，未使用 AI。')
     expect(mock.find('.focus-tags').text()).not.toContain('AI 分析')
 
-    const fallback = mountCard({ ...baseFocus(), source: 'fallback', modelStatus: 'failed', failureCategory: 'invalid_json', sourceLabel: '规则回退（非 AI）' })
-    expect(fallback.text()).toContain('规则回退')
+    const fallback = mountCard({ ...baseFocus(), source: 'fallback', modelStatus: 'failed', failureCategory: 'invalid_json', sourceLabel: '规则建议（非 AI）' })
+    expect(fallback.text()).toContain('AI 暂时不可用')
+    expect(fallback.find('.focus-tags').text()).not.toContain('AI 分析')
     expect(fallback.text()).not.toContain('AI 分析已完成')
 
     const llm = mountCard({ ...baseFocus(), source: 'llm', modelStatus: 'succeeded', hypothesis: '模型假设', sourceLabel: 'AI 分析' })

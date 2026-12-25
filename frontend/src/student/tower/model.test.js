@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
-import { battleProgress, readRun, studyGraph, masteryState } from './model'
+import { battleReviewHint, battleProgress, battleNumber, resumeRoom, readRun, studyGraph, masteryState } from './model'
 
 const {base, graphCase} = JSON.parse(readFileSync('../docs/02-需求与规划/T6-2三人分工/联调样例与预期结果.json','utf8'))
 it('实际读档与图谱区分进度和掌握度', () => {
@@ -54,4 +54,27 @@ it('地图和整局进度只计算必经战，跳过的精英算通关', () => {
   expect(battleProgress(nodes).cleared).toBe(1)
   nodes[4].status = 'cleared'
   expect(battleProgress(nodes).cleared).toBe(2)
+})
+
+it('营地和档案继续登塔会跳过刚通过的关卡与已开启的商店，未关闭的战报仍指向本场', () => {
+  const run = {rulesVersion:'v2',currentNodeId:'n1',battle:{phase:'map',nodeId:'n1'},nodes:[
+    {nodeId:'n1',enemyHp:30,status:'cleared'},
+    {nodeId:'s',optional:true,status:'available'},
+    {nodeId:'n2',enemyHp:30,status:'available'}
+  ]}
+  expect(resumeRoom(run).nodeId).toBe('n2')
+  expect(battleNumber(run)).toBe(2)
+  run.battle.phase='settled'
+  expect(resumeRoom(run).nodeId).toBe('n1')
+  expect(battleNumber(run)).toBe(1)
+  expect(resumeRoom(null)).toBeUndefined()
+})
+
+it('精英战的备战错题不会被正式挑战全对覆盖', () => {
+  const right = {turnIndex:1,correct:true}
+  const wrong = {turnIndex:1,correct:false,correctOptionIds:['B'],options:{B:'正确内容'}}
+  expect(battleReviewHint({turns:[right],practiceTurns:[wrong]})).toContain('备战第 1 题的正确答案是「正确内容」')
+  expect(battleReviewHint({turns:[wrong],practiceTurns:[right]})).toContain('挑战第 1 题')
+  expect(battleReviewHint({turns:[right]})).toContain('全部答对')
+  expect(battleReviewHint({turns:[]})).toBe('')
 })

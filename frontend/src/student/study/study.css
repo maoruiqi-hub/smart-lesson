@@ -558,3 +558,11 @@
 .study .trail-bar .trail-brand {color:#f3ddb2;text-decoration:none}
 .study .trail-bar .trail-width {justify-content:space-between}
 .study .trail-body {padding-bottom:105px}
+
+html:has(.dock-wrap.pinned) {scroll-padding-bottom:105px}
+.study :is(input,select,textarea,a,button,fieldset) {scroll-margin-block:24px 96px}
+
+.el-message-box.study-confirm {--el-color-primary:#1b6153;--el-border-radius-small:5px;max-width:min(425px,93vw);background:#fffcf4;border:1px solid #bba37c;overflow-wrap:anywhere}
+.study-confirm .el-message-box__title {font-family:'STZhongsong','SimSun',serif;font-weight:700;color:#233f39;line-height:1.6}
+.study-confirm .el-message-box__message {line-height:1.9}
+.study-confirm .el-button--primary {--el-button-bg-color:#185e51;--el-button-border-color:#185e51;--el-button-hover-bg-color:#236e61;--el-button-hover-border-color:#236e61}

@@ -2,7 +2,7 @@
   <div class="data-center" :style="pageStyle" v-loading="loading" data-testid="data-center">
     <el-alert
       v-if="!studentNo || !courseId"
-      title="缺少学习上下文"
+      title="请先选择课程"
       description="请先登录并选择课程后再进入成长档案。"
       type="warning"
       show-icon
@@ -38,9 +38,15 @@
             </el-button>
             <small v-if="latestRunError" class="run-error">闯关进度：{{ latestRunError }}</small>
           </div>
-          <div v-if="profile" class="role-card" data-testid="role-card">
+          <div v-if="game" class="expedition-hud" data-testid="run-status">
+            <b>第 {{ game.section }} 章</b>
+            <span>生命 <strong>{{ game.hp }} / 100</strong></span>
+            <span>金币 <strong>{{ game.gold }}</strong></span>
+            <span>连胜 <strong>{{ game.streak }}</strong></span>
+          </div>
+          <div v-else-if="profile && (latestRun || activeTab === 'home')" class="role-card" data-testid="role-card">
             <div class="role-head">
-              <span>角色游戏属性</span>
+              <span>历史角色</span>
               <b>{{ levelLabel }}</b>
             </div>
             <div class="role-attrs">
@@ -50,7 +56,7 @@
                 <b>{{ item.raw === null ? '—' : item.raw }}</b>
               </div>
             </div>
-            <p class="role-note">仅用于角色养成，不参与课程能力雷达计算。</p>
+            <p class="role-note">旧角色属性不参与课程能力评分，也不影响本局。</p>
           </div>
         </div>
       </header>
@@ -91,7 +97,7 @@
                 />
               </div>
               <div class="area-trend">
-                <ScoreTrend :trend="home.trend" />
+                <ScoreTrend :trend="home.trend" @select="openGradesForTask" />
               </div>
             </div>
             <div v-else-if="!loading" class="empty-state">
@@ -102,7 +108,7 @@
             <section v-if="activeTab === 'home' && home" class="home-ability">
               <div class="section-heading">
                 <h2>课程能力雷达</h2>
-                <span>次屏：课程能力、支撑知识点与成绩反馈</span>
+                <span>选择想加强的能力，查看对应练习。</span>
               </div>
               <StudentAbilityMapPanel :student-no="studentNo" :course-code="courseId" />
               <el-collapse v-if="feedbackPoints.length" class="home-feedback">
@@ -129,24 +135,22 @@
               >
                 {{ item.label }} · {{ item.statusText }}
               </el-tag>
-              <span v-if="home.version?.key" class="version-note">版本 {{ shortVersion(home.version.key) }}</span>
+
             </footer>
           </div>
         </el-tab-pane>
 
         <el-tab-pane label="成绩反馈" name="grades">
-          <GuideGrades
-            v-if="activeTab === 'grades'"
-            :student-no="studentNo"
-            :course-code="courseId"
-            :task-no="taskNo"
-          />
+          <div v-if="activeTab === 'grades'" class="grade-spread" :class="{ 'has-trend': home?.trend?.length }">
+            <ScoreTrend v-if="home?.trend?.length" :trend="home.trend" @select="openGradesForTask" />
+            <GuideGrades :student-no="studentNo" :course-code="courseId" :task-no="taskNo" @clear="openGradesForTask('')" />
+          </div>
         </el-tab-pane>
 
         <el-tab-pane label="能力雷达" name="ability">
           <div v-if="activeTab === 'ability'" class="tab-content ability-tab">
             <StudentAbilityMapPanel :student-no="studentNo" :course-code="courseId" />
-            <GuideProfileSummary :student-no="studentNo" :course-code="courseId" />
+
           </div>
         </el-tab-pane>
 
@@ -162,19 +166,31 @@
             />
           </div>
         </el-tab-pane>
+        <el-tab-pane label="个人记录" name="profile">
+          <div v-if="activeTab === 'profile'" class="tab-content">
+            <GuideProfileSummary :student-no="studentNo" :course-code="courseId"
+              :progress="home?.progress" :task-counts="home?.taskCounts" :latest-run="latestRun" />
+            <div class="record-actions">
+              <button v-if="game" @click="navigate({ name:'TowerMap', query:{ courseId, from:'profile', view:'history' } })">翻阅历次战报 ›</button>
+              <button @click="navigate({name:'DataCenter',query:{courseId, panel:'bag'}})">返回角色与背包 ›</button>
+            </div>
+          </div>
+        </el-tab-pane>
       </el-tabs>
     </div>
   </div>
 </template>
 
 <script setup>
-import { battleNumber } from '../student/tower/model'
+import { battleNumber, campGame, resumeRoom } from '../student/tower/model'
 import { ElCollapse, ElCollapseItem } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getCourseList } from '../api'
+import { searchCourse } from '../api'
 import { getProfileSummary } from '../api/profile'
-import { getCurrentUser, getCourseId, getStudentId, rememberCourse } from '../utils/authContext'
+import { getCurrentUser, getCourseId, getStudentId } from '../utils/authContext'
+import '../student/guide/archive.css'
+import { ElMessage } from 'element-plus'
 import { gameBackgrounds } from '../data/gameAssetManifest'
 import StudentAbilityMapPanel from '../components/StudentAbilityMapPanel.vue'
 import { useGuideData } from '../student/guide/useGuideData'
@@ -187,7 +203,7 @@ import GuideGrades from '../student/guide/components/GuideGrades.vue'
 import GuideProgress from '../student/guide/components/GuideProgress.vue'
 import GuideProfileSummary from '../student/guide/components/GuideProfileSummary.vue'
 
-const VALID_TABS = ['home', 'grades', 'ability', 'progress']
+const VALID_TABS = ['home', 'grades', 'ability', 'progress', 'profile']
 const route = useRoute()
 const router = useRouter()
 const user = getCurrentUser()
@@ -219,13 +235,17 @@ const profile = ref(null)
 const profileError = ref('')
 
 const pageStyle = computed(() => ({
-  backgroundImage: `linear-gradient(180deg, rgba(6, 8, 12, .2), rgba(6, 8, 12, .86)), url(${gameBackgrounds.mapAct1})`
+  backgroundImage: `linear-gradient(180deg, rgba(6, 11, 12, .69), rgba(6, 11, 12, .91)), url(${gameBackgrounds.treasure})`
 }))
 
+const game = computed(() => campGame(latestRun.value))
 const runActive = computed(() =>
   Boolean(latestRun.value?.runId && latestRun.value?.currentNodeId && latestRun.value?.status === 'active'))
 const runNodeNumber = computed(() => battleNumber(latestRun.value))
-const continueButtonText = computed(() => runActive.value ? `继续第 ${runNodeNumber.value} 关` : '开始本次远征')
+const continueButtonText = computed(() => {
+  if (latestRun.value?.battle?.phase === 'settled') return '查看本场战报'
+  return runActive.value ? `继续第 ${runNodeNumber.value} 关` : '进入知识之塔'
+})
 
 const levelLabel = computed(() => `Lv.${profile.value?.level || 1}`)
 const attributes = computed(() => {
@@ -251,14 +271,9 @@ const sourceTags = computed(() => formatSourceStatus(home.value?.sourceStatus ||
 const feedbackPoints = computed(() =>
   normalizeTrend(home.value?.trend || []).filter(point => point.feedback).slice(-3))
 
-const shortVersion = key => {
-  const text = String(key || '')
-  return text.length > 34 ? `${text.slice(0, 34)}…` : text
-}
-
 const loadCourses = async () => {
   try {
-    const res = await getCourseList()
+    const res = await searchCourse('')
     if (res?.data?.code === 200) {
       const list = Array.isArray(res.data.data) ? res.data.data : (res.data.data?.courses || res.data.data?.records || [])
       const mapped = list.map(item => {
@@ -310,9 +325,8 @@ const loadProfile = async () => {
 const handleCourseChange = value => {
   const next = String(value || '')
   if (!next || next === String(courseId.value)) return
-  const course = courseOptions.value.find(item => String(item.courseCode) === next)
-  if (course) rememberCourse(course)
-  const query = { courseId: next, tab: activeTab.value }
+  // The route guard validates membership and asks before changing the saved course.
+  const query = { courseId: next }
   router.replace({ path: route.path, query })
 }
 
@@ -320,8 +334,8 @@ const continueExpedition = () => {
   const query = { courseId: String(courseId.value), from: 'home' }
   if (runActive.value) {
     query.runId = String(latestRun.value.runId)
-    query.nodeId = String(latestRun.value.currentNodeId)
-    const node = (latestRun.value.nodes || []).find(n => String(n.nodeId) === String(latestRun.value.currentNodeId))
+    const node = resumeRoom(latestRun.value)
+    query.nodeId = String(node?.nodeId || latestRun.value.currentNodeId)
     if (node?.kpId) query.kpId = String(node.kpId)
   }
   router.push({ name: 'TowerMap', query })
@@ -333,8 +347,11 @@ const navigate = (location, step) => {
 }
 
 const handleFeedback = async ({ recId, actionId, event, stepId }) => {
-  await sendFeedback(recId, actionId, event, stepId)
+  const saved=await sendFeedback(recId,actionId,event,stepId)
+  if (event==='open') return
+  if(!saved) {ElMessage.warning('反馈未保存，请再试一次。'); return}
   if (event === 'skip') await loadHome()
+  else ElMessage.success('已记下你的反馈。')
 }
 
 const handleRefresh = async actionId => {
@@ -342,8 +359,7 @@ const handleRefresh = async actionId => {
 }
 
 const openGradesForTask = taskNoValue => {
-  activeTab.value = 'grades'
-  router.replace({ path: route.path, query: { ...route.query, tab: 'grades', taskNo: String(taskNoValue || '') } })
+  router.replace({ path: route.path, query: { courseId:courseId.value, tab:'grades', taskNo:taskNoValue ? String(taskNoValue) : undefined } })
 }
 
 const syncTabToRoute = name => {
@@ -353,6 +369,7 @@ const syncTabToRoute = name => {
   if (String(route.query.tab || 'home') !== tab) {
     const query = { ...route.query, tab }
     if (tab !== 'grades') delete query.taskNo
+    if (tab !== 'ability') delete query.abilityId
     router.replace({ path: route.path, query })
   }
 }
@@ -370,6 +387,7 @@ watch(courseId, () => {
 })
 
 onMounted(() => {
+  if (window.scrollY>0) window.scrollTo(0,0)
   if (!studentNo.value || !courseId.value) return
   loadCourses()
   loadHome()
@@ -382,7 +400,11 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.data-center { min-height: 100vh; margin: -20px; padding: 30px 28px 54px; color: #f8edcf; background-position: center; background-size: cover; background-attachment: fixed; }
+.grade-spread {display:grid;align-items:start;gap:16px;margin-top:14px}
+.grade-spread > * {min-width:0}
+@media(min-width:930px){.grade-spread.has-trend{grid-template-columns:minmax(0,1fr) minmax(0,1.16fr)}}
+@media(max-width:929px){.grade-spread:has(.result-card.highlighted) .guide-grades{grid-row:1}}
+.data-center { min-height: 100vh; margin: 0; padding: 24px 28px 110px; color: #f8edcf; background-position: center; background-size: cover; background-attachment: fixed; }
 .data-shell { width: min(1180px, 100%); margin: 0 auto; }
 .data-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 8px 22px 22px; border-bottom: 1px solid rgba(232, 184, 91, .28); }
 .header-main { min-width: 0; }
@@ -431,7 +453,7 @@ h1 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: clamp(32
 :deep(.el-collapse) { border: none; background: transparent; }
 :deep(.el-collapse-item__header), :deep(.el-collapse-item__wrap) { background: transparent; color: #f5dfb8; border-color: rgba(232, 184, 91, .2); }
 @media (max-width: 820px) {
-  .data-center { margin: -16px; padding: 20px 16px 40px; }
+  .data-center { margin: 0; padding: 20px 16px 110px; }
   .data-header { flex-direction: column; padding-inline: 6px; }
   .header-side { justify-items: stretch; width: 100%; }
   .course-bar { justify-content: flex-start; }

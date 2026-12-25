@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { confirmCourseChange } from '../student/camp/courseAccess'
 import { destination, oldPages, oldRooms } from '../student/tower/navigation'
 import MainLayout from '../views/MainLayout.vue'
 import { clearCourse, getStudentId, getCurrentUser, getCourseId } from '../utils/authContext'
@@ -74,4 +75,5 @@ export function entryGuard(to) {
 }
 
 router.beforeEach(entryGuard)
+router.beforeResolve(confirmCourseChange)
 export default router

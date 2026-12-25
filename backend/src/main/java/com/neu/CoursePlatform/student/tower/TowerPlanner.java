@@ -8,7 +8,17 @@ final class TowerPlanner {
                 List<String> requires, boolean optional, String boundEliteId, String reason,
                 Integer mastery, int total, int enemyHp) {}
     record Plan(String graphVersion, String rulesVersion, String focusKpId, List<Room> nodes,
-                List<String> remaining, List<String> warnings) {}
+                List<String> remaining, List<String> warnings, int section, List<String> remainingIds) {
+        Plan {
+            section=Math.max(1,section);
+            if (focusKpId==null) focusKpId=nodes==null || nodes.isEmpty()?"":nodes.get(0).kpId();
+            if (graphVersion==null) graphVersion="legacy";
+            if (rulesVersion==null) rulesVersion="0.2";
+            if (remainingIds==null) remainingIds=List.of();
+            if (remaining==null) remaining=List.of();
+            if (warnings==null) warnings=List.of();
+        }
+    }
 
     private final List<Room> rooms = new ArrayList<>();
     private final Map<String,Integer> level = new HashMap<>();
@@ -100,8 +110,8 @@ final class TowerPlanner {
             boolean elite = point.mastery() == null || point.mastery() < 60;
             if (elite) {
                 String event = id();
-                add(event,point,"event",deps,battle,"专项练习或直攻",3,3,0);
-                add(battle,point,"elite",List.of(event),null,"通过事件房选择打法",count,6,42);
+                add(event,point,"event",deps,battle,"专项练习或直攻",count,3,0);
+                add(battle,point,"elite",List.of(event),null,"先选择备战方式",count,6,42);
             } else {
                 add(battle,point,"battle",deps,null,"完成前置后开放",count,5,30);
             }
@@ -112,10 +122,16 @@ final class TowerPlanner {
                 add(id(),point,battles % 4 == 0 ? "shop" : "rest",List.of(battle),null,"可选支路",0,0,0);
         }
         if (last != null) {
+            // Even a one-point course should offer a place to spend gold before the guardian.
+            if (battles < 4) {
+                String first=rooms.stream().filter(r->r.enemyHp()>0).findFirst().orElseThrow().nodeId();
+                add(id(),points.get(rooms.get(0).kpId()),"shop",List.of(first),null,"可选补给",0,0,0);
+            }
+            if (battles==1) add(id(),last,"rest",List.copyOf(terminals),null,"可选休息",0,0,0);
             int total = ends.keySet().stream().mapToInt(k -> counts.getOrDefault(k,0)).sum();
-            add(id(),last,"boss",List.copyOf(terminals),null,"完成本段全部必经战",total,8,54);
+            add(id(),last,"boss",List.copyOf(terminals),null,"通过本章所有关卡",total,8,54);
         }
         return new Plan(study.version(),"0.2",target,List.copyOf(rooms),
-                pending.stream().map(k -> points.get(k).name()).toList(),warnings);
+                pending.stream().map(k -> points.get(k).name()).toList(),warnings,1,List.copyOf(pending));
     }
 }

@@ -12,9 +12,9 @@
       </button>
     </div>
     <div class="row stats">
-      <span aria-label="本局生命"
+      <span v-if="!game" class="start-info">尚未开局</span><span v-if="game" aria-label="本局生命"
         ><i class="heart"><Stamp :id="8" /></i>{{ game?.hp ?? '—' }} / 100</span
-      ><span aria-label="本局金币"><Stamp :id="9" />{{ game?.gold ?? '—' }}</span>
+      ><span v-if="game" aria-label="本局金币"><Stamp :id="9" />{{ game?.gold ?? '—' }}</span>
       <button class="gold" aria-label="背包" @click="$emit('show', 'bag')"><Stamp :id="6" /></button>
       <button class="gold" aria-label="玩法手册" @click="$emit('show', 'help')">
         <i class="ic textIcon help">?</i>

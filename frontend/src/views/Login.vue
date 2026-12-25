@@ -1,7 +1,12 @@
 <template>
-  <div class="login-container">
+  <div class="login-container" :class="{academy: loginType==='student'}">
     <main class="login-shell">
-      <section class="brand-panel">
+      <section v-if="loginType==='student'" class="brand-panel">
+        <div class="brand-badge">智慧课程　 / 　学生端</div>
+        <h1>星火营地</h1>
+        <p>从一门课出发，踏上你的登塔之旅。</p>
+      </section>
+      <section v-else class="brand-panel">
         <div class="brand-badge">AI Course</div>
         <h1>AI智慧课程平台</h1>
         <p>让课程管理、学习分析与智能辅助保持清晰、高效、易用。</p>
@@ -9,8 +14,8 @@
 
       <section class="login-card" aria-label="登录">
         <div class="card-heading">
-          <p>欢迎回来</p>
-          <h2>{{ loginType === 'student' ? '学生端登录' : '教师端登录' }}</h2>
+          <p v-if="loginType!=='student'">欢迎回来</p>
+          <h2>{{ loginType === 'student' ? '欢迎回来' : '教师端登录' }}</h2>
         </div>
 
         <el-tabs v-model="loginType" class="login-tabs" stretch @tab-change="clearErrors">
@@ -20,13 +25,13 @@
 
         <el-form :model="form" class="login-form" label-position="top" @submit.prevent="handleLogin">
           <el-form-item label="用户名" required :error="formErrors.username">
-            <el-input v-model="form.username" placeholder="请输入用户名" size="large" />
+            <el-input v-model="form.username" placeholder="请输入用户名" autocomplete="username" size="large" />
           </el-form-item>
           <el-form-item label="密码" required :error="formErrors.password">
             <el-input
               v-model="form.password"
               type="password"
-              placeholder="请输入密码"
+              placeholder="请输入密码" autocomplete="current-password"
               show-password
               size="large"
             />
@@ -39,7 +44,7 @@
             :disabled="loginPending"
             native-type="submit"
           >
-            登录
+            {{loginType==='student'?'进入营地':'登录'}}
           </el-button>
         </el-form>
 
@@ -57,21 +62,23 @@ import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { searchCourse, studentLogin, teacherLogin } from '../api'
-import { clearCourse, rememberCourse, getStudentId } from '../utils/authContext'
+import { clearCourse, rememberCourse, getStudentId, cacheCourseNames } from '../utils/authContext'
 import { resolveLink, explicitCourse, destination } from '../student/tower/navigation'
 import { validateLoginForm } from '../utils/authFormValidation'
 
 const router = useRouter()
 const route = useRoute()
-const loginType = ref('student')
-const form = reactive({ username: '', password: '' })
+// Registration passes only a username in this navigation entry. No credentials in the URL.
+const registered = window.history.state
+const loginType = ref(registered?.registeredRole === 'teacher' ? 'teacher' : 'student')
+const form = reactive({ username: typeof registered?.registeredUser === 'string' ? registered.registeredUser : '', password: '' })
 const loginPending = ref(false)
 const formErrors = reactive({})
 
 const clearErrors = () => Object.keys(formErrors).forEach(key => delete formErrors[key])
 
 const getErrorMessage = error =>
-  (error?.code === 'ECONNABORTED' ? '登录服务响应超时，请检查后端与数据库连接' : '') ||
+  (error?.code === 'ECONNABORTED' ? '登录超时，请检查网络后重试' : '') ||
   error?.response?.data?.msg ||
   error?.response?.data?.message ||
   error?.message ||
@@ -92,7 +99,7 @@ const handleLogin = async () => {
       const user = res.data.data
       user.role = role === 'student' ? 'student' : (res.data.data.role || 'teacher')
       localStorage.setItem('user', JSON.stringify(user))
-      ElMessage.success('登录成功')
+      if (role!=='student') ElMessage.success('登录成功')
       const link = resolveLink(router, route.query.redirect, user.role)
       if (user.role !== 'student') {
         clearCourse()
@@ -103,11 +110,17 @@ const handleLogin = async () => {
       const response = await searchCourse('').catch(() => null)
       if (!response || response.data.code !== 200) ElMessage.warning('课程列表加载失败，请重新查询')
       const courses = response?.data.code === 200 ? response.data.data || [] : []
+      cacheCourseNames(courses)
       const course = courses.find(c => String(c.courseCode) === requested) ||
         (!requested && courses.length === 1 ? courses[0] : null)
       if (!course || link?.name === 'CourseList') {
         clearCourse()
         return await router.replace({ name: 'CourseList', query: link && link.name !== 'CourseList' ? { redirect: link.fullPath } : {} })
+      }
+      const current = localStorage.getItem('courseId')
+      if (link && explicitCourse(link) && current && current !== requested &&
+          courses.some(c => String(c.courseCode) === current)) {
+        return await router.replace(link.fullPath)
       }
       rememberCourse(course, user)
       await router.replace(link?.fullPath || destination('home', { courseId: course.courseCode }))
@@ -339,5 +352,44 @@ const handleLogin = async () => {
   .card-heading h2 {
     font-size: 24px;
   }
+}
+
+.academy {
+  box-sizing: border-box;
+  background: linear-gradient(90deg, #090f1199, #0b121422 48%, #070d10bb),
+    linear-gradient(0deg,#080e12aa,transparent 40%),
+    url('../assets/game/backgrounds/generated/bg-rest-site-study-campfire.jpg') center/cover no-repeat #101a1d;
+  --serif: 'Noto Serif SC', 'STZhongsong', 'Songti SC', 'SimSun', serif;
+  color: #fff4d9;
+}
+.academy .login-shell {width:min(1120px,100%);min-height:auto;overflow:visible;background:none;box-shadow:none;border:0;grid-template-columns:1fr minmax(360px,404px);gap:34px}
+.academy .brand-panel {align-items:flex-start;padding:0 10px;background:none;color:inherit;text-shadow:0 3px 14px #060807}
+.academy .brand-panel::after {display:none}
+.academy .brand-badge {padding:0;background:transparent;letter-spacing:.16em;color:#f6d89d;font-size:15px}
+.academy .brand-panel h1 {font:700 clamp(54px,6vw,84px)/1.2 var(--serif);letter-spacing:.08em;margin:16px 0 20px}
+.academy .brand-panel p {color:#fff1d5;font-size:17px}
+.academy .login-card {box-sizing:border-box;padding:42px 40px 34px;border-radius:7px;border:1px solid #bb9c655c;background:#101918ed;box-shadow:0 12px 45px #0005}
+.academy .card-heading h2 {color:#fff0ce;font:700 29px/1.4 var(--serif);letter-spacing:.1em}
+.academy .login-tabs {margin:22px 0}
+.academy .login-tabs :deep(.el-tabs__nav) {border-bottom:1px solid #b4a3834d;background:none;border-radius:0;padding:0}
+.academy .login-tabs :deep(.el-tabs__item) {border-radius:0;font-weight:400;color:#c0beb0}
+.academy .login-tabs :deep(.el-tabs__item.is-active) {color:#f4ce8e;box-shadow:inset 0 -2px #e0b468;background:none;font-weight:600}
+.academy .login-form :deep(.el-form-item__label) {font-weight:400;color:#f7eed9}
+.academy .login-form :deep(.el-input__wrapper) {box-shadow:inset 0 0 0 1px #82735688;background:#0b1010a6;border-radius:4px}
+.academy .login-form :deep(.el-input__inner) {color:#fff3dd;--el-input-placeholder-color:#a09f92}
+.academy .login-form :deep(.el-input__wrapper.is-focus) {box-shadow:inset 0 0 0 1px #e5bd7c}
+.academy .login-button {background:linear-gradient(#f7dca8,#d8ad67);border-radius:4px;color:#362515;box-shadow:inset 0 0 0 2px #835c3444;font:700 19px var(--serif);letter-spacing:.15em}
+.academy .login-button:hover,.academy .login-button:focus-visible {filter:brightness(1.09)}
+.academy .register-link {color:#bfbfb2;margin-top:22px}
+.academy .register-link :deep(.el-link) {color:#efcb91}
+.academy :deep(.el-form-item__error) {color:#ffb6a0}
+@media (max-width: 860px) {
+ .academy .login-shell {grid-template-columns:1fr;max-width:420px;gap:24px}
+ .academy .brand-panel {align-items:center}
+ .academy .brand-panel h1 {font-size:42px;margin:8px 0 0}
+ .academy .brand-panel p {display:none}
+ .academy .login-card {padding:26px 25px}
+ .academy .card-heading h2 {font-size:23px}
+ .academy .login-tabs {margin:12px 0 18px}
 }
 </style>

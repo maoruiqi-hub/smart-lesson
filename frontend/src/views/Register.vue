@@ -1,7 +1,7 @@
 <template>
-  <div class="register-container">
+  <div class="register-container" :class="{academy:regType==='student'}">
     <el-card class="register-card">
-      <h2>用户注册</h2>
+      <h2>{{regType==='student'?'加入星火营地':'用户注册'}}</h2>
       <el-tabs v-model="regType" class="reg-tabs" @tab-change="clearErrors">
         <el-tab-pane label="学生注册" name="student" />
         <el-tab-pane label="教师注册" name="teacher" />
@@ -105,14 +105,17 @@ const handleRegister = async () => {
   if (!validation.valid) return
   registerPending.value = true
   try {
-    const api = regType.value === 'student' ? studentRegister : teacherRegister
+    const role = regType.value
+    const api = role === 'student' ? studentRegister : teacherRegister
     Object.assign(form, validation.normalized)
-    const res = await api(buildPayload())
+    const payload = buildPayload()
+    const res = await api(payload)
     if (res.data.code === 200) {
       ElMessage.success('注册成功，请登录')
-      router.push('/login')
+      await router.replace({ name: 'Login', state: { registeredUser: payload.username, registeredRole: role } })
     } else {
-      ElMessage.error(res.data.msg || '注册失败')
+      if (res.data.msg?.includes('用户名')) formErrors.username = res.data.msg
+      else ElMessage.error(res.data.msg || '注册失败')
     }
   } catch (error) {
     ElMessage.error(getErrorMessage(error))
@@ -127,4 +130,9 @@ const handleRegister = async () => {
 .register-card { width:480px; }
 .register-card h2 { text-align:center; margin-bottom:20px; }
 .reg-tabs { margin-bottom:20px; }
+.academy {box-sizing:border-box;padding:24px 16px;background:linear-gradient(#0d171952,#101816ac),url('../assets/game/backgrounds/generated/bg-rest-site-study-campfire.jpg') center/cover fixed #17201f;--el-color-primary:#176257}
+.academy .register-card {width:min(100%,500px);border-color:#d3bd98;background:#fffaf0;border-radius:7px;box-shadow:0 18px 55px #0004}
+.academy h2 {font:700 26px/1.4 'STZhongsong','SimSun',serif;color:#293f39;margin:4px 0 12px}
+.academy .reg-tabs {margin-bottom:10px}
+.academy :deep(.el-form-item__label){max-width:80px}
 </style>

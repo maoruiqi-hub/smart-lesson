@@ -49,8 +49,8 @@ describe('guide destinations 用真实 router.resolve 校验', () => {
 
   it('task/map/graph 使用既有路由名', () => {
     const task = router.resolve(resolveStepLocation({ stepId: 's0', type: 'task', id: '503', taskNo: '503', kpId: '102' }, context))
-    expect(task.name).toBe('TaskList')
-    expect(task.path).toBe('/task/1')
+    expect(task.name).toBe('TaskDetail')
+    expect(task.path).toBe('/task/detail/503')
     expect(task.query.taskNo).toBe('503')
 
     const map = router.resolve(resolveStepLocation({ stepId: 's1', type: 'map', id: '102', kpId: '102' }, context))

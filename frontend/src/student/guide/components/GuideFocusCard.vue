@@ -2,36 +2,35 @@
   <section class="guide-focus" data-testid="guide-focus">
     <header class="focus-header">
       <div>
-        <p class="kicker">NEXT STEP · 下一步建议</p>
+        <p class="kicker">下一步建议</p>
         <h2>{{ focus ? focus.kpName : '暂无推荐' }}</h2>
       </div>
       <div v-if="focus" class="focus-tags">
         <el-tag :type="focus.source === 'llm' ? 'success' : focus.source === 'fallback' ? 'warning' : 'info'" effect="dark">
-          {{ focus.sourceLabel }}
+          {{ focus.source==='llm'?'AI 分析':'规则建议' }}
         </el-tag>
-        <el-tag v-if="focus.priority !== null" type="warning" effect="plain">优先级 {{ focus.priority }}</el-tag>
       </div>
     </header>
 
     <template v-if="focus">
-      <p class="model-note">{{ modelNote }}</p>
+      <details class="model-note"><summary>建议来源</summary>{{ modelNote }}</details>
       <p class="reason">{{ focus.reason }}</p>
       <p v-if="focus.hypothesis && focus.source === 'llm'" class="hypothesis">{{ focus.hypothesis }}</p>
       <div v-if="focus.evidenceIds.length" class="evidence-row">
         <span class="row-label">依据</span>
-        <el-tag v-for="id in focus.evidenceIds" :key="id" size="small" effect="plain">{{ id }}</el-tag>
+        <el-tag v-for="label in evidenceLabels" :key="label" size="small" effect="plain">{{ label }}</el-tag>
       </div>
 
       <div class="steps">
         <button
-          v-for="step in focus.steps"
+          v-for="(step,index) in focus.steps"
           :key="step.stepId"
           type="button"
           class="step-button"
           :data-testid="`step-${step.stepId}`"
           @click="openStep(step)"
         >
-          <span class="step-index">{{ step.stepId.replace('s', '') || '·' }}</span>
+          <span class="step-index">{{ index+1 }}</span>
           <span class="step-copy">
             <small>{{ stepTypeLabel(step.type) }}</small>
             <strong>{{ step.title || step.id }}</strong>
@@ -47,7 +46,7 @@
         </el-button>
       </div>
 
-      <p v-if="focus.check" class="check-line">检查：{{ focus.check }}</p>
+      <p v-if="focus.check" class="check-line">{{ focus.check }}</p>
 
       <footer class="focus-actions">
         <el-button size="small" :loading="refreshing" @click="$emit('refresh', focus.kpId)">刷新建议</el-button>
@@ -58,7 +57,7 @@
       </footer>
     </template>
     <template v-else>
-      <p class="reason">当前没有可执行的建议。学习数据恢复后会重新计算，不会用猜测填补。</p>
+      <p class="reason">暂时没有新的建议，可以先查看知识地图。</p>
     </template>
   </section>
 </template>
@@ -77,17 +76,20 @@ const props = defineProps({
 const emit = defineEmits(['navigate', 'feedback', 'refresh'])
 
 const localMessage = ref('')
+const evidenceLabels=computed(()=>[...new Set((props.focus?.evidenceIds||[]).map(id=>({
+  grade:'课程成绩',practice:'练习表现',task:'待完成任务',video:'视频回看',resource:'资料阅读',mastery:'知识掌握度',drill:'专项练习'
+}[String(id).split(':')[0]] || '学习记录')))])
 const modelNote = computed(() => {
   if (!props.focus) return ''
   const base = modelStatusText(props.focus.modelStatus, props.focus.source)
-  if (props.refreshTimedOut) return `${base} · AI 分析超时，继续展示规则建议`
+  if (props.refreshTimedOut) return 'AI 暂时没有回复，先看看根据学习记录给出的建议。'
   return base
 })
 const alternativeText = computed(() => {
   const alt = props.focus?.alternative
   if (!alt) return ''
   const label = stepTypeLabel(alt.type)
-  return `${label}：${alt.taskNo || alt.id || alt.kpId || ''}`.replace(/：$/, '')
+  return label
 })
 
 const notifyFeedback = async (actionId, event, stepId) => {
@@ -122,8 +124,7 @@ const feedback = event => {
   if (!props.focus) return
   const targetStep = props.focus.steps?.[0]?.stepId || 's0'
   notifyFeedback(targetStep, event, targetStep)
-  localMessage.value = event === 'skip' ? '已跳过，正在切换下一个候选'
-    : event === 'helpful' ? '已记录：有用' : '已记录：不太有用'
+  localMessage.value = ''
 }
 </script>
 

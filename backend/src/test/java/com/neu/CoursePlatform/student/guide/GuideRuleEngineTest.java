@@ -140,7 +140,7 @@ class GuideRuleEngineTest {
         GuideModels.FocusRecommendation focus = resolver.resolve("r", ranking.focus(), withDrill, at, "rule", "mock");
         assertEquals("map", focus.steps().get(0).type());
         assertTrue(focus.steps().stream().noneMatch(s -> "resource".equals(s.type())));
-        assertTrue(focus.reason().contains("已练达标"));
+        assertTrue(focus.reason().contains("专项答对了 2 道"));
     }
 
     @Test
@@ -245,5 +245,66 @@ class GuideRuleEngineTest {
 
     private GuideModels.KpEvidence find(List<GuideModels.KpEvidence> list, String kpId) {
         return list.stream().filter(e -> kpId.equals(e.kpId())).findFirst().orElse(null);
+    }
+
+    @Test void singlePracticeMistakeIsNotReportedAsAZeroGrade() {
+        var input=GuideTestFixtures.baseInput();
+        var study=GuideTestFixtures.study(input);
+        var assessment=GuideTestFixtures.assessment(input);
+        var score=new GuideModels.KpScoreRecord("102","列表切片",0.0,1,1,assessment.updatedAt(),"answer_evidence");
+        var local=new GuideModels.AssessmentSnapshot("1","demo",assessment.results(),assessment.pending(),List.of(score),
+                "legacy","ok",assessment.updatedAt(),null);
+        var at=GuideTestFixtures.at();
+        var evidence=find(assembler.assemble(study,local,at),"102");
+        assertTrue(evidence.evidenceIds().contains("practice:102"));
+        assertFalse(evidence.evidenceIds().contains("grade:82"));
+        var focus=resolver.resolve("test",new GuideModels.Candidate(evidence,"weak",null),study,at,"rule","mock");
+        assertTrue(focus.reason().contains("答错"));
+        assertFalse(focus.reason().contains("得分率"));
+        assertTrue(focus.reason().contains("02:00"));
+        assertTrue(focus.reason().contains("02:30"));
+    }
+
+
+    @Test void preferReplayedSectionEvenWhenAnotherVideoStartsEarlier() {
+        var input = GuideTestFixtures.baseInput();
+        var base = GuideTestFixtures.study(input);
+        var clips = new ArrayList<>(base.resources());
+        clips.add(new GuideModels.StudyResource("upload", "709", "切片专题", "video", List.of("102"), null, null,
+                List.of(new GuideModels.StudySegment("102", 0, 25, "定义"),
+                        new GuideModels.StudySegment("102", 180, 210, "负步长")), true));
+        var study = new GuideModels.StudySnapshot(base.courseCode(), base.graphVersion(), base.evidenceVersion(),
+                base.nodes(), base.edges(), base.abilities(), clips, base.tasks(),
+                List.of(new GuideModels.StudyBehavior("102", "upload", "709", 180, 210, 4, 3, 1, 30)), List.of());
+        var evidence = find(assembler.assemble(study, GuideTestFixtures.assessment(input), GuideTestFixtures.at()), "102");
+        var focus = resolver.resolve("rec", new GuideModels.Candidate(evidence, "weak", null), study,
+                GuideTestFixtures.at(), "rule", "mock");
+        assertEquals("709", focus.steps().get(0).id());
+        assertEquals(180, focus.steps().get(0).startSec());
+        assertTrue(focus.reason().contains("03:00"));
+        assertTrue(focus.reason().contains("回看 3 次"));
+        var fallback = resolver.resolve("rec", new GuideModels.Candidate(evidence, "weak", null), base,
+                GuideTestFixtures.at(), "rule", "mock");
+        assertEquals("701", fallback.steps().get(0).id());
+        assertFalse(fallback.reason().contains("回看 3 次"));
+        assertTrue(fallback.reason().contains("其他片段"));
+    }
+
+    @Test void recentSuccessDoesNotSendTheStudentBackToTheSameClip() {
+        var input = GuideTestFixtures.baseInput();
+        var base = GuideTestFixtures.study(input);
+        var at = GuideTestFixtures.at();
+        var drill = new GuideModels.StudyDrill("test-1", "102", null, null, 3, 3, at.toString(),55,68);
+        var study = new GuideModels.StudySnapshot(base.courseCode(), base.graphVersion(), base.evidenceVersion(),
+                base.nodes(), base.edges(), base.abilities(), base.resources(), base.tasks(),
+                List.of(new GuideModels.StudyBehavior("102", "upload", "701", 120, 150, 2, 1, 1, 30)), List.of(drill));
+        var ev = find(assembler.assemble(study,GuideTestFixtures.assessment(input),at),"102");
+        for (String category : List.of("behavior", "weak")) {
+            var focus = resolver.resolve("rec",new GuideModels.Candidate(ev,category,null),study,at,"rule","mock");
+            assertEquals("map",focus.steps().get(0).type());
+            assertTrue(focus.reason().contains("地图上选下一站"));
+            assertFalse(focus.reason().contains("其他片段"));
+            assertFalse(focus.reason().contains("塔图"));
+        }
     }
 }

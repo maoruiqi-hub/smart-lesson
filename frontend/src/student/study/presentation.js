@@ -16,7 +16,12 @@ export function dateLabel(value) {
   })
 }
 export function progress(seconds, total) {
-  return total > 0 ? Math.min(100, Math.floor((Math.max(0, seconds || 0) * 100) / total)) : 0
+  if (!(total > 0)) return 0
+  // Display both the time and its percentage at whole-second precision.
+  // The server still checks the unrounded, deduplicated spans for task completion.
+  const watched = Math.max(0, Number(seconds) || 0)
+  if (total - watched < 0.5) return 100
+  return Math.min(99, Math.floor((watched * 100) / total))
 }
 export function dueSoon(task, now) {
   const left = Date.parse(task.deadline) - now
@@ -35,4 +40,31 @@ export function taskIcon(t) {
 }
 export function segmentText(seg) {
   return seg ? timeLabel(seg.startSec) + ' – ' + timeLabel(seg.endSec) : ''
+}
+
+// Group only explicitly identical media. A formal task must open its own bound source.
+export function materialGroups(items, tasks = [], pointId) {
+  const bound = new Set(tasks.filter(t => t.material && t.state !== 'completed')
+    .map(t => `${t.material.kind}:${t.material.id}`))
+  const groups = new Map()
+  for (const row of items) {
+    // Different time ranges in the same video are distinct destinations on the map.
+    const clip = pointId && row.segments?.find(segment => segment.kpId === pointId)
+    const key = row.contentKey
+      ? JSON.stringify([row.media, row.contentKey, clip?.startSec, clip?.endSec])
+      : `${row.kind}:${row.id}`
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(row)
+  }
+  const preference = row => (row.canOpen ? 4 : 0) + (bound.has(`${row.kind}:${row.id}`) ? 2 : 0) + (row.lastAt ? 1 : 0)
+  return [...groups.values()].map(sources => {
+    const primary = sources.reduce((a,b) => preference(b) > preference(a) ? b : a)
+    return { ...primary, sources }
+  })
+}
+
+export function coverageHint(ratio, duration, unique) {
+  if (!(duration > 0) || !(ratio > 0 && ratio <= 1)) return '视频时长待确认，暂时无法自动完成'
+  const remaining = Math.ceil(Math.max(0, duration * ratio - Math.max(0, Number(unique) || 0)) - 1e-6)
+  return remaining > 0 ? `看完 ${Math.round(ratio * 100)}% 自动完成，还差 ${remaining} 秒` : '已看够要求时长，等待确认完成记录'
 }

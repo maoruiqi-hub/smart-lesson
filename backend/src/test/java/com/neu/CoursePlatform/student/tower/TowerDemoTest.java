@@ -33,6 +33,16 @@ import static org.assertj.core.api.Assertions.*;
 class TowerDemoTest {
     @TestConfiguration
     static class Sample {
+        @Bean BiFunction<String,String,JsonNode> t62StudyV1(ObjectMapper json) {
+            return (student,course) -> {
+                var source=json.createObjectNode().put("courseCode",course).put("graphVersion","D5");
+                var nodes=source.putArray("nodes");
+                nodes.addObject().put("kpId","102").put("name","列表切片").put("mastery",55);
+                nodes.addObject().put("kpId","103").put("name","列表索引").put("mastery",65);
+                return source;
+            };
+        }
+
         @Bean BiFunction<String,String,JsonNode> t62DrillV1(ObjectMapper json) {
             return (student,id) -> {
                 if ("missing".equals(id)) return null;
@@ -229,5 +239,146 @@ class TowerDemoTest {
         var start=mapAction("N3",b.get("revision").asInt(),"rush");
         assertThatThrownBy(()->act("event",start)).isInstanceOf(IllegalArgumentException.class);
         assertThat(service.view("R7")).containsEntry("life",50).containsEntry("phase","map");
+    }
+
+    @Test void historyIncludesPracticeAndOnlyPlayedCards() throws Exception {
+        var state=act("event",event(null));
+        var drill=state.get("evaluationId").asText();
+        assertThat(service.history("7701","1",1).get("items")).isEqualTo(List.of());
+        state=act("turns",action(state,"d1").put("studentAnswer","B"));
+        var q2=action(state,"d2");
+        q2.putArray("studentAnswer").add("C").add("A");
+        state=act("turns",q2);
+        state=act("turns",action(state,"d3").put("studentAnswer","A"));
+        assertThat(state.get("practiceId").asText()).isEqualTo(drill);
+        assertThat(state.get("practiceTurns").size()).isEqualTo(3);
+        assertThat(state.at("/practiceTurns/2/correct").asBoolean()).isFalse();
+        assertThat(state.path("practiceShield").asText()).isNotBlank();
+        assertThat(state.get("question").has("key")).isFalse();
+        String id=state.get("evaluationId").asText();
+        var settled=act("abandon",action(state,"leave"));
+        assertThat(settled.path("shields").size()).isZero();
+        var report=json.valueToTree(service.report("7701","1","R7",id));
+        assertThat(report.get("turns").size()).isZero();
+        assertThat(report.at("/practiceTurns/0/options/B").asText()).isEqualTo("[4, 6]");
+        assertThat(report.at("/practiceTurns/0/kpId").asText()).isEqualTo("102");
+        assertThat(report.has("pack")).isFalse();
+        var history=json.valueToTree(service.history("7701","1",1));
+        assertThat(history.get("items").size()).isOne();
+        assertThat(history.at("/items/0/evaluationId").asText()).isEqualTo(id);
+        assertThat(history.at("/items/0").has("turns")).isFalse();
+        assertThat(service.history("7702","1",1).get("items")).isEqualTo(List.of());
+        assertThat(service.history("7701","other",1).get("items")).isEqualTo(List.of());
+        assertThatThrownBy(()->service.history("7701","1",0)).isInstanceOf(ResponseStatusException.class);
+        var back=act("dismiss",action(settled,"back"));
+        assertThat(back.at("/strategies/N3").asText()).isEqualTo("drill");
+        int rev=back.get("revision").asInt();
+        assertThatThrownBy(()->act("event",mapAction("N3",rev,"rush"))).isInstanceOf(ResponseStatusException.class);
+        var retry=act("event",mapAction("N3",rev,"drill"));
+        assertThat(retry.get("phase").asText()).isEqualTo("answering");
+        assertThat(retry.path("shields").size()).isZero();
+        assertThat(retry.path("practiceTurns").size()).isZero();
+    }
+
+    @Test void newlyReservedExamQuestionCannotBeUsedOrCharged() throws Exception {
+        var state=act("event",event(null).put("choice","rush"));
+        db.update("insert into exam_question(id,exam_id,question_id) values ('EXQ1','E1','S01')");
+        assertThatThrownBy(()->act("turns",action(state,"bad").put("studentAnswer","B")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("题目已变更");
+        assertThat(db.queryForObject("select count(*) from learning_answer_evidence",Integer.class)).isZero();
+        assertThat(service.view("R7")).containsEntry("stamina",30);
+        db.update("insert into question(question_id,course_code,knowledge_point_id,type,stem,options,answer) values ('S99','1','102','single','备用题','[1,2]','A')");
+        var fixed=act("repair",action(state,"fix"));
+        assertThat(fixed.at("/question/questionId").asText()).isNotEqualTo("S01");
+        assertThat(fixed.get("packId").asText()).isNotEqualTo(state.get("packId").asText());
+    }
+
+    @Test void preIntegrationInventoryRestoresWithoutExposingOldQuestionPack() throws Exception {
+        String saved=db.queryForObject("select ai_snapshot_json from student_tower_run where run_id='R7'",String.class);
+        var wrapper=json.createObjectNode();
+        wrapper.set("plan",json.readTree(saved));
+        var game=wrapper.putObject("game").put("gold",35).put("hp",80);
+        game.putObject("inventory").put("light",1).put("strong",2).put("potion",1);
+        game.putObject("fight").put("solution","private-answer");
+        db.update("update student_tower_run set ai_snapshot_json=? where run_id='R7'",wrapper.toString());
+        var view=json.valueToTree(service.view("R7"));
+        assertThat(view.get("life").asInt()).isEqualTo(80);
+        assertThat(view.get("coins").asInt()).isEqualTo(35);
+        assertThat(view.get("shields").size()).isEqualTo(3);
+        assertThat(view.toString()).doesNotContain("private-answer");
+        assertThat(act("actions",mapAction("N5",0,"use")).get("life").asInt()).isEqualTo(100);
+        assertThat(service.view("R7")).containsEntry("potions",0);
+    }
+
+
+    @Test void oldClearedEventWithUnfinishedEliteKeepsItsChoiceAndShieldOnce() throws Exception {
+        var saved=json.createObjectNode();
+        var plan=(ObjectNode)json.readTree(db.queryForObject("select ai_snapshot_json from student_tower_run where run_id='R7'",String.class));
+        plan.remove("focusKpId");
+        saved.set("plan",plan);
+        var game=saved.putObject("game").put("section",2);
+        game.putObject("strategy").put("N4","prepared");
+        game.putArray("shields").add("N4");
+        db.update("update student_tower_run set ai_snapshot_json=?,current_node_id='N4' where run_id='R7'",saved.toString());
+        db.update("update student_tower_node set status='cleared' where node_id='N3'");
+        var map=json.valueToTree(routes.snapshot("R7",saved.toString()));
+        assertThat(map.path("section").asInt()).isEqualTo(2);
+        assertThat(map.at("/nodes/0/status").asText()).isEqualTo("failed");
+        assertThat(map.at("/nodes/1/status").asText()).isEqualTo("locked");
+        assertThat(db.queryForObject("select status from student_tower_node where node_id='N3'",String.class)).isEqualTo("cleared");
+        var state=act("event",mapAction("N3",0,"drill"));
+        assertThat(state.path("phase").asText()).isEqualTo("answering");
+        assertThat(state.path("shields").path(state.path("practiceShield").asText()).asInt()).isEqualTo(12);
+        state=act("abandon",action(state,"failed"));
+        state=act("dismiss",action(state,"continue"));
+        state=act("event",mapAction("N3",state.path("revision").asInt(),"drill"));
+        assertThat(state.path("shields").size()).isZero();
+    }
+
+    @Test void nextChapterRetainsProgressAndCanBeAcknowledgedOnlyOnce() throws Exception {
+        var raw=(ObjectNode)json.readTree(db.queryForObject("select ai_snapshot_json from student_tower_run where run_id='R7'",String.class));
+        var oldRooms=(com.fasterxml.jackson.databind.node.ArrayNode)raw.get("nodes");
+        oldRooms.remove(2);
+        oldRooms.addObject().put("nodeId","B1").put("kpId","102").put("kpName","列表切片").put("roomType","boss")
+                .put("total",8).put("enemyHp",54).putArray("requires").add("N4");
+        raw.putArray("remaining").add("列表索引");
+        raw.putArray("remainingIds").add("103");
+        db.update("update student_tower_run set ai_snapshot_json=?,current_node_id='B1' where run_id='R7'",raw.toString());
+        db.update("update student_tower_node set node_id='B1',room_type='boss',knowledge_point_id='102' where node_id='N5'");
+        db.update("update student_tower_node set status='cleared' where run_id='R7'");
+        var boss=new Battle();
+        boss.phase="settled"; boss.outcome="defeated"; boss.coins=25; boss.life=75; boss.potions=1;
+        boss.nodeId="B1"; boss.evaluationId="champion"; boss.revision=1; boss.roomType="boss";
+        db.update("insert into tower_v2_action(run_id,revision,action_id,evaluation_id,request_json,snapshot_json) values('R7',1,'last','champion','{}',?)",json.writeValueAsString(boss));
+        var ack=mapAction("B1",1,"next").put("evaluationId","champion");
+        var state=act("dismiss",ack);
+        assertThat(act("dismiss",ack)).isEqualTo(state);
+        assertThat(state.path("coins").asInt()).isEqualTo(25);
+        assertThat(state.path("life").asInt()).isEqualTo(75);
+        assertThat(state.path("potions").asInt()).isOne();
+        var row=db.queryForMap("select status,ai_snapshot_json,current_node_id from student_tower_run where run_id='R7'");
+        assertThat(row.get("status")).isEqualTo("active");
+        var next=routes.plan((String)row.get("ai_snapshot_json"));
+        assertThat(next.section()).isEqualTo(2);
+        assertThat(next.nodes().get(0).kpId()).isEqualTo("103");
+        assertThat(row.get("current_node_id")).isEqualTo(next.nodes().get(0).nodeId());
+        assertThat(db.queryForObject("select count(*) from student_tower_node where run_id='R7'",Integer.class)).isEqualTo(3+next.nodes().size());
+        assertThat(db.queryForObject("select count(*) from student_tower_node where run_id='R7' and status='cleared'",Integer.class)).isEqualTo(3);
+    }
+
+    @Test void historyPagesExcludeActiveAndIntermediatePracticeAttempts() throws Exception {
+        for (int i=1;i<=45;i++) {
+            var saved=new Battle();
+            saved.phase=i%2==0?"settled":"answering";
+            saved.evaluationId="eval-"+i;
+            db.update("insert into tower_v2_action(run_id,revision,action_id,evaluation_id,request_json,snapshot_json) values('R7',?,?,?,'{}',?)",i,"action-"+i,saved.evaluationId,json.writeValueAsString(saved));
+        }
+        var page1=json.valueToTree(service.history("7701","1",1));
+        var page2=json.valueToTree(service.history("7701","1",2));
+        assertThat(page1.path("items").size()).isEqualTo(20);
+        assertThat(page1.path("hasNext").asBoolean()).isTrue();
+        assertThat(page2.path("items").size()).isEqualTo(2);
+        assertThat(page2.path("hasNext").asBoolean()).isFalse();
+        assertThat(json.valueToTree(service.history("7702","1",1)).path("items").size()).isZero();
     }
 }

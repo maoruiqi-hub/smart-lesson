@@ -12,8 +12,44 @@ final class Battle {
     public long revision;
     public int life = 100, coins, winStreak, stamina, enemyHp, maxEnemyHp, combo, maxCombo, correctCount;
     public int baseGold, rushGold, killGold, lifeBefore, drillScore = -1;
-    public boolean rush, drill, review;
+    public boolean rush, drill, review, resumedLegacy;
     public int potions;
+    // Persist the first choice per event. Re-entering cannot create another practice reward.
+    public Map<String,String> strategies = new LinkedHashMap<>();
+    public String practiceShield, practiceId;
+    // An unspent, legacy practice shield belongs to one elite, never to the global inventory.
+    public Set<String> legacyPracticeShields = new LinkedHashSet<>();
+    public List<Map<String,Object>> practiceTurns = new ArrayList<>();
+
+    void clearPractice() {
+        if (practiceShield!=null) shields.remove(practiceShield);
+        practiceShield=practiceId=null;
+        practiceTurns.clear();
+        lastDrillAnswer=null;
+    }
+
+    // A report may contain only cards that have already been graded.
+    List<Map<String,Object>> answeredCards() {
+        var played = new ArrayList<Map<String,Object>>();
+        for (int i=0; i<answers.size(); i++) {
+            Feedback f=answers.get(i);
+            Card c=pack.get(i);
+            Map<String,Object> row=new LinkedHashMap<>();
+            row.put("turnIndex",f.turnIndex());
+            row.put("stem",f.stem());
+            row.put("answer",f.answer());
+            row.put("correctOptionIds",f.correctOptionIds());
+            row.put("correct",f.correct());
+            row.put("damageDealt",f.damageDealt());
+            row.put("damageTaken",f.damageTaken());
+            row.put("shieldAbsorbed",f.shieldAbsorbed());
+            row.put("lifeRecovered",f.lifeRecovered());
+            row.put("kpId",c.kpId());
+            row.put("options",c.options());
+            played.add(row);
+        }
+        return played;
+    }
     public Set<String> rested = new LinkedHashSet<>();
 
     enum Product {
@@ -125,12 +161,15 @@ final class Battle {
         Map<String,Object> v = new LinkedHashMap<>();
         v.put("revision",revision);
         v.put("phase",phase);
+        if (resumedLegacy) v.put("resumedLegacy",true);
         v.put("life",life);
         v.put("coins",coins);
         v.put("winStreak",winStreak);
         v.put("shields",shields);
         v.put("potions",potions);
         v.put("rested",rested);
+        v.put("strategies",strategies);
+        if (practiceShield!=null && shields.containsKey(practiceShield)) v.put("practiceShield",practiceShield);
         if ("map".equals(phase)) {
             v.put("products",Arrays.stream(Product.values()).map(p ->
                 Map.of("id",p.name(),"price",p.price,"power",p.power)).toList());
@@ -154,7 +193,9 @@ final class Battle {
         v.put("correctCount",correctCount);
         v.put("answeredCount",answers.size());
         v.put("correctRate",answers.isEmpty() ? null : (double)correctCount/answers.size());
-        v.put("answers",answers);
+        v.put("answers",answeredCards());
+        v.put("practiceTurns",practiceTurns);
+        v.put("practiceId",practiceId);
         if ("settled".equals(phase)) {
             v.put("masteryChanges",masteryChanges);
             v.put("outcome",outcome);

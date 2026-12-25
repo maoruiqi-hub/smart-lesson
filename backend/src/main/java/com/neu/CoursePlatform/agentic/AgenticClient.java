@@ -25,7 +25,8 @@ import java.util.Set;
  * Agentic 服务 HTTP 客户端。
  * 所有模块通过此客户端调用 AI 推理能力。
  *
- * 支持四种模式：
+ * 支持以下模式：
+ * - local:    仅在本机运行学生推荐、答疑和战后小结
  * - mock:     返回模拟数据，不依赖外部服务
  * - deepseek: 调用 DeepSeek Anthropic-compatible API
  * - dify:     通过 Dify 平台调用 LLM，支持 RAG/Workflow/Agent
@@ -64,8 +65,17 @@ public class AgenticClient {
         this.difyKnowledgeService = difyKnowledgeService;
     }
 
+    @Value("${agentic.local-port:0}")
+    private int localPort;
+
+    @Value("${LESSON_LOCAL_MODEL_KEY:}")
+    private String localKey;
+
     /** 统一 Agentic 调用入口 */
     public AgenticResponse invoke(String capability, AgenticRequest request) {
+        if ("local".equalsIgnoreCase(mode)) {
+            return new LocalStudentModel(restTemplate, objectMapper, localPort, localKey).invoke(capability, request);
+        }
         if ("mock".equalsIgnoreCase(mode)) {
             return new AgenticResponse(true, Map.of("capability", capability, "mock", true), "Mock response");
         }
@@ -87,11 +97,16 @@ public class AgenticClient {
         }
     }
 
+    public boolean isLocalStudentMode() {
+        return "local".equalsIgnoreCase(mode);
+    }
+
     public boolean isMockMode() {
         return "mock".equalsIgnoreCase(mode);
     }
 
     public boolean isConfiguredForRealAi() {
+        if ("local".equalsIgnoreCase(mode)) return localPort > 0 && localPort <= 65535;
         if ("deepseek".equalsIgnoreCase(mode)) {
             return apiKey != null && !apiKey.isBlank()
                     && baseUrl != null && !baseUrl.isBlank();

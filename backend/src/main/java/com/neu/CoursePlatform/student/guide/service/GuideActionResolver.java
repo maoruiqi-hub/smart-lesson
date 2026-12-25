@@ -12,7 +12,7 @@ import java.util.Locale;
 /**
  * 将候选知识点变成可执行步骤：
  * 视频片段+专项 -> 文档/练习 -> 资料/真实任务；过滤不可打开资源与不可提交任务。
- * 22 小时内无新证据跳过原候选，近 7 天同点专项达标停止重复推视频，刚完成专项优先回原关/错因复习。
+ * 24 小时内无新证据跳过原候选，近 7 天同点专项达标停止重复推视频，刚完成专项优先回原关/错因复习。
  */
 @Component
 public class GuideActionResolver {
@@ -26,7 +26,7 @@ public class GuideActionResolver {
         String category = candidate.category();
 
         List<GuideModels.StudyResource> resources = study == null ? List.of() : study.resources();
-        GuideModels.StudyResource video = pickVideo(resources, kpId);
+        GuideModels.StudyResource video = pickVideo(resources, ev);
         GuideModels.StudyResource doc = pickDoc(resources, kpId);
         List<GuideModels.StudyTask> backlog = backlogTasks(ev);
         GuideModels.StudyTask task = backlog.isEmpty() ? null : backlog.get(0);
@@ -34,8 +34,6 @@ public class GuideActionResolver {
         GuideModels.StudyDrill recentGood = recentGoodDrill(study, kpId, asOf);
 
         List<GuideModels.ActionStep> steps = new ArrayList<>();
-        String prefix = "weak".equals(category) || "consolidate".equals(category) || "challenge".equals(category)
-                ? "s-" : "s-";
         if ("task".equals(category)) {
             if (task != null) {
                 steps.add(taskStep(kpId, task, "完成任务：" + taskName(task)));
@@ -46,7 +44,7 @@ public class GuideActionResolver {
             }
         } else if ("cold_start".equals(category) || "new".equals(category)) {
             if (drill) {
-                steps.add(drillStep(kpId, "s0", "首次诊断：练 3 题"));
+                steps.add(drillStep(kpId, "s0", "试练三题"));
             } else if (task != null) {
                 steps.add(taskStep(kpId, task, "先完成任务：" + taskName(task)));
             } else if (video != null) {
@@ -56,7 +54,7 @@ public class GuideActionResolver {
             } else {
                 steps.add(mapStep(kpId, "先查看知识点"));
             }
-        } else if ("behavior".equals(category)) {
+        } else if ("behavior".equals(category) && recentGood == null) {
             if (video != null) {
                 steps.add(resourceStep(kpId, video, segmentFor(video, kpId)));
             } else if (doc != null) {
@@ -72,9 +70,9 @@ public class GuideActionResolver {
         } else {
             if (recentGood != null) {
                 // 刚完成专项（>=2/3）：不再推同段视频，优先回原关/错因复习
-                steps.add(mapStep(kpId, "回到原关，核对错因"));
+                steps.add(mapStep(kpId, "查看知识地图"));
                 if (drill) {
-                    steps.add(drillStep(kpId, "s1", "错因复习：重做薄弱题"));
+                    steps.add(drillStep(kpId, "s1", "再练三题"));
                 } else if (task != null) {
                     steps.add(taskStep(kpId, task, "完成任务：" + taskName(task)));
                 }
@@ -83,19 +81,19 @@ public class GuideActionResolver {
                 if (drill) {
                     steps.add(drillStep(kpId, "s1", "专项练习：练 3 题"));
                 }
-                steps.add(mapStep(kpId, "回到知识地图继续闯关"));
+                steps.add(mapStep(kpId, "查看知识地图"));
             } else if (doc != null) {
                 steps.add(resourceStep(kpId, doc, null));
                 if (drill) {
                     steps.add(drillStep(kpId, "s1", "专项练习：练 3 题"));
                 }
-                steps.add(mapStep(kpId, "回到知识地图继续闯关"));
+                steps.add(mapStep(kpId, "查看知识地图"));
             } else if (drill) {
                 steps.add(drillStep(kpId, "s0", "专项练习：练 3 题"));
-                steps.add(mapStep(kpId, "回到知识地图继续闯关"));
+                steps.add(mapStep(kpId, "查看知识地图"));
             } else if (task != null) {
                 steps.add(taskStep(kpId, task, "完成任务：" + taskName(task)));
-                steps.add(mapStep(kpId, "回到知识地图继续闯关"));
+                steps.add(mapStep(kpId, "查看知识地图"));
             } else {
                 steps.add(mapStep(kpId, "回到知识地图"));
             }
@@ -141,78 +139,105 @@ public class GuideActionResolver {
         return new GuideModels.AlternativeAction("alt", "graph", "knowledge_graph", kpId, null, null, kpId, null);
     }
 
+    // A retired video can remain part of a learner's history. Attribute a count only to its own clip.
+    private int replayCountForStep(GuideModels.KpEvidence ev, GuideModels.StudyResource video,
+                                   List<GuideModels.ActionStep> steps) {
+        if (video == null || ev.kpBehaviors() == null) return 0;
+        for (var step : steps) {
+            if (!"resource".equals(step.type()) || !java.util.Objects.equals(video.id(), step.id())
+                    || !validRange(step.startSec(), step.endSec())) continue;
+            return ev.kpBehaviors().stream().filter(b -> b != null && b.replays() != null && b.replays() > 0
+                    && java.util.Objects.equals(b.id(),step.id())
+                    && (b.kind() == null || b.kind().equals("video") || b.kind().equals(step.kind()))
+                    && validRange(b.startSec(),b.endSec()) && b.startSec() < step.endSec() && b.endSec() > step.startSec())
+                    .mapToInt(GuideModels.StudyBehavior::replays).max().orElse(0);
+        }
+        return 0;
+    }
+
     private String buildReason(GuideModels.Candidate candidate, GuideModels.StudyDrill recentGood,
                                GuideModels.StudyResource video, List<GuideModels.ActionStep> steps) {
         GuideModels.KpEvidence ev = candidate.evidence();
-        List<String> parts = new ArrayList<>();
-        if (candidate.relationTargetName() != null) {
-            parts.add("先补《" + ev.name() + "》，它是《" + candidate.relationTargetName() + "》的先修。");
+        var parts = new ArrayList<String>();
+        if (candidate.relationTargetName()!=null)
+            parts.add("学「"+candidate.relationTargetName()+"」前，先补一补「"+ev.name()+"」");
+        if (ev.replayCount()!=null && ev.replayCount()>0) {
+            int repeats = replayCountForStep(ev, video, steps);
+            if (repeats > 0) parts.add("这段视频你已回看 " + repeats + " 次");
+            else if (steps.stream().anyMatch(step -> "resource".equals(step.type()) && validRange(step.startSec(), step.endSec())))
+                parts.add("你回看过这个知识点的其他片段");
+            else parts.add("最近七天里，你回看过相关视频");
         }
-        if (ev.scorePct() != null) {
-            parts.add("最近得分率为 " + trimNumber(ev.scorePct()) + "%");
-        }
-        if (ev.mastery() != null) {
-            parts.add("掌握度为 " + ev.mastery());
-        }
-        if (ev.backlogCount() != null && ev.backlogCount() > 0) {
-            parts.add("关联任务还有 " + ev.backlogCount() + " 项待提交");
-        }
-        if (ev.replayCount() != null && ev.replayCount() > 0) {
-            parts.add("同段视频已回看 " + ev.replayCount() + " 次");
-        }
-        String fact;
-        if (candidate.relationTargetName() != null) {
-            fact = parts.get(0) + (parts.size() > 1 ? joinFactTail(parts) : "");
-        } else if (parts.isEmpty()) {
-            if ("cold_start".equals(candidate.category())) {
-                fact = "《" + ev.name() + "》还没有作答记录。";
-            } else if ("new".equals(candidate.category())) {
-                fact = "先修条件已满足，开始《" + ev.name() + "》的首次学习。";
-            } else if ("task".equals(candidate.category())) {
-                fact = "《" + ev.name() + "》有临近截止的任务待完成。";
-            } else if ("behavior".equals(candidate.category())) {
-                fact = "《" + ev.name() + "》的关联资料已多次查看，建议换一种练习方式。";
-            } else {
-                fact = "《" + ev.name() + "》建议继续巩固。";
-            }
-        } else {
-            fact = "《" + ev.name() + "》" + joinFactTail(parts) + "。";
-        }
+        if (ev.scorePct()!=null) {
+            String pct=trimNumber(ev.scorePct())+"%";
+            boolean answers="answer_evidence".equals(ev.scoreBasis());
+            if (answers && Integer.valueOf(1).equals(ev.sampleCount()))
+                parts.add(ev.scorePct()==0 ? "上次练到这里时答错了" : "上次练到这里时答对了");
+            else if (answers) parts.add("近期答题正确率为 "+pct);
+            else if ("single_kp_task_approx".equals(ev.scoreBasis())) parts.add("相关作业平均得分率为 "+pct);
+            else parts.add("最近得分率为 "+pct);
+        } else if (ev.mastery()!=null) parts.add("目前掌握度为 "+ev.mastery()+"%");
+        if (ev.backlogCount()!=null && ev.backlogCount()>0)
+            parts.add("还有 "+ev.backlogCount()+" 项相关任务待完成");
+        if (parts.isEmpty()) parts.add(switch(candidate.category()) {
+            case "new" -> "前面的知识点都学过了";
+            case "task" -> "相关任务快到期了";
+            case "behavior" -> "你已经看过几次相关资料";
+            default -> "这里还没有作答记录";
+        });
+        String fact=String.join("，",parts)+"。";
         String suffix;
-        if (recentGood != null) {
-            suffix = "近 7 天已练达标（" + recentGood.correctCount() + "/" + recentGood.total()
-                    + "），优先回原关核对错因，不再重复推视频。";
-        } else if (!steps.isEmpty() && "resource".equals(steps.get(0).type()) && video != null) {
-            suffix = (steps.get(0).startSec()!=null ? "先看对应片段" : "先看课程资料")
-                    + (steps.stream().anyMatch(step -> "drill".equals(step.type())) ? "，再练 3 题。" : "。");
+        if (recentGood!=null && !steps.isEmpty() && "map".equals(steps.get(0).type())) {
+            suffix="上次专项答对了 "+recentGood.correctCount()+" 道，去地图上选下一站吧。";
+        } else if (!steps.isEmpty() && "resource".equals(steps.get(0).type())) {
+            var first=steps.get(0);
+            String where=first.startSec()!=null && first.endSec()!=null ?
+                    "从 "+clock(first.startSec())+" 看到 "+clock(first.endSec()) : "先看课程资料";
+            suffix=where+(steps.stream().anyMatch(s->"drill".equals(s.type())) ? "，再练三题。" : "。");
         } else if (!steps.isEmpty() && "drill".equals(steps.get(0).type())) {
-            suffix = "先做专项练习，完成后系统会按新证据更新建议。";
+            suffix="练三题，看看还有哪里不熟。";
         } else if (!steps.isEmpty() && "task".equals(steps.get(0).type())) {
-            suffix = "先完成临近截止的任务。";
-        } else {
-            suffix = "可以先阅读知识点讲解，再选择下一步。";
-        }
+            suffix="先完成这项任务。";
+        } else suffix="先从知识点讲解看起吧。";
         String result = fact + suffix;
-        return result.length() > 240 ? result.substring(0, 240) : result;
+        return result.length() > 240 ? result.substring(0,240) : result;
     }
 
-    private String joinFactTail(List<String> parts) {
-        List<String> list = new ArrayList<>(parts);
-        String joined = String.join("，", list);
-        return joined.endsWith("。") ? joined.substring(0, joined.length() - 1) : joined;
+    private static String clock(int sec) {
+        return String.format(java.util.Locale.ROOT,"%02d:%02d",sec/60,sec%60);
     }
 
     private String buildCheck(String category, String kpName) {
         return switch (category) {
-            case "cold_start" -> "完成首次诊断后，系统会根据作答结果生成下一步建议。";
-            case "new" -> "完成《" + kpName + "》首次诊断后，系统会按新证据更新建议。";
-            case "task" -> "提交任务后，系统会按最新成绩或证据更新建议。";
-            case "behavior" -> "完成对应练习后，再看系统更新。";
-            default -> "练完后回到原关，确认《" + kpName + "》的掌握度是否提升。";
+            case "cold_start" -> "先做一次练习，看看自己会了多少。";
+            case "new" -> "完成「" + kpName + "」的练习后，可以在成长档案查看掌握度。";
+            case "task" -> "提交后，可在课程任务里查看批改进度。";
+            case "behavior" -> "练完三题后，回营地查看下一步建议。";
+            default -> "练完后，看看「" + kpName + "」的掌握度有何变化。";
         };
     }
 
-    private GuideModels.StudyResource pickVideo(List<GuideModels.StudyResource> resources, String kpId) {
+    private GuideModels.StudyResource pickVideo(List<GuideModels.StudyResource> resources, GuideModels.KpEvidence evidence) {
+        String kpId = evidence.kpId();
+        // 同一知识点可能映射多个视频和片段。选回看最多的可播放片段，不能指向排在前面的其他视频。
+        var watched = evidence.kpBehaviors() == null ? List.<GuideModels.StudyBehavior>of() : evidence.kpBehaviors();
+        for (var window : watched.stream().filter(b -> b != null && b.replays() != null && b.replays() > 0
+                && validRange(b.startSec(), b.endSec())).sorted(Comparator.comparingInt(
+                (GuideModels.StudyBehavior b) -> b.replays()).reversed()).toList()) {
+            for (var video : resources) {
+                if (video == null || !Boolean.TRUE.equals(video.canOpen()) || !isVideo(video)
+                        || !java.util.Objects.equals(video.id(), window.id()) || !resourceMatches(video, kpId)) continue;
+                if (window.kind() != null && !"video".equals(window.kind()) && !window.kind().equals(video.kind())) continue;
+                var linked = video.segments() == null ? List.<GuideModels.StudySegment>of() : video.segments();
+                var match = linked.stream().filter(seg -> seg != null && kpId.equals(seg.kpId())
+                        && validRange(seg.startSec(), seg.endSec()) && seg.startSec() < window.endSec()
+                        && seg.endSec() > window.startSec()).findFirst();
+                if (match.isEmpty() && !linked.isEmpty()) continue;
+                var segment = match.orElseGet(() -> new GuideModels.StudySegment(kpId, window.startSec(), window.endSec(), video.title()));
+                return new GuideModels.StudyResource(video.kind(), video.id(), video.title(), video.media(), video.kpIds(),
+                        segment.startSec(), segment.endSec(), List.of(segment), true);
+            }
+        }
         return resources.stream()
                 .filter(r -> r != null && Boolean.TRUE.equals(r.canOpen()) && resourceMatches(r, kpId))
                 .filter(this::isVideo)

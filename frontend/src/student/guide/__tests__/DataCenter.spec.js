@@ -28,7 +28,7 @@ vi.mock('../useGuideData', async () => {
 })
 
 vi.mock('../../../api', () => ({
-  getCourseList: vi.fn(() => Promise.resolve({
+  searchCourse: vi.fn(() => Promise.resolve({
     data: { code: 200, data: [{ courseCode: '1', courseName: 'Python 程序设计' }] }
   }))
 }))
@@ -152,7 +152,7 @@ describe('DataCenter 学习驾驶舱', () => {
     guide.home.value = sampleHome()
     guide.latestRun.value = { runId: 'R7', status: 'active', currentNodeId: 'N4', nodes: [{ nodeId: 'N4', kpId: '102', kpName: '列表切片' }] }
     const { wrapper } = await mountCenter('/data-center?courseId=1&tab=progress')
-    expect(wrapper.text()).toContain('课程推进与远征')
+    expect(wrapper.text()).toContain('课程与登塔进度')
     expect(wrapper.text()).toContain('继续第 1 关')
     expect(wrapper.find('[data-testid="ability-stub"]').exists()).toBe(false)
   })
@@ -176,7 +176,7 @@ describe('DataCenter 学习驾驶舱', () => {
     await progressTab.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.tab).toBe('progress')
-    expect(wrapper.text()).toContain('课程推进与远征')
+    expect(wrapper.text()).toContain('课程与登塔进度')
   })
 
   it('切课后旧课程的角色属性响应晚到不会覆盖新课程', async () => {
@@ -206,5 +206,17 @@ describe('DataCenter 学习驾驶舱', () => {
     expect(card.text()).not.toContain('Lv.9')
     expect(card.text()).not.toContain('11')
     wrapper.unmount()
+  })
+  it('使用本局生命金币，点击薄弱项后进入已筛选的本课地图', async () => {
+    guide.home.value = sampleHome()
+    guide.latestRun.value = { runId:'R', status:'active', currentNodeId:'n', nodes:[], battle:{life:65,coins:17,winStreak:3} }
+    const {wrapper, router} = await mountCenter('/data-center?courseId=1&tab=progress')
+    expect(wrapper.find('[data-testid="run-status"]').text()).toContain('65 / 100')
+    expect(wrapper.find('[data-testid="run-status"]').text()).toContain('17')
+    expect(wrapper.find('[data-testid="role-card"]').exists()).toBe(false)
+    await wrapper.find('.state-tags .weak').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('KnowledgeGraph')
+    expect(router.currentRoute.value.query).toEqual({courseId:'1',filter:'weak',from:'progress'})
   })
 })

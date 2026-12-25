@@ -46,12 +46,6 @@ public class GuideModelClient {
                 byKp.putIfAbsent(f.kpId(), f);
             }
         }
-        Set<String> allowedEvidence = new HashSet<>();
-        for (GuideModels.FocusRecommendation f : byKp.values()) {
-            if (f.evidenceIds() != null) {
-                allowedEvidence.addAll(f.evidenceIds());
-            }
-        }
         try {
             AgenticRequest req = new AgenticRequest();
             Object courseCode = sanitizedInput.get("courseCode");
@@ -61,6 +55,11 @@ public class GuideModelClient {
             req.setContent("请根据 input 输出严格 JSON：{\"kpId\":\"...\",\"hypothesis\":\"...\",\"evidenceIds\":[\"...\"],\"actionIds\":[\"...\"],\"reason\":\"...\",\"check\":\"...\"}");
             Map<String, Object> context = new LinkedHashMap<>();
             context.put("input", sanitizedInput);
+            // 本机离线助教可读教材标题以编写自测题。远端请求仍只含匿名 ID 和统计量。
+            if (agenticClient.isLocalStudentMode()) {
+                var topic = byKp.get(String.valueOf(sanitizedInput.get("targetKpId")));
+                if (topic != null) context.put("localTopic", topic.kpName());
+            }
             req.setContext(context);
             AgenticResponse resp = agenticClient.invoke(CAPABILITY, req);
             if (resp == null || !resp.isSuccess() || resp.getData() == null || resp.getData().isEmpty()) {
@@ -74,7 +73,7 @@ public class GuideModelClient {
             if (node == null || !node.isObject()) {
                 return GuideModels.ModelOutcome.failure("invalid_json");
             }
-            return validate(node, byKp, allowedEvidence);
+            return validate(node, byKp);
         } catch (IllegalArgumentException e) {
             return GuideModels.ModelOutcome.failure("invalid_json");
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
@@ -105,8 +104,7 @@ public class GuideModelClient {
     }
 
     private GuideModels.ModelOutcome validate(JsonNode node,
-                                              Map<String, GuideModels.FocusRecommendation> byKp,
-                                              Set<String> allowedEvidence) {
+                                              Map<String, GuideModels.FocusRecommendation> byKp) {
         if (!node.hasNonNull("kpId") || !node.get("kpId").isTextual()) {
             return GuideModels.ModelOutcome.failure("invalid_structure");
         }
@@ -122,7 +120,8 @@ public class GuideModelClient {
             return GuideModels.ModelOutcome.failure("invalid_structure");
         }
         List<String> evidenceIds = stringList(node.get("evidenceIds"), 3);
-        if (evidenceIds == null || evidenceIds.isEmpty() || !allowedEvidence.containsAll(evidenceIds)) {
+        if (evidenceIds == null || evidenceIds.isEmpty() || base.evidenceIds() == null
+                || !base.evidenceIds().containsAll(evidenceIds)) {
             return GuideModels.ModelOutcome.failure("hallucinated_id");
         }
         List<String> actionIds = stringList(node.get("actionIds"), 3);
@@ -144,7 +143,7 @@ public class GuideModelClient {
                 continue;
             }
             GuideModels.ActionStep step = stepById.get(aid);
-            if (step == null) {
+            if (step == null || !kpId.equals(step.kpId())) {
                 return GuideModels.ModelOutcome.failure("invalid_action");
             }
             if (seen.add(aid)) {

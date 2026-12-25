@@ -108,7 +108,7 @@ public class LocalAssessmentGateway {
                         "legacy_time_approximation"));
             } else if ("submitted".equals(status) || "returned".equals(status)) {
                 pending.add(new GuideModels.PendingRecord(sub.getSubmissionId(), taskNo, status,
-                        GuideSupport.formatTime(sub.getSubmitTime())));
+                        GuideSupport.formatTime(sub.getSubmitTime()), taskName));
             }
         }
         results.sort(Comparator.comparing((GuideModels.GradeRecord r) -> r.gradedAt() == null ? "" : r.gradedAt()).reversed()
@@ -174,13 +174,11 @@ public class LocalAssessmentGateway {
             out.add(new GuideModels.KpScoreRecord(e.getKey(), kpNames.get(e.getKey()), pct, rows.size(),
                     rows.size() - (int) correct, GuideSupport.formatTime(latest), "answer_evidence"));
         }
-        if (!out.isEmpty()) {
-            return out;
-        }
+        // Fall back per point. One point with drills must not hide grades for all other points.
         // 仅当本仓正式任务只绑定一个知识点时，才用任务得分率近似知识点分数，并标注 basis。
         Map<String, List<GuideModels.GradeRecord>> singleKp = new LinkedHashMap<>();
         for (GuideModels.GradeRecord r : results) {
-            if (r.scorePct() != null && r.kpIds() != null && r.kpIds().size() == 1) {
+            if (r.scorePct() != null && r.kpIds() != null && r.kpIds().size() == 1 && !byKp.containsKey(r.kpIds().get(0))) {
                 singleKp.computeIfAbsent(r.kpIds().get(0), k -> new ArrayList<>()).add(r);
             }
         }

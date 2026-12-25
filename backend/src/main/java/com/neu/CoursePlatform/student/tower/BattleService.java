@@ -24,15 +24,17 @@ public class BattleService {
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final BattlePack packs;
+    private final TowerRoutes routes;
     private final TrialDiagnosis diagnosis;
     private final LearningEvidenceService evidence;
     private final ObjectProvider<BiFunction<String,String,JsonNode>> receipts;
 
-    public BattleService(JdbcTemplate db, ObjectMapper json, BattlePack packs, LearningEvidenceService evidence, TrialDiagnosis diagnosis,
+    public BattleService(JdbcTemplate db, ObjectMapper json, BattlePack packs, TowerRoutes routes, LearningEvidenceService evidence, TrialDiagnosis diagnosis,
               @Qualifier("t62DrillV1") ObjectProvider<BiFunction<String,String,JsonNode>> receipts) {
         this.db=db;
         this.json=json;
         this.packs=packs;
+        this.routes=routes;
         this.diagnosis=diagnosis;
         this.evidence=evidence;
         this.receipts=receipts;
@@ -50,7 +52,29 @@ public class BattleService {
 
     private Battle latest(String run) {
         var rows = db.queryForList("select snapshot_json from tower_v2_action where run_id=? order by revision desc limit 1",String.class,run);
-        return rows.isEmpty() ? new Battle() : decode(rows.get(0),Battle.class);
+        if (!rows.isEmpty()) return decode(rows.get(0),Battle.class);
+        var b=new Battle();
+        // Pre-integration saves wrapped the route and inventory together. Never forward the old private pack.
+        var plans=db.queryForList("select ai_snapshot_json from student_tower_run where run_id=?",String.class,run);
+        if (!plans.isEmpty() && plans.get(0)!=null && plans.get(0).contains("\"game\"")) {
+            var old=decode(plans.get(0),JsonNode.class).path("game");
+            b.life=old.path("hp").asInt(100);
+            b.coins=old.path("gold").asInt(0);
+            b.winStreak=old.path("streak").asInt(0);
+            b.potions=old.path("inventory").path("potion").asInt(0);
+            for (String type:List.of("light","strong"))
+                for(int i=0;i<old.path("inventory").path(type).asInt(0);i++)
+                    b.shields.put("legacy-"+type+"-"+i,"light".equals(type)?8:12);
+            for (var id:old.path("shields")) b.legacyPracticeShields.add(id.asText());
+            b.rested.addAll(db.queryForList("select node_id from student_tower_node where run_id=? and room_type='rest' and status='cleared'",String.class,run));
+            for (var room:routes.plan(plans.get(0)).nodes()) {
+                if (room.boundEliteId()==null) continue;
+                String choice=old.path("strategy").path(room.boundEliteId()).asText("");
+                if (!choice.isBlank()) b.strategies.put(room.nodeId(),"direct".equals(choice)?"rush":"drill");
+            }
+            b.resumedLegacy=true;
+        }
+        return b;
     }
 
     Map<String,Object> view(String run) {
@@ -58,6 +82,49 @@ public class BattleService {
         // B's DrillPanel is standalone practice; event rooms run the built-in 3-question drill unless a receipt is supplied.
         state.put("externalDrill",false);
         return state;
+    }
+
+    private Map<String,Object> summary(Battle b, String run, Object date) {
+        Map<String,Object> entry=new LinkedHashMap<>();
+        entry.put("runId",run);
+        entry.put("nodeId",b.nodeId);
+        entry.put("evaluationId",b.evaluationId);
+        entry.put("title",b.title);
+        entry.put("roomType",b.roomType);
+        entry.put("outcome",b.outcome);
+        entry.put("reason",b.reason);
+        entry.put("review",b.review);
+        entry.put("correctCount",b.correctCount);
+        entry.put("answeredCount",b.answers.size());
+        entry.put("coinsEarned",b.baseGold+b.rushGold+b.killGold);
+        entry.put("lifeDelta",b.life-b.lifeBefore);
+        entry.put("gold",Map.of("base",b.baseGold,"rush",b.rushGold,"kill",b.killGold));
+        entry.put("createdAt",date.toString());
+        return entry;
+    }
+
+    // The compact snapshot is written by encode(). Filter before paging so unfinished
+    // attempts and the practice-to-battle transition never occupy a history slot.
+    Map<String,Object> history(String student,String course,int page) {
+        if (page<1 || page>100000) throw new ResponseStatusException(BAD_REQUEST);
+        int size=20;
+        var rows=db.queryForList("""
+            select a.run_id,a.evaluation_id,a.created_at,a.snapshot_json from tower_v2_action a
+            join student_tower_run r on r.run_id=a.run_id
+            where r.student_no=? and r.course_code=? and r.route_source='t62'
+              and a.evaluation_id is not null and a.snapshot_json like '%"phase":"settled"%'
+              and not exists (
+                select 1 from tower_v2_action newer where newer.run_id=a.run_id
+                and newer.evaluation_id=a.evaluation_id and newer.revision>a.revision)
+            order by a.created_at desc,r.version desc,a.revision desc limit ? offset ?
+            """,student,course,size+1,(page-1)*size);
+        var items=new ArrayList<Map<String,Object>>();
+        for (var row:rows.subList(0,Math.min(size,rows.size()))) {
+            var b=decode((String)row.get("snapshot_json"),Battle.class);
+            if ("settled".equals(b.phase) && b.evaluationId.equals(row.get("evaluation_id")))
+                items.add(summary(b,(String)row.get("run_id"),row.get("created_at")));
+        }
+        return Map.of("items",items,"page",page,"hasNext",rows.size()>size);
     }
 
     // The only possible action after a settlement for the same attempt is dismiss.
@@ -72,11 +139,16 @@ public class BattleService {
             String raw=(String)snapshot.get("snapshot_json");
             Battle state = decode(raw, Battle.class);
             if (!"settled".equals(state.phase) || !evaluation.equals(state.evaluationId)) continue;
-            return Map.of("evaluationId", evaluation, "turns", state.answers,
-                "ai",diagnosis.read(state,(java.sql.Timestamp)snapshot.get("created_at")),
-                "dealt", state.answers.stream().mapToInt(Battle.Feedback::damageDealt).sum(),
-                "taken", state.answers.stream().mapToInt(Battle.Feedback::damageTaken).sum(),
-                "absorbed", state.answers.stream().mapToInt(Battle.Feedback::shieldAbsorbed).sum());
+            var result=summary(state,run,snapshot.get("created_at"));
+            result.put("turns",state.answeredCards());
+            result.put("practiceId",state.practiceId);
+            result.put("practiceTurns",state.practiceTurns);
+            result.put("masteryChanges",state.masteryChanges);
+            result.put("ai",diagnosis.read(state,(java.sql.Timestamp)snapshot.get("created_at")));
+            result.put("dealt",state.answers.stream().mapToInt(Battle.Feedback::damageDealt).sum());
+            result.put("taken",state.answers.stream().mapToInt(Battle.Feedback::damageTaken).sum());
+            result.put("absorbed",state.answers.stream().mapToInt(Battle.Feedback::shieldAbsorbed).sum());
+            return result;
         }
         throw new ResponseStatusException(NOT_FOUND);
     }
@@ -103,20 +175,34 @@ public class BattleService {
         var row=rows.get(0);
         Battle b=latest(run);
         require(b.revision==a.revision() && "active".equals(row.get("status")));
-        var plan=decode((String)row.get("ai_snapshot_json"),TowerPlanner.Plan.class);
+        var plan=routes.plan((String)row.get("ai_snapshot_json"));
+        if (b.resumedLegacy) {
+            // Normalize only on the first successful write under the run lock. A GET
+            // or a rejected action leaves the original save untouched.
+            for (var n:plan.nodes()) {
+                if (n.boundEliteId()==null) continue;
+                db.update("""
+                    update student_tower_node set status='failed', cleared_at=null
+                    where run_id=? and node_id=? and status='cleared' and exists (
+                      select 1 from student_tower_node elite where elite.run_id=?
+                      and elite.node_id=? and elite.status<>'cleared')
+                    """,run,n.nodeId(),run,n.boundEliteId());
+            }
+            b.resumedLegacy=false;
+        }
         var room=plan.nodes().stream().filter(n->n.nodeId().equals(a.nodeId())).findFirst()
                 .orElseThrow(()->new ResponseStatusException(NOT_FOUND));
         String receipt=null;
         boolean supply = op.equals("actions");
         if (supply || op.equals("review") || op.equals("enter") || op.equals("event")) {
             require("map".equals(b.phase));
-            b.lastDrillAnswer=null;
+            b.clearPractice();
             var parents=new HashSet<>(room.requires());
             db.query("select node_id,status from student_tower_node where run_id=?",
                     (org.springframework.jdbc.core.RowCallbackHandler) r->{
                         if ("cleared".equals(r.getString(2))) parents.remove(r.getString(1));
                     },run);
-            require(parents.isEmpty());
+            require(parents.isEmpty() || (supply && "use".equals(a.choice())));
             String status=db.queryForObject("select status from student_tower_node where run_id=? and node_id=?",String.class,run,a.nodeId());
             if (supply) {
                 require("use".equals(a.choice()) || room.optional() && Set.of("available","locked").contains(status));
@@ -137,7 +223,13 @@ public class BattleService {
                 b.rush=event && "rush".equals(a.choice());
                 b.drillScore=-1;
                 var target=event ? elite(plan,room) : room;
-                if (event && !b.rush) {
+                String previous = event ? b.strategies.get(room.nodeId()) : null;
+                if (event) {
+                    require("rush".equals(a.choice()) || "drill".equals(a.choice()));
+                    require(previous==null || (previous.equals(a.choice()) && a.attemptId()==null));
+                    b.strategies.put(room.nodeId(),a.choice());
+                }
+                if (event && !b.rush && previous==null) {
                     require("drill".equals(a.choice()));
                     var reader=receipts.getIfAvailable();
                     if (reader==null || a.attemptId()==null) {
@@ -157,7 +249,13 @@ public class BattleService {
                         b.begin(target,score==3?List.of():packs.select(student,course,plan,target,false,Set.of()),false);
                         finishDrill(b,score);
                     }
-                } else b.begin(target,packs.select(student,course,plan,target,false,Set.of()),false);
+                } else {
+                    b.begin(target,packs.select(student,course,plan,target,false,Set.of()),false);
+                    if (event && b.legacyPracticeShields.remove(target.nodeId())) {
+                        b.practiceShield=UUID.randomUUID().toString();
+                        b.shields.put(b.practiceShield,12);
+                    }
+                }
             }
         } else {
             require(Objects.equals(b.nodeId,a.nodeId()) && Objects.equals(b.evaluationId,a.evaluationId()));
@@ -182,8 +280,12 @@ public class BattleService {
                         int score=b.correctCount;
                         if (score<3) {
                             b.lastDrillAnswer=b.answers.get(2);
+                            b.practiceId=b.evaluationId;
+                            b.practiceTurns=b.answeredCards();
+                            var practiceChanges=new LinkedHashMap<>(b.masteryChanges);
                             var excluded=b.pack.stream().map(Battle.Card::questionId).collect(Collectors.toSet());
                             b.begin(room,packs.select(student,course,plan,room,false,excluded),false);
+                            b.masteryChanges.putAll(practiceChanges);
                         }
                         finishDrill(b,score);
                     }
@@ -192,13 +294,24 @@ public class BattleService {
             }
         }
         boolean reviewing = b.review;
-        if (!reviewing && "settled".equals(b.phase)) settle(run,b);
+        if (!reviewing && "settled".equals(b.phase)) {
+            if (b.practiceShield!=null) b.shields.remove(b.practiceShield);
+            settle(run,b,plan);
+        }
         if ("map".equals(b.phase)) {
             b.review=false;
             b.evaluationId=null;
         }
-        if (!reviewing && !(supply && "use".equals(a.choice()))) db.update("update student_tower_run set current_node_id=?,updated_at=current_timestamp where run_id=?",
-                supply ? room.nodeId() : "drill".equals(b.phase) ? b.eventId : b.nodeId,run);
+        if (!reviewing && !supply) {
+            String destination="drill".equals(b.phase) ? b.eventId : b.nodeId;
+            if ("dismiss".equals(op) && "boss".equals(b.roomType) && !"failed".equals(b.outcome)
+                    && !plan.remaining().isEmpty()) {
+                destination=routes.advance(student,course,run,plan);
+            } else if ("settled".equals(b.phase) || "dismiss".equals(op)) {
+                destination=routes.next(run,plan,destination);
+            }
+            db.update("update student_tower_run set current_node_id=?,updated_at=current_timestamp where run_id=?",destination,run);
+        }
         b.revision++;
         db.update("""
             insert into tower_v2_action(run_id,revision,action_id,evaluation_id,turn_index,receipt_id,request_json,snapshot_json)
@@ -218,7 +331,10 @@ public class BattleService {
     private void finishDrill(Battle b,int score) {
         b.drillScore=score;
         if (score==3) b.win(true);
-        if (score==2) b.shields.put(UUID.randomUUID().toString(),12);
+        if (score==2) {
+            b.practiceShield=UUID.randomUUID().toString();
+            b.shields.put(b.practiceShield,12);
+        }
     }
 
     private void turn(Battle b,Action a,String student,String course,TowerPlanner.Plan plan) {
@@ -238,7 +354,7 @@ public class BattleService {
             }
         }
         require(!choice.isEmpty() && new HashSet<>(choice).size()==choice.size() && card.options().keySet().containsAll(choice));
-        if (!packs.unchanged(card,course)) throw new IllegalArgumentException("题目已变更，本次未扣除资源，请替换失效题");
+        if (!packs.unchanged(card,course,student)) throw new IllegalArgumentException("题目已变更，本次未扣除资源，请替换失效题");
         var result=evidence.recordVerifiedAnswers(student,course,b.evaluationId,b.review?"tower_review":b.drill?"tower_drill":"tower",
                 List.of(Map.of("questionId",card.questionId(),"studentAnswer",String.join(",",choice))),Set.of(card.questionId()));
         boolean correct=new HashSet<>(choice).equals(new HashSet<>(card.key()));
@@ -252,11 +368,11 @@ public class BattleService {
         b.answer(choice,a.shieldItemId(),correct);
     }
 
-    private void settle(String run,Battle b) {
+    private void settle(String run,Battle b,TowerPlanner.Plan plan) {
         boolean failed="failed".equals(b.outcome);
         if (b.eventId!=null) updateNode(run,b.eventId,failed?"failed":"cleared");
         updateNode(run,b.nodeId,failed ? b.eventId==null?"failed":"locked" : "cleared");
-        if (b.life==0 || (!failed && "boss".equals(b.roomType)))
+        if (b.life==0 || (!failed && "boss".equals(b.roomType) && plan.remaining().isEmpty()))
             db.update("update student_tower_run set status=? where run_id=?",b.life==0?"failed":"completed",run);
     }
 

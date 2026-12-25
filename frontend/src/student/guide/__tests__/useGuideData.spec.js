@@ -12,6 +12,7 @@ vi.mock('../api', () => ({
 
 import {
   getGuideHome,
+  getGuideGrades,
   getGuideRecommendation,
   getLatestTowerRun,
   postGuideFeedback,
@@ -57,7 +58,19 @@ describe('useGuideData', () => {
     expect(guide.home.value.focus.kpId).toBe('102')
     expect(guide.homeError.value).toBe('')
     expect(guide.latestRun.value).toBeNull()
-    expect(guide.latestRunError.value).toContain('run down')
+    expect(guide.latestRunError.value).toBe('闯关进度暂未获取')
+  })
+
+  it('断网、超时和未知错误都给学生可读的提示', async () => {
+    getGuideHome.mockRejectedValueOnce({ code: 'ERR_NETWORK', message: 'Network Error' })
+    getGuideGrades.mockRejectedValueOnce({ code: 'ECONNABORTED' }).mockRejectedValueOnce(new Error('invalid payload'))
+    const guide = useGuideData(ref('7701'), ref('1'))
+    await guide.loadHome()
+    expect(guide.homeError.value).toContain('网络连接中断')
+    await guide.loadGrades()
+    expect(guide.gradesError.value).toContain('连接超时')
+    await guide.loadGrades()
+    expect(guide.gradesError.value).toBe('暂时读不到成绩，请稍后重试。')
   })
 
   it('首页失败不影响闯关数据，且不会把空数据当 0', async () => {

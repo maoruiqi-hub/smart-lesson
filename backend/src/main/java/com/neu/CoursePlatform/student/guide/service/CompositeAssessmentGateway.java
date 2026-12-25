@@ -38,14 +38,14 @@ public class CompositeAssessmentGateway implements AssessmentGateway {
         }
         String baseUrl = properties.getAssessmentBaseUrl();
         if ("remote".equals(mode) && (baseUrl == null || baseUrl.isBlank())) {
-            return unavailable(courseCode, asOf, "未配置子项目三成绩服务地址");
+            return unavailable(courseCode, asOf, "暂时无法同步课程成绩，请稍后再试。");
         }
         if (baseUrl == null || baseUrl.isBlank()) {
             // auto 且未配置外组：直接本仓兜底并标明来源
             if ("auto".equals(mode)) {
                 return localGateway.fetch(studentNo, courseCode, asOf);
             }
-            return unavailable(courseCode, asOf, "未配置子项目三成绩服务地址");
+            return unavailable(courseCode, asOf, "暂时无法同步课程成绩，请稍后再试。");
         }
         String key = studentNo + "|" + courseCode;
         try {
@@ -53,20 +53,19 @@ public class CompositeAssessmentGateway implements AssessmentGateway {
             cache.put(key, fresh);
             return fresh;
         } catch (Exception e) {
-            String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             GuideModels.AssessmentSnapshot cached = cache.get(key);
             if (cached != null) {
                 return new GuideModels.AssessmentSnapshot(cached.courseCode(), cached.gradeVersion(),
                         cached.results(), cached.pending(), cached.kpScores(), "cache", "stale",
-                        cached.updatedAt(), "外组成绩暂不可用，显示最后成功数据（" + cached.updatedAt() + "）：" + reason);
+                        cached.updatedAt(), "成绩同步中断，当前显示最后成功同步的记录。");
             }
             if ("remote".equals(mode)) {
-                return unavailable(courseCode, asOf, "外组成绩暂不可用：" + reason);
+                return unavailable(courseCode, asOf, "暂时无法同步课程成绩，请稍后再试。");
             }
             GuideModels.AssessmentSnapshot local = localGateway.fetch(studentNo, courseCode, asOf);
             return new GuideModels.AssessmentSnapshot(local.courseCode(), local.gradeVersion(), local.results(),
                     local.pending(), local.kpScores(), "legacy_fallback", "fallback", local.updatedAt(),
-                    "外组成绩暂不可用，已回退本仓兼容数据（非正式成绩）：" + reason);
+                    "成绩同步中断，暂时显示本平台的记录（非正式成绩）。");
         }
     }
 

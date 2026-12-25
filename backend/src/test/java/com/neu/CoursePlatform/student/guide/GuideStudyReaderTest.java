@@ -55,6 +55,39 @@ class GuideStudyReaderTest {
         });
         GuideStudyReader.ReadResult failed = reader.read("7701", "1");
         assertFalse(failed.available());
-        assertTrue(failed.message().contains("解析失败"));
+        assertTrue(failed.message().contains("重试"));
+        assertFalse(failed.message().contains("boom"));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void graphOutagePreservesOnlyTheCurrentCoursesTaskSummary() throws Exception {
+        ObjectProvider<BiFunction<String, String, JsonNode>> provider = mock(ObjectProvider.class);
+        var node = mapper.readTree("""
+                {"courseCode":"1","nodes":[],"tasks":[{"taskNo":"9"}],"unavailable":["graph"]}
+                """);
+        when(provider.getIfAvailable()).thenReturn((student, course) -> node);
+        var reader = new GuideStudyReader(provider, mapper);
+        var partial = reader.read("7701", "1");
+        assertFalse(partial.available());
+        assertTrue(partial.message().contains("知识地图"));
+        assertEquals("9", partial.snapshot().tasks().get(0).taskNo());
+        assertEquals(null, reader.read("7701", "2").snapshot());
+        var empty = mapper.readTree("{\"courseCode\":\"1\",\"nodes\":[]}");
+        when(provider.getIfAvailable()).thenReturn((student, course) -> empty);
+        assertTrue(reader.read("7701", "1").available());
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void rejectsInvalidEnvelopesAndMissingNodeLists() throws Exception {
+        ObjectProvider<BiFunction<String, String, JsonNode>> provider = mock(ObjectProvider.class);
+        var reader = new GuideStudyReader(provider, mapper);
+        for (String raw : new String[]{ "{}", "{\"code\":403,\"data\":{\"nodes\":[]}}",
+                "{\"courseCode\":\"2\",\"data\":{\"nodes\":[]}}", "{\"data\":{\"courseCode\":\"2\",\"nodes\":[]}}" }) {
+            JsonNode snapshot = mapper.readTree(raw);
+            when(provider.getIfAvailable()).thenReturn((student, course) -> snapshot);
+            assertFalse(reader.read("7701", "1").available());
+        }
     }
 }

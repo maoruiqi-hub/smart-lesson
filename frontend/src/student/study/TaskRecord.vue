@@ -1,6 +1,7 @@
 <template>
-  <StudyShell :course="task?.courseCode" title="委托详情" :error="error" @retry="load">
+  <StudyShell :course="task?.courseCode" title="任务详情" :error="error" @retry="load">
     <div v-if="task" class="page-form">
+      <p v-if="receipt" class="st-panel submitted-note" role="status">提交成功　·　第 {{receipt.attemptNumber}} 次　·　{{labels[receipt.status] || '已收到'}}<span v-if="receipt.score!=null">　得分 {{receipt.score}} 分</span><br><small>{{dateLabel(receipt.submitTime)}}　提交编号 {{receipt.submissionId}}</small></p>
       <article class="st-panel st-stack">
         <div class="st-row spread">
           <h2>{{ task.taskName || task.taskType }}</h2>
@@ -16,7 +17,7 @@
         <p v-if="task.automatic">
           {{
             task.videoRatio
-              ? '完整覆盖视频 ' + Math.round(task.videoRatio * 100) + '% 后自动完成，重复观看不重复计算。'
+              ? '看完视频的 ' + Math.round(task.videoRatio * 100) + '% 后自动完成，重复观看不重复计算。'
               : '打开指定文档后，点击完成阅读。'
           }}
         </p>
@@ -45,7 +46,7 @@
                 : '提交作业'
             }}
           </router-link>
-          <router-link v-else-if="task.material" class="primary" :to="materialLink(local, task.material)">{{
+          <router-link v-else-if="task.material" class="primary" :to="materialLink(local, task.material, undefined, false, taskNo)">{{
             done(task) ? '回看材料' : '打开学习材料'
           }}</router-link>
           <a v-if="task.records.length" :class="done(task) ? 'primary' : 'secondary'" href="#my-records"
@@ -62,8 +63,14 @@
         <div v-for="record in task.records" :key="record.submissionId" class="st-line">
           <b>第 {{ record.attemptNumber }} 次 · {{ labels[record.status] || record.status }}</b
           >　<small>{{ dateLabel(record.submitTime) }}</small>
+          <small v-if="record.submissionId" class="record-no">　提交编号 {{record.submissionId}}</small>
           <p v-if="record.score != null">得分 {{ record.score }} 分</p>
-          <p v-if="record.feedback">{{ record.feedback }}</p>
+          <p v-if="record.feedback">老师评语　{{ record.feedback }}</p>
+          <details v-if="record.content || attachmentLink(record.filePath)" class="record-content">
+            <summary>查看这次提交的内容</summary>
+            <p v-if="record.content">{{ record.content }}</p>
+            <a v-if="attachmentLink(record.filePath)" :href="attachmentLink(record.filePath)" target="_blank" rel="noopener">附件　{{ attachmentName(record.filePath) }}</a>
+          </details>
         </div>
       </article>
     </div>
@@ -74,15 +81,16 @@ import { ref, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { dateLabel } from './presentation'
 import StudyShell from './StudyShell.vue'
-import { taskDetail, reason, typeName, labels, done, materialLink, context, draftKey } from './api'
+import { attachmentLink, attachmentName, taskDetail, reason, typeName, labels, done, materialLink, context, draftKey, stored } from './api'
 const route = useRoute(),
   task = ref(),
   error = ref(''),
   taskNo = route.params.taskNo
 const local = computed(() => ({ params: { courseCode: task.value.courseCode }, query: route.query }))
 const hasDraft = computed(
-  () => !!sessionStorage.getItem(draftKey(taskNo, task.value.isQuiz ? 'quiz' : 'work'))
+  () => !!stored(draftKey(taskNo, task.value.isQuiz ? 'quiz' : 'work',task.value.courseCode))
 )
+const receipt = computed(() => route.query.receipt && task.value?.records.find(r => String(r.submissionId) === route.query.receipt))
 const start = computed(() =>
   task.value.isQuiz
     ? { name: 'QuizTake', params: { taskNo }, query: context(local.value) }
@@ -95,10 +103,19 @@ const start = computed(() =>
 async function load() {
   error.value = ''
   try {
-    task.value = await taskDetail(taskNo)
+    const data = await taskDetail(taskNo)
+    if (route.query.courseId && String(data.courseCode) !== route.query.courseId) throw new Error('这项任务不属于当前课程，请从课程任务重新进入。')
+    task.value = data
   } catch (e) {
     error.value = e.message
   }
 }
 onMounted(load)
 </script>
+<style scoped>
+.submitted-note { border-left:4px solid #2f8166; color:#155b4b; line-height:1.9; overflow-wrap:anywhere; }
+.record-no,.record-content {overflow-wrap:anywhere;}
+.record-content{margin-top:8px}
+.record-content summary{cursor:pointer;color:#286154}
+.record-content p{white-space:pre-wrap;line-height:1.65;margin:8px 0}
+</style>

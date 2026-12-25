@@ -2,9 +2,10 @@
   <section class="guide-grades" data-testid="guide-grades" v-loading="loading">
     <header class="grades-header">
       <div>
-        <p class="kicker">GRADES & FEEDBACK</p>
+
         <h2>成绩与反馈</h2>
-        <p class="subtitle">只展示本人已发布的有效成绩；待批改、退回单列，不把待批改当作 0 分。</p>
+        <button v-if="taskNo" type="button" class="clear-filter" @click="emit('clear')">‹ 查看全部成绩</button>
+        <p v-else class="subtitle">待批改和退回的任务单独列在下方。</p>
       </div>
       <el-button size="small" @click="load" :loading="loading">刷新成绩</el-button>
     </header>
@@ -12,11 +13,11 @@
     <el-alert v-if="error" :title="error" type="warning" show-icon :closable="false" />
     <template v-else-if="summary">
       <div class="source-row">
-        <el-tag v-for="item in sourceStatus" :key="item.source" size="small" :type="item.status === 'ok' ? 'success' : 'warning'" effect="plain">
+        <el-tag v-for="item in sourceStatus.filter(s => s.status!=='ok')" :key="item.source" size="small" :type="item.status === 'ok' ? 'success' : 'warning'" effect="plain">
           {{ item.label }} · {{ item.statusText }}{{ item.updatedAtLabel ? `（${item.updatedAtLabel}）` : '' }}
         </el-tag>
       </div>
-      <p v-for="item in sourceStatus.filter(s => s.message)" :key="`msg-${item.source}`" class="source-message">{{ item.message }}</p>
+      <p v-for="item in sourceStatus.filter(s => s.message && (s.status!=='ok' || s.source==='external'))" :key="`msg-${item.source}`" class="source-message">{{ item.message }}</p>
 
       <section v-if="summary.results.length" class="result-list">
         <article
@@ -28,20 +29,24 @@
           <div class="result-head">
             <div>
               <strong>{{ item.taskName || `任务 ${item.taskNo}` }}</strong>
-              <span>任务 {{ item.taskNo }} · 第 {{ item.attemptNo ?? '—' }} 次提交 · 修订 {{ item.revision ?? '—' }}</span>
+              <span>第 {{ item.attemptNo ?? '—' }} 次提交</span>
             </div>
             <div class="score-box">
               <b>{{ item.scoreText }}</b>
               <small v-if="item.pct !== null">{{ item.pct }}%</small>
-              <small v-else>满分缺失，不计算百分比</small>
+              <small v-else>未设置满分</small>
             </div>
           </div>
-          <el-collapse>
-            <el-collapse-item :title="`查看反馈：${item.feedbackText}`" :name="`fb-${item.taskNo}`">
+          <el-collapse :model-value="taskNo && String(taskNo) === item.taskNo ? ['fb-' + item.taskNo] : []">
+            <el-collapse-item title="查看评语" :name="`fb-${item.taskNo}`">
               <p class="feedback-text">{{ item.feedbackText }}</p>
-              <p class="meta-text">评分时间：{{ item.gradedAt || '时间未知' }} · 来源：{{ item.timeBasis === 'external_formal' ? '外组正式成绩' : '本仓兼容时间近似' }}</p>
+              <p class="meta-text">{{ item.timeBasis === 'external_formal' ? '评分时间' : '最近提交或批改' }}　{{ dateLabel(item.gradedAt) || '暂无时间' }}</p>
             </el-collapse-item>
           </el-collapse>
+          <div class="grade-links">
+            <router-link v-if="taskIds.has(item.taskNo)" :to="{name:'TaskDetail',params:{taskNo:item.taskNo},query:{courseId:courseCode, from:'grades',gradeTaskNo:item.taskNo}}">查看提交记录 ›</router-link>
+            <router-link v-for="kp in gradePoints(item)" :key="kp.kpId" :to="pointLocation(kp.kpId,item.taskNo)">{{kp.name}} ›</router-link>
+          </div>
         </article>
       </section>
       <el-empty v-else :image-size="64" description="暂无已发布成绩" />
@@ -50,21 +55,24 @@
         <h3>待批改 / 退回</h3>
         <ul>
           <li v-for="item in summary.pending" :key="`${item.taskNo}-${item.submissionId}`">
-            <span>任务 {{ item.taskNo }}</span>
+            <router-link v-if="item.taskNo" :to="{name:'TaskDetail', params:{taskNo:item.taskNo}, query:{courseId:courseCode, from:'grades'}}">{{ item.taskName || `任务 ${item.taskNo}` }} ›</router-link>
+            <span v-else>{{ item.taskName || '待批改作业' }}</span>
+            <small v-if="item.submittedAt">{{ dateLabel(item.submittedAt) }}</small>
             <el-tag size="small" type="info">{{ pendingLabel(item.status) }}</el-tag>
           </li>
         </ul>
       </section>
 
       <section v-if="summary.kpScores.length" class="kp-panel">
-        <h3>知识点得分摘要</h3>
+        <h3>各知识点的表现</h3>
         <ul>
           <li v-for="kp in summary.kpScores" :key="kp.kpId">
-            <span>{{ kp.name || `知识点 ${kp.kpId}` }}</span>
+            <router-link v-if="points.has(String(kp.kpId))" :to="pointLocation(kp.kpId,taskNo)">{{ points.get(String(kp.kpId)).name }} ›</router-link>
+            <span v-else>{{ kp.name || `知识点 ${kp.kpId}` }}</span>
             <b>{{ kp.scorePct === null || kp.scorePct === undefined ? '暂未评估' : `${kp.scorePct}%` }}</b>
             <small>
-              {{ kp.sampleCount ? `样本 ${kp.sampleCount}` : '样本数未知' }}
-              · {{ kp.basis === 'single_kp_task_approx' ? '仅单知识点任务近似' : kp.basis === 'external' ? '外组正式知识点分数' : '本仓作答证据' }}
+              {{ kp.sampleCount ? `共 ${kp.sampleCount} 次` : '暂无次数' }}
+              · {{ kp.basis === 'single_kp_task_approx' ? '按相关作业估算' : kp.basis === 'external' ? '课程评分' : '答题正确率' }}
             </small>
           </li>
         </ul>
@@ -75,6 +83,8 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { dateLabel } from '../../study/presentation'
+import { snapshot } from '../../study/api'
 import { getGuideGrades } from '../api'
 import { formatSourceStatus, gradesSummary } from '../model'
 
@@ -83,7 +93,18 @@ const props = defineProps({
   courseCode: { type: [String, Number], default: '' },
   taskNo: { type: [String, Number], default: '' }
 })
-const emit = defineEmits(['loaded', 'error'])
+const emit = defineEmits(['loaded', 'error', 'clear'])
+const study = ref(null)
+const points = computed(() => new Map((study.value?.nodes || []).map(kp => [kp.kpId, kp])))
+const taskIds = computed(() => new Set((study.value?.tasks || []).map(task => task.taskNo)))
+function gradePoints(item) {
+  const task = study.value?.tasks?.find(row => row.taskNo === item.taskNo)
+  const ids = item.kpIds?.length ? item.kpIds : task?.kpIds || []
+  return [...new Set(ids.map(String))].map(id => points.value.get(id)).filter(Boolean)
+}
+function pointLocation(kpId, taskNo) {
+  return {name:'KnowledgeGraph',params:{code:props.courseCode},query:{courseId:props.courseCode, kpId, from:'grades',gradeTaskNo:taskNo || undefined}}
+}
 
 const loading = ref(false)
 const error = ref('')
@@ -101,13 +122,17 @@ const pendingLabel = status => ({
 
 const load = async () => {
   if (!props.studentNo || !props.courseCode) {
-    error.value = '缺少学习上下文'
+    error.value = '请先选择课程'
     return
   }
   const token = ++requestId
   loading.value = true
   error.value = ''
   try {
+    study.value = null
+    snapshot(props.courseCode).then(value => {
+      if (token === requestId) study.value = value
+    }).catch(() => {})
     const res = await getGuideGrades(props.courseCode, props.taskNo || undefined)
     if (token !== requestId) return
     if (res?.data?.code === 200) {
@@ -133,6 +158,11 @@ onMounted(load)
 </script>
 
 <style scoped>
+.grade-links {display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
+.grade-links:empty {display:none}
+.grade-links a,.kp-panel a,.clear-filter {font:inherit;font-size:13px;color:#efcc8f;text-decoration:none;cursor:pointer;background:none;border:none;padding:0}
+.clear-filter {margin-top:10px}
+.grade-links a:hover,.kp-panel a:hover,.clear-filter:hover {text-decoration:underline}
 .guide-grades { padding: 18px 20px; border: 1px solid rgba(232, 184, 91, .28); border-radius: 9px; background: linear-gradient(145deg, rgba(55, 29, 21, .86), rgba(9, 11, 15, .9)); }
 .grades-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .kicker { margin: 0 0 5px; color: #dfa54f; font-size: 11px; font-weight: 800; letter-spacing: .16em; }
@@ -151,6 +181,8 @@ h2 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: 24px; }
 .score-box small { color: #cdb58e; font-size: 11px; }
 .feedback-text { margin: 0; color: #f5dfb8; line-height: 1.7; }
 .meta-text { margin: 8px 0 0; color: #bda883; font-size: 12px; }
+.pending-panel a { color: inherit; text-underline-offset: 3px; }
+.pending-panel li { flex-wrap: wrap; }
 .pending-panel, .kp-panel { margin-top: 16px; }
 h3 { margin: 0 0 8px; color: #fff5d6; font-size: 16px; font-weight: 600; }
 .pending-panel ul, .kp-panel ul { list-style: none; display: grid; gap: 7px; margin: 0; padding: 0; }

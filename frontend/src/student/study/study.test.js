@@ -5,7 +5,7 @@ import router from '../../router'
 import { backToRun, context, materialLink, pointLink, sendWork, reason } from './api'
 import StudyMap from './StudyMap.vue'
 import { positions, nearestRoom, roomFor, trailOptions } from './trailMap'
-import { dateLabel, dueSoon, progress, segmentText } from './presentation'
+import { dateLabel, dueSoon, progress, segmentText, coverageHint, materialGroups } from './presentation'
 import StudyShell from './StudyShell.vue'
 import StudyMaterials from './StudyMaterials.vue'
 import TaskBoard from './TaskBoard.vue'
@@ -141,6 +141,38 @@ describe('B learning flow', () => {
     expect(api.post).not.toHaveBeenCalled()
     w.unmount()
   })
+  it('stops once at a clip boundary and lets the student continue or replay', async () => {
+    const w = render(StudyPlayer, {params:{resourceId:'701'}, query:{courseId:'1',startSec:'120',endSec:'150'}})
+    await flushPromises()
+    const v = w.get('video')
+    const pause = vi.fn()
+    Object.defineProperties(v.element, {duration:{value:180}, paused:{value:false}, pause:{value:pause}})
+    await v.trigger('loadedmetadata')
+    v.element.currentTime = 150.1
+    await v.trigger('timeupdate')
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(w.text()).toContain('继续整课')
+    await v.trigger('playing')
+    await v.trigger('timeupdate')
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(w.text()).not.toContain('继续整课')
+    v.element.currentTime = 120
+    await v.trigger('seeked')
+    v.element.currentTime = 150
+    await v.trigger('timeupdate')
+    expect(pause).toHaveBeenCalledTimes(2)
+    w.unmount()
+  })
+  it('opens from the beginning if a stale recommendation runs outside the video', async () => {
+    const w = render(StudyPlayer, {params:{resourceId:'701'}, query:{courseId:'1',startSec:'120',endSec:'220'}})
+    await flushPromises()
+    const v=w.get('video')
+    Object.defineProperty(v.element,'duration',{value:180})
+    await v.trigger('loadedmetadata')
+    expect(v.element.currentTime).toBe(0)
+    expect(w.text()).toContain('已从头打开整课')
+    w.unmount()
+  })
   it.each([1, 2])('displays the real receipt for %i correct', async (count) => {
     api.get.mockResolvedValueOnce(ok([]))
     const receipt = {
@@ -267,7 +299,7 @@ describe('B learning flow', () => {
     form.set('content', 'test')
     submitTask.mockRejectedValueOnce(new Error('timeout'))
     api.get.mockResolvedValueOnce(ok('saved-1'))
-    await sendWork(form)
+    expect(await sendWork(form)).toBe('saved-1')
     expect(submitTask).toHaveBeenCalledTimes(1)
     expect(api.get).toHaveBeenCalledWith('/api/student/study/tasks/502/receipt', {
       params: { submissionKey: form.get('submissionKey') },
@@ -339,8 +371,29 @@ describe('B study navigation and feedback', () => {
     )
     expect(dateLabel('invalid')).toBe('时间待确认')
     expect(progress(190, 180)).toBe(100)
+    expect(progress(179.99, 180)).toBe(100)
+    expect(progress(179, 180)).toBe(99)
+    expect(progress(161.95, 180)).toBe(89)
     expect(progress(10, 0)).toBe(0)
     expect(segmentText({ startSec: 120, endSec: 150 })).toBe('02:00 – 02:30')
+  })
+  it('资源类型用原始标识筛选，中文名称仅作为选项文案', async () => {
+    const base = {kind:'upload',kpIds:['102'],canOpen:true}
+    api.get.mockResolvedValueOnce(ok({ nodes:[{kpId:'102',name:'切片'}],resources:[
+      {...base,id:'701',media:'video',title:'切片视频'},
+      {...base,id:'702',media:'text',title:'切片笔记'},
+    ] }))
+    const w = render(StudyMaterials, course)
+    await flushPromises()
+    const field = w.get('[aria-label="选择资源类型"]')
+    await field.setValue('video')
+    expect(w.findAll('.supply')).toHaveLength(1)
+    expect(w.get('.supply h2').text()).toBe('切片视频')
+    await field.setValue('text')
+    expect(w.get('.supply h2').text()).toBe('切片笔记')
+    await field.setValue('')
+    expect(w.findAll('.supply')).toHaveLength(2)
+    w.unmount()
   })
   it('keeps unavailable material out of player links and shows only resumable videos on request', async () => {
     const video = {
@@ -403,4 +456,34 @@ describe('B study navigation and feedback', () => {
     expect(w.get('.review-window').text()).toContain('回看 2 次')
     w.unmount()
   })
+})
+
+it('同一份材料的不同入口合并，优先展示能完成任务的入口，不按标题合并', () => {
+  const lesson = {kind:'lesson', id:'8', title:'切片', contentKey:'A', media:'video', canOpen:true,lastAt:'2026-12-23'}
+  const upload = {...lesson,kind:'upload',id:'701',lastAt:null}
+  const other = {...lesson,id:'9',contentKey:undefined}
+  const tasks = [{material:{kind:'upload',id:'701'},state:'pending'}]
+  const groups = materialGroups([lesson,upload,other],tasks)
+  expect(groups.map(g=>g.id)).toEqual(['701','9'])
+  expect(groups[0].sources).toEqual([lesson,upload])
+  expect(materialGroups([lesson,{...upload,canOpen:false}],tasks)[0].id).toBe('8')
+  expect(materialGroups([lesson,{...upload,media:'pdf'}],tasks)).toHaveLength(2)
+})
+it('按有效观看秒数说明还需看多久，到达门槛后以服务端任务确认为准', () => {
+  expect(coverageHint(.9,180,30)).toContain('还差 132 秒')
+  expect(coverageHint(.9,180,161.9)).toContain('还差 1 秒')
+  expect(coverageHint(.9,180,162)).toContain('等待确认')
+  expect(coverageHint(.9,0,30)).toContain('时长待确认')
+})
+
+it('知识地图合并同源同片段视频，保留不同时间的讲解和整课入口', () => {
+  const first = { kind:'lesson', id:'11', media:'video', contentKey:'B', canOpen:true,
+    segments:[{kpId:'1',startSec:0,endSec:30}] }
+  const duplicate = { ...first, kind:'upload', id:'32' }
+  const next = { ...first, id:'13', segments:[{kpId:'1',startSec:31,endSec:50}] }
+  const full = { ...first, id:'14', segments:[] }
+  const rows = [first, duplicate, next, full]
+  const tasks = [{material:{kind:'upload',id:'32'},state:'pending'}]
+  expect(materialGroups(rows,tasks,'1').map(r=>r.id)).toEqual(['32','13','14'])
+  expect(materialGroups(rows,tasks)).toHaveLength(1)
 })

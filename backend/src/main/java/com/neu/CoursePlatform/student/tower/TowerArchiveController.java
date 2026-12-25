@@ -43,6 +43,15 @@ public class TowerArchiveController {
         return Result.ok(read(studentNo,course));
     }
 
+    @GetMapping("/students/{studentNo}/tower-run/v2/history")
+    @Transactional(readOnly = true)
+    public Result<Map<String,Object>> history(@PathVariable String studentNo,
+            @RequestParam("course_id") String course, @RequestParam(defaultValue="1") int page,
+            HttpServletRequest request) {
+        check(studentNo,course,request);
+        return Result.ok(battles.history(studentNo,course,page));
+    }
+
     @GetMapping("/students/{studentNo}/tower-run/v2/{runId}/attempts/{evaluationId}/report")
     @Transactional(readOnly = true)
     public Result<Map<String,Object>> report(@PathVariable String studentNo, @PathVariable String runId,
@@ -58,7 +67,8 @@ public class TowerArchiveController {
         check(studentNo, course, request);
         var plan = routes.preview(studentNo, course, focus);
         long battlesCount = plan.nodes().stream().filter(n -> n.enemyHp() > 0 && !n.optional()).count();
-        return Result.ok(Map.of("battles", battlesCount, "remaining", plan.remaining(), "warnings", plan.warnings()));
+        return Result.ok(Map.of("battles", battlesCount, "remaining", plan.remaining(), "warnings", plan.warnings(),
+                "first",plan.nodes().isEmpty()?"":plan.nodes().get(0).kpName()));
     }
 
     public record Start(String courseCode, String focusKpId) {}
@@ -75,6 +85,26 @@ public class TowerArchiveController {
             throw e;
         }
         return Result.ok(read(studentNo,body.courseCode()));
+    }
+
+    @PostMapping("/students/{studentNo}/tower-run/v2/{runId}/archive")
+    @Transactional
+    public Result<Map<String,Object>> archive(@PathVariable String studentNo,@PathVariable String runId,
+            @RequestParam("course_id") String course,HttpServletRequest request) {
+        check(studentNo,course,request);
+        db.queryForList("select student_no from student where student_no=? for update",studentNo);
+        var rows=db.queryForList("""
+            select run_id from student_tower_run where run_id=? and student_no=? and course_code=?
+            and status='active' and (route_source is null or route_source<>'t62') for update
+            """,runId,studentNo,course);
+        if (rows.isEmpty()) throw new ResponseStatusException(CONFLICT,"旧局状态已变化");
+        var saved=read(studentNo,course);
+        if (!runId.equals(saved.get("runId")) || !((List<?>)saved.get("pendingRewards")).isEmpty())
+            throw new ResponseStatusException(CONFLICT,"请先领取旧局奖励");
+        db.update("update student_tower_run set status='archived' where run_id=?",runId);
+        // A missing question bank rolls back the archive as well as the attempted start.
+        routes.start(studentNo,course,null);
+        return Result.ok(read(studentNo,course));
     }
 
     @PostMapping("/students/{studentNo}/tower-run/v2/{runId}/nodes/{nodeId}/visit")

@@ -175,8 +175,16 @@ public class DrillService {
         var wrong=receipt.putArray("wrongKpIds");
         if (batch.correctCount()<3) wrong.add(d.kp);
         var results=receipt.putArray("results");
-        for (var answer:batch.answers()) results.addObject().put("questionId",answer.questionId()).put("correct",answer.correct())
-                .put("masteryBefore",answer.beforeMastery()).put("masteryAfter",answer.afterMastery());
+        // Freeze the three graded practice items in the student's own receipt. A formal question
+        // cannot enter this pool, and neither a start packet nor an unfinished attempt contains keys.
+        for (var answer:batch.answers()) {
+            var question=bank.get(d.ids.indexOf(answer.questionId()));
+            var row=tasks.publicQuestion(question).put("correct",answer.correct())
+                    .put("masteryBefore",answer.beforeMastery()).put("masteryAfter",answer.afterMastery())
+                    .put("solution",question.getAnswer());
+            row.set("studentAnswer",answers.get(answer.questionId()));
+            results.add(row);
+        }
         s.db.update("update t62_drill set submit_key=?, submit_hash=?,attempt_id=?,receipt=?,finished_at=? where drill_id=?",
                 input.actionId,digest,attempt,receipt.toString(),now,d.id);
         return receipt;

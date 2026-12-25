@@ -1,19 +1,24 @@
 <template>
-  <StudyShell title="资源补给站" :point="kp" :error="error" @retry="load">
+  <StudyShell title="资源中心" :point="kp" :error="error" @retry="load">
     <template #summary
-      ><div class="st-stat">
-        学习材料 <strong>{{ visible.length }} / {{ data.resources.length }}</strong>
+      ><div class="st-stat" v-if="all.length">
+        学习材料 <strong>{{ visible.length }} / {{ all.length }}</strong>
       </div></template
     >
     <div class="st-stack">
-      <div class="st-row">
+      <div v-if="all.length" class="library-filters">
+        <input type="search" v-model.trim="term" class="st-input" placeholder="搜索材料名称" aria-label="搜索材料名称" />
+        <select v-if="chapters.length" class="st-input" v-model="chapter" aria-label="选择章节">
+          <option value="">全部章节</option>
+          <option v-for="name in chapters" :key="name">{{ name }}</option>
+        </select>
         <select class="st-input" v-model="kp" aria-label="选择知识点">
           <option value="">全部知识点</option>
           <option v-for="p in data.nodes" :key="p.kpId" :value="p.kpId">{{ p.name }}</option>
         </select>
         <select class="st-input" v-model="media" aria-label="选择资源类型">
           <option value="">全部类型</option>
-          <option v-for="m in types" :key="m">{{ mediaName(m) }}</option>
+          <option v-for="m in types" :key="m" :value="m">{{ mediaName(m) }}</option>
         </select>
         <select class="st-input" v-model="filter" aria-label="学习记录">
           <option value="">全部资源</option>
@@ -22,7 +27,11 @@
         </select>
       </div>
       <p v-if="loading">正在读取课程材料…</p>
-      <p v-else-if="!visible.length" class="st-panel">没有符合条件的资源</p>
+      <p v-else-if="!error && !visible.length" class="st-panel">
+        {{ all.length ? '没有符合条件的材料。' : '本课还没有发布材料。' }}
+        <button v-if="all.length" @click="clearFilters">清空筛选</button>
+        <router-link v-else :to="{name:'KnowledgeGraph',params:{code:route.params.code}}">去知识地图看看</router-link>
+      </p>
       <div class="library">
         <article v-for="r in visible" :key="r.kind + r.id" class="st-panel supply">
           <component
@@ -32,7 +41,7 @@
             class="cover"
             :class="{ paper: r.media !== 'video', lesson: r.kind === 'lesson' }"
           >
-            <span>{{ r.kind === 'lesson' ? '课时' : '上传资源' }} · {{ mediaName(r.media) }}</span>
+            <span>{{ r.kind === 'lesson' ? '课时' : '课程资料' }} · {{ mediaName(r.media) }}</span>
             <Icon :name="r.media === 'video' ? 'play' : 'book'" />
             <small v-if="r.durationSec">{{ timeLabel(r.durationSec) }}</small>
           </component>
@@ -52,12 +61,23 @@
               </div>
               <div class="st-row spread">
                 <small
-                  >已覆盖 {{ Math.floor(r.uniqueSec || 0) }} 秒
+                  >已观看 {{ Math.floor(r.uniqueSec || 0) }} 秒
                   {{ r.durationSec ? '· ' + progress(r.uniqueSec, r.durationSec) + '%' : '' }}</small
                 >
-                <small v-if="replayed(r)">近七天有 {{ replayed(r) }} 个片段被回看</small>
+                <small v-if="replayed(r)">近七天回看了 {{ replayed(r) }} 个片段</small>
               </div>
             </div>
+            <details v-if="r.sources.length > 1" class="source-list">
+              <summary>同一份材料的 {{ r.sources.length }} 个入口</summary>
+              <small>观看进度按入口分别记录。完成任务时，请从任务指定的入口进入。</small>
+              <div v-for="source in r.sources" :key="source.kind+source.id">
+                <router-link v-if="source.canOpen" :to="materialLink(route, source, kp)">
+                  {{ source.kind === 'lesson' ? '课时' : '课程资料' }} · {{ source.title }}
+                  {{ boundTask(source) ? '（任务指定）' : '' }} ›
+                </router-link>
+                <small v-else>{{ source.title }} 暂不可用</small>
+              </div>
+            </details>
             <small v-if="r.lastAt">上次打开　{{ dateLabel(r.lastAt) }}</small>
             <div v-if="r.canOpen" class="st-actions">
               <router-link class="primary" :to="materialLink(route, r, kp)">
@@ -82,12 +102,13 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { timeLabel, dateLabel, progress } from './presentation'
+import { timeLabel, dateLabel, progress, materialGroups } from './presentation'
 import Icon from './TrailIcon.vue'
 import StudyShell from './StudyShell.vue'
 import { context, materialLink, snapshot } from './api'
 const route = useRoute(),
   kp = ref(route.query.kpId || ''),
+  term = ref(''), chapter = ref(''),
   media = ref(''),
   filter = ref(''),
   error = ref(''),
@@ -99,17 +120,26 @@ const replayed = (r) =>
 const mediaName = (m) =>
   ({ video: '视频', text: '文本', image: '图片', pdf: 'PDF', ppt: '幻灯片', word: '文档' }[m] || m)
 const types = computed(() => [...new Set(data.value.resources.map((r) => r.media))])
-const visible = computed(() =>
+const all = computed(() => materialGroups(data.value.resources, data.value.tasks))
+const sections = computed(() => new Map(data.value.nodes.map(n => [n.kpId, n.chapter])))
+const chaptersFor = row => [row.chapter, ...row.kpIds.map(id => sections.value.get(id))].filter(Boolean)
+const chapters = computed(() => [...new Set(data.value.resources.flatMap(chaptersFor))])
+const boundTask = row => data.value.tasks?.some(t => t.material?.kind===row.kind && t.material.id===row.id)
+function clearFilters() { term.value = chapter.value = kp.value = media.value = filter.value = '' }
+const visible = computed(() => materialGroups(
   data.value.resources
     .filter(
       (r) =>
+        (!term.value || String(r.title).toLowerCase().includes(term.value.toLowerCase())) &&
+        (!chapter.value || chaptersFor(r).includes(chapter.value)) &&
         (!kp.value || r.kpIds.includes(kp.value)) &&
         (!media.value || r.media === media.value) &&
         (!filter.value || r.lastAt) &&
         (filter.value !== 'resume' || (r.lastSec > 0 && (!r.durationSec || r.lastSec < r.durationSec)))
     )
-    .sort((a, b) => (new Date(b.lastAt).getTime() || 0) - (new Date(a.lastAt).getTime() || 0))
-)
+    .sort((a, b) => (new Date(b.lastAt).getTime() || 0) - (new Date(a.lastAt).getTime() || 0)),
+  data.value.tasks
+))
 async function load() {
   loading.value = true
   error.value = ''
@@ -127,6 +157,12 @@ onMounted(load)
 </script>
 
 <style scoped>
+.library-filters {display:grid;grid-template-columns:1.6fr repeat(4,minmax(0,1fr));gap:12px}
+.library-filters .st-input {width:100%;min-width:0}
+.source-list {border-block:1px solid #b097603d;padding:10px 0;line-height:1.8;font-size:14px}
+.source-list summary {cursor:pointer;color:#1a5649}
+.source-list small {display:block;line-height:1.5;margin:6px 0}
+@media (max-width:800px){.library-filters{grid-template-columns:1fr 1fr}.library-filters input{grid-column:1/-1}}
 .library {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 338px), 1fr));

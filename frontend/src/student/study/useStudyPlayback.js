@@ -15,6 +15,8 @@ export function useStudyPlayback({ courseCode, kind, id, recId, startSec, endSec
     opened = ref(false)
   const start = Number(startSec),
     end = Number(endSec)
+  let pauseAtEnd = false
+  const validClip = v => Number.isFinite(start) && start >= 0 && end > start && end <= v.duration
   let active = null,
     readSince = null,
     disposed = false
@@ -62,7 +64,13 @@ export function useStudyPlayback({ courseCode, kind, id, recId, startSec, endSec
   }
   function metadata() {
     const v = video.value
-    if (v && Number.isFinite(start) && start >= 0 && start < v.duration) v.currentTime = start
+    if (!v) return
+    reached.value = false
+    pauseAtEnd = validClip(v)
+    // A resume link supplies only a start. An invalid clip must not send the student to an unrelated moment.
+    if (pauseAtEnd || (endSec == null && Number.isFinite(start) && start >= 0 && start < v.duration)) {
+      v.currentTime = start
+    }
   }
   function begin() {
     const v = video.value
@@ -83,15 +91,28 @@ export function useStudyPlayback({ courseCode, kind, id, recId, startSec, endSec
     const v = video.value
     if (!v || v.seeking) return
     if (active) active.position = v.currentTime
-    if (Number.isFinite(end) && end > start) reached.value = v.currentTime >= end
+    if (pauseAtEnd && v.currentTime >= end && !v.paused && !v.ended) {
+      // Pause only on the first natural crossing, not on a seek or on continuing the full lesson.
+      pauseAtEnd = false
+      reached.value = true
+      v.pause()
+    }
   }
   const handlers = {
     loadedmetadata: metadata,
-    playing: begin,
+    playing: () => {
+      reached.value = false
+      begin()
+    },
     timeupdate: tick,
     pause: () => close(),
     seeking: () => close(true),
-    seeked: begin,
+    seeked: () => {
+      const v = video.value
+      reached.value = false
+      pauseAtEnd = Boolean(v && validClip(v) && v.currentTime >= start && v.currentTime < end)
+      begin()
+    },
     waiting: () => close(),
     ratechange: () => {
       close()

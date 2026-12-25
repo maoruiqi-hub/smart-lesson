@@ -1,13 +1,13 @@
 <template>
   <section class="student-ability-map" :class="{ compact }" v-loading="loading">
-    <div v-if="!compact" class="summary-row">
+    <div v-if="!compact && !dims.length && abilityCards.length" class="summary-row">
       <div>
         <strong>{{ abilityCards.length }}</strong>
         <span>课程能力</span>
       </div>
       <div>
         <strong>{{ linkedKnowledgeCount }}</strong>
-        <span>支撑知识点</span>
+        <span>关联知识点</span>
       </div>
       <div>
         <strong>{{ trueCompetencies.length }}</strong>
@@ -15,13 +15,14 @@
       </div>
     </div>
 
-    <el-empty v-if="!abilityCards.length && !dims.length && !loading" description="暂无课程能力图谱" />
+    <p v-if="unavailable" class="ability-error" role="alert">暂时读不到课程能力和知识点的对应关系。<el-button @click="loadData">重新读取</el-button></p>
+    <el-empty v-else-if="!abilityCards.length && !dims.length && !loading" description="暂无课程能力图谱" />
 
     <section v-if="dims.length || trueCompetencies.length" class="radar-comparison">
       <article v-if="dims.length" class="radar-panel">
         <div class="radar-title">
           <strong>课程能力</strong>
-          <span>优先使用同映射版本的后端能力评分；缺失维度按已关联且有证据的知识点加权平均，未评估不显示为 0。</span>
+          <span>{{display.validDims.length}} 项已评估　·　{{linkedKnowledgeCount}} 个关联知识点</span>
         </div>
         <div v-if="display.useChart" ref="radarRef" class="radar-chart" aria-label="课程能力雷达图"></div>
         <ul v-else class="bar-list" aria-label="课程能力横条列表">
@@ -39,8 +40,8 @@
             </small>
           </li>
         </ul>
-        <p v-if="nodeMode && !display.useChart" class="mode-hint">节点评价快照有效维度不足 3 个，使用横条列表展示，避免伪造雷达图。</p>
-        <p>{{ radarSummary || '点击维度查看支撑知识点、掌握度与最近证据。' }}</p>
+        <p v-if="nodeMode && !display.useChart" class="mode-hint">有三项能力完成评估后，这里会显示雷达图。</p>
+        <p>{{ radarSummary }}</p>
       </article>
 
       <article v-if="trueCompetencies.length" class="radar-panel true-radar-panel">
@@ -49,7 +50,7 @@
           <span>体现通过课程学习形成的综合能力</span>
         </div>
         <div v-show="chartTrueCompetencies.length" ref="trueRadarRef" class="radar-chart" aria-label="核心能力雷达图"></div>
-        <el-empty v-if="!chartTrueCompetencies.length" :image-size="72" description="暂无核心能力证据" />
+        <el-empty v-if="!chartTrueCompetencies.length" :image-size="72" description="完成相关练习后可查看核心能力" />
         <p>{{ trueCompetencySummary }}</p>
       </article>
     </section>
@@ -60,7 +61,7 @@
           v-for="row in display.rows"
           :key="`dim-${row.abilityPointId}`"
           type="button"
-          role="listitem"
+          :aria-pressed="selectedDimensionId === row.abilityPointId"
           class="dimension-button"
           :class="{ active: selectedDimensionId === row.abilityPointId }"
           @click="selectDim(row)"
@@ -69,7 +70,7 @@
             <strong>{{ row.name }}</strong>
             <small>
               {{ row.valueLabel }}
-              <template v-if="row.coverageLabel"> · 覆盖 {{ row.coverageLabel }}</template>
+              <template v-if="row.coverageLabel"> · 已练 {{ row.coverageLabel }}</template>
               <template v-if="nodeMode"> · {{ row.beforeLabel }} → {{ row.afterLabel }}</template>
             </small>
           </span>
@@ -82,7 +83,7 @@
             <strong>{{ selectedDimension.name }}</strong>
             <span>
               {{ selectedDimension.valueLabel }}
-              <template v-if="selectedDimension.coverageLabel"> · 覆盖 {{ selectedDimension.coverageLabel }}</template>
+              <template v-if="selectedDimension.coverageLabel"> · 已练 {{ selectedDimension.coverageLabel }}</template>
             </span>
           </div>
           <el-tag size="small" effect="plain">{{ dimensionSourceLabel }}</el-tag>
@@ -92,7 +93,7 @@
           对应评价快照：评价前 {{ selectedDimension.beforeLabel }} → 评价后 {{ selectedDimension.afterLabel }}
           <template v-if="selectedDimension.deltaLabel">（{{ selectedDimension.deltaLabel }}）</template>
         </p>
-        <h5>支撑知识点</h5>
+        <h5>关联知识点</h5>
         <ul v-if="selectedDimension.knowledgePoints.length" class="kp-list">
           <li v-for="kp in selectedDimension.knowledgePoints" :key="kp.id">
             <div class="kp-copy">
@@ -101,16 +102,16 @@
                 掌握度 {{ kp.masteryLabel }} · {{ kp.stateLabel }}
                 <template v-if="kp.weight"> · 权重 {{ kp.weight }}</template>
               </span>
-              <small>最近证据：{{ latestEvidenceText(kp) }}</small>
+              <small>最近学习　{{ latestEvidenceText(kp) }}</small>
             </div>
-            <el-button size="small" type="primary" plain @click="goPractice(kp)">去练</el-button>
+            <el-button size="small" type="primary" plain @click="goPractice(kp)">去练习</el-button>
           </li>
         </ul>
-        <p v-else class="dim-empty">暂未绑定支撑知识点</p>
+        <p v-else class="dim-empty">这项能力还没有关联知识点</p>
       </aside>
     </section>
 
-    <div v-if="abilityCards.length && !compact" class="ability-grid">
+    <div v-if="abilityCards.length && !compact && (!dims.length || nodeMode)" class="ability-grid">
       <article
         v-for="ability in abilityCards"
         :key="ability.abilityPointId"
@@ -128,7 +129,7 @@
           <strong>{{ ability.latestDelta.deltaScore >= 0 ? '+' : '' }}{{ ability.latestDelta.deltaScore }}</strong>
           <span>{{ ability.latestDelta.reason || '由本次评价前后快照得出' }}</span>
         </div>
-        <p>{{ ability.description || '暂无说明' }}</p>
+        <p v-if="ability.description">{{ ability.description }}</p>
         <div class="knowledge-chips">
           <span
             v-for="point in ability.knowledgePoints"
@@ -147,7 +148,8 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
+import { snapshot } from '../student/study/api'
 import { echarts } from '../utils/echarts'
 import { getTrueCompetency, getAbilityMap, getAbilityRadar, getKnowledgeGraph, getKnowledgeMastery } from '../api'
 import {
@@ -167,6 +169,8 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const route = useRoute()
+const unavailable = ref(false)
 const loading = ref(false)
 const abilityPoints = ref([])
 const mappings = ref([])
@@ -228,7 +232,9 @@ const linkedKnowledgeCount = computed(() => new Set(
   mappings.value.map(item => String(item.knowledgePointId || item.knowledge_point_id || '')).filter(Boolean)
 ).size)
 const chartTrueCompetencies = computed(() => trueCompetencies.value.filter(item => item.score !== null && item.score !== undefined))
-const radarSummary = computed(() => abilityRadar.value?.summary || '')
+const radarSummary = computed(() => display.value.useChart
+  ? '选一项能力，看看哪些知识点还能提高。'
+  : '完成三项能力的练习后，就能看到雷达图。')
 const trueCompetencySummary = computed(() => {
   const sourceCount = trueCompetencies.value.reduce((sum, item) => {
     const matched = String(item.coverage || '').match(/^\d+/)
@@ -243,8 +249,8 @@ const selectedDimension = computed(() =>
   display.value.rows.find(row => row.abilityPointId === selectedDimensionId.value) || null)
 const dimensionSourceLabel = computed(() => {
   const source = selectedDimension.value?.source
-  if (source === 'backend') return '后端能力投影'
-  if (source === 'fallback') return '知识点加权回退'
+  if (source === 'backend') return '课程评分'
+  if (source === 'fallback') return '按掌握度估算'
   return '未评估'
 })
 
@@ -256,13 +262,14 @@ const selectDim = row => {
 }
 
 const latestEvidenceText = kp => {
-  if (kp.mastery === null) return '暂无作答证据'
+  if (kp.mastery === null) return '尚未练习'
   const row = latestMasteryRow.value.get(String(kp.id))
   const source = row?.sourceType || row?.source_type || row?.source
   const time = row?.updatedAt || row?.updated_at || row?.createdAt
   const parts = []
-  if (source) parts.push(String(source))
-  if (time) parts.push(String(time))
+  const names = {tower:'登塔挑战',tower_drill:'备战',tower_review:'关卡复习',study_drill:'专项练习',assessment:'课程测评',quiz:'测验',battle_room:'登塔挑战'}
+  if (names[source]) parts.push(names[source])
+  if (time && !Number.isNaN(Date.parse(time))) parts.push(new Date(time).toLocaleDateString('zh-CN'))
   return parts.length ? parts.join(' · ') : `掌握度 ${kp.masteryLabel}`
 }
 
@@ -271,7 +278,8 @@ const goPractice = kp => {
     courseId: props.courseCode,
     runId: props.runId,
     nodeId: props.nodeId,
-    from: 'ability-radar'
+    from: 'ability-radar',
+    abilityId: selectedDimensionId.value
   })
   if (location) router.push(location)
 }
@@ -287,48 +295,80 @@ const loadData = async () => {
   if (!props.studentNo || !props.courseCode) return
   const token = ++requestSeq
   loading.value = true
+  unavailable.value = false
   try {
-    const [abilityRes, graphRes, masteryRes, trueCompetencyRes, radarRes] = await Promise.allSettled([
-      getAbilityMap(props.courseCode),
-      getKnowledgeGraph(props.courseCode),
-      getKnowledgeMastery(props.studentNo, props.courseCode),
-      getTrueCompetency(props.studentNo, props.courseCode),
-      getAbilityRadar(props.studentNo, props.courseCode, props.runId, props.nodeId)
-    ])
+    // A configured course service owns the point IDs and ability mapping together.
+    // Never mix its graph with the local cumulative score for a different set of IDs.
+    const study = nodeMode.value ? null : await snapshot(props.courseCode)
     if (token !== requestSeq) return
-    if (abilityRes.status === 'fulfilled' && abilityRes.value?.data?.code === 200) {
-      abilityPoints.value = abilityRes.value.data.data?.abilityPoints || []
-      mappings.value = abilityRes.value.data.data?.mappings || []
-    } else {
-      abilityPoints.value = []
-      mappings.value = []
-    }
-    if (graphRes.status === 'fulfilled' && graphRes.value?.data?.code === 200) {
-      knowledgePoints.value = graphRes.value.data.data?.nodes || []
-    } else {
-      knowledgePoints.value = []
-    }
-    if (masteryRes.status === 'fulfilled' && masteryRes.value?.data?.code === 200) {
-      masteryRows.value = masteryRes.value.data.data || []
-    } else {
-      masteryRows.value = []
-    }
-    if (trueCompetencyRes.status === 'fulfilled' && trueCompetencyRes.value?.data?.code === 200) {
-      trueCompetencies.value = trueCompetencyRes.value.data.data || []
-    } else {
-      trueCompetencies.value = []
-    }
-    if (radarRes.status === 'fulfilled' && radarRes.value?.data?.code === 200) {
-      abilityRadar.value = radarRes.value.data.data || null
-    } else {
+    if (study?.unavailable?.some(key => key === 'graph' || key === 'abilities')) throw new Error('课程能力暂时无法读取')
+    if (study?.source === 'curriculum-api') {
+      const rows = Array.isArray(study.abilities) ? study.abilities.filter(a => a?.abilityId && Array.isArray(a.kpIds)) : []
+      const known = new Set(study.nodes.map(n => n.kpId))
+      abilityPoints.value = rows.map(a => ({ ...a, abilityPointId: String(a.abilityId) }))
+      mappings.value = rows.flatMap(a => a.kpIds.map(String).filter(id => known.has(id))
+        .map(knowledgePointId => ({ abilityPointId: String(a.abilityId), knowledgePointId })))
+      knowledgePoints.value = study.nodes
+      masteryRows.value = study.nodes
       abilityRadar.value = null
+      trueCompetencies.value = []
+    } else {
+      const [abilityRes, graphRes, masteryRes, trueCompetencyRes, radarRes] = await Promise.allSettled([
+        getAbilityMap(props.courseCode),
+        getKnowledgeGraph(props.courseCode),
+        getKnowledgeMastery(props.studentNo, props.courseCode),
+        getTrueCompetency(props.studentNo, props.courseCode),
+        getAbilityRadar(props.studentNo, props.courseCode, props.runId, props.nodeId)
+      ])
+      if (token !== requestSeq) return
+      if (abilityRes.status === 'fulfilled' && abilityRes.value?.data?.code === 200) {
+        abilityPoints.value = abilityRes.value.data.data?.abilityPoints || []
+        mappings.value = abilityRes.value.data.data?.mappings || []
+      } else {
+        abilityPoints.value = []
+        mappings.value = []
+      }
+      if (graphRes.status === 'fulfilled' && graphRes.value?.data?.code === 200) {
+        knowledgePoints.value = graphRes.value.data.data?.nodes || []
+      } else {
+        knowledgePoints.value = []
+      }
+      if (masteryRes.status === 'fulfilled' && masteryRes.value?.data?.code === 200) {
+        masteryRows.value = masteryRes.value.data.data || []
+      } else {
+        masteryRows.value = []
+      }
+      if (trueCompetencyRes.status === 'fulfilled' && trueCompetencyRes.value?.data?.code === 200) {
+        trueCompetencies.value = trueCompetencyRes.value.data.data || []
+      } else {
+        trueCompetencies.value = []
+      }
+      if (radarRes.status === 'fulfilled' && radarRes.value?.data?.code === 200) {
+        abilityRadar.value = radarRes.value.data.data || null
+      } else {
+        abilityRadar.value = null
+      }
     }
     if (selectedDimensionId.value && !dims.value.some(d => d.abilityPointId === selectedDimensionId.value)) {
       selectedDimensionId.value = null
     }
+    if (!selectedDimensionId.value) {
+      const rows = [...display.value.rows].sort((a,b)=>(a.value??101)-(b.value??101))
+      const previous = rows.find(row => String(row.abilityPointId) === route.query.abilityId)
+      selectedDimensionId.value = previous?.abilityPointId ?? rows[0]?.abilityPointId ?? null
+    }
     await nextTick()
     renderRadars()
     observeCharts()
+  } catch {
+    if (token !== requestSeq) return
+    abilityPoints.value = []
+    mappings.value = []
+    knowledgePoints.value = []
+    masteryRows.value = []
+    abilityRadar.value = null
+    trueCompetencies.value = []
+    unavailable.value = true
   } finally {
     if (token === requestSeq) loading.value = false
   }
@@ -336,12 +376,13 @@ const loadData = async () => {
 
 const radarBase = indicators => ({
   indicator: indicators,
-  radius: '62%',
+  radius: '61%',
   splitNumber: 5,
-  axisName: { color: '#334155', fontSize: 12, lineHeight: 16, formatter: formatRadarLabel },
-  splitLine: { lineStyle: { color: '#dbe3ef' } },
-  splitArea: { areaStyle: { color: ['#f8fafc', '#ffffff'] } },
-  axisLine: { lineStyle: { color: '#cbd5e1' } }
+  triggerEvent: true,
+  axisName: { color: '#40382f', fontSize: 13, lineHeight: 16, formatter: formatRadarLabel },
+  splitLine: { lineStyle: { color: '#d6c9ae' } },
+  splitArea: { areaStyle: { color: ['#f1ead9', '#faf5e8'] } },
+  axisLine: { lineStyle: { color: '#cdbf9e' } }
 })
 
 const disposeRadar = () => {
@@ -357,7 +398,14 @@ const renderOriginalRadar = () => {
     return
   }
   if (!radarRef.value) return
-  if (!radarChart) radarChart = echarts.init(radarRef.value)
+  if (!radarChart) {
+    radarChart = echarts.init(radarRef.value)
+    radarChart.on?.('click', event => {
+      if (event.targetType !== 'axisName' && event.componentType !== 'radar') return
+      const row = display.value.rows.find(item => item.name === event.name || formatRadarLabel(item.name) === event.name)
+      if (row) selectDim(row)
+    })
+  }
   const chartDims = display.value.validDims
   const indicators = chartDims.map(dim => ({ name: dim.name, max: 100 }))
   const seriesData = [{
@@ -373,7 +421,7 @@ const renderOriginalRadar = () => {
     })
   }
   radarChart.setOption({
-    color: nodeMode.value ? ['#94a3b8', '#2563eb'] : ['#2563eb'],
+    color: nodeMode.value ? ['#a9905e', '#23665c'] : ['#23665c'],
     legend: nodeMode.value && seriesData.length > 1 ? { bottom: 0 } : undefined,
     tooltip: { trigger: 'item' },
     radar: radarBase(indicators),

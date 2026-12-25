@@ -3,7 +3,7 @@
     <div v-if="!packet && !receipt" class="st-stack">
       <div class="field-banner">
         <h2>{{ point.name }} · 三题专项</h2>
-        <p>自主练习只更新学习记录。要获取专项盾或跳关，请从塔图的精英事件领取三题。</p>
+        <p>约 2 分钟。想拿备战盾或直接过关，请在塔图中选择「先练三题」。</p>
       </div>
       <div class="st-panel st-stack">
         <h3><Icon name="sword" />训练目标</h3>
@@ -49,9 +49,10 @@
           <div class="st-row">
             <span class="st-tag" :class="r.correct ? 'mastered' : 'weak'"
               >第 {{ i + 1 }} 题 · {{ r.correct ? '正确' : '再练习' }}</span
-            >{{ questionFor(r)?.stem }}
+            >{{ r.stem || questionFor(r)?.stem }}
           </div>
-          <small v-if="answered(r.questionId)">我的作答　{{ String(answers[r.questionId]) }}</small>
+          <small v-if="r.studentAnswer != null || answered(r.questionId)">我的作答　{{ answerText(r.studentAnswer ?? answers[r.questionId]) }}</small>
+          <p v-if="!r.correct && r.solution" class="solution">参考答案　{{ solutionText(r) }}</p>
         </div>
         <router-link
           v-if="receipt.correctCount < receipt.total"
@@ -64,11 +65,22 @@
         >
         <div class="st-actions">
           <router-link v-if="route.query.runId" class="primary" :to="{name:'TowerMap',query:context(route)}">回到塔图</router-link>
+          <router-link v-else class="primary" :to="{name:'TowerMap',query:context(route,{kpId:point.kpId})}">去塔图挑战</router-link>
           <button class="secondary" @click="reset">再练一组</button>
         </div>
+        <div class="st-row">
+          <router-link v-if="relatedCount" :to="pointLink(route,point.kpId)">查看相关任务（{{relatedCount}}）›</router-link>
+          <router-link :to="{name:'DataCenter',query:{courseId:course}}">回营地看新建议 ›</router-link>
+        </div>
+        <details v-if="recId" @toggle="readOriginal">
+          <summary>回看本次建议</summary>
+          <p v-if="original">{{ original.reason }}</p>
+          <p v-if="original?.check">{{ original.check }}</p>
+          <small v-if="!original">{{ originalError || '正在读取练习前的建议…' }}</small>
+        </details>
         <details>
-          <summary>训练回执</summary>
-          <small>{{ receipt.attemptId }}　{{ dateLabel(receipt.finishedAt) }}</small>
+          <summary>练习详情</summary>
+          <small>{{ dateLabel(receipt.finishedAt) }}　练习编号 {{ receipt.attemptId }}</small>
         </details>
       </div>
     </template>
@@ -126,11 +138,37 @@ import { dateLabel } from './presentation'
 import { onMounted, ref, watch, computed, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { parseQuestionOptions } from '../../utils/answerMatcher'
-import { startDrill, submitDrill, context, draftKey, stored, uid } from './api'
-const props = defineProps({ point: Object, course: String }),
+import { startDrill, submitDrill, context, draftKey, stored, uid, pointLink, unwrap } from './api'
+import { getGuideRecommendation } from '../guide/api'
+import { getStudentId } from '../../utils/authContext'
+const props = defineProps({ point: Object, course: String, relatedCount: Number }),
   emit = defineEmits(['finished'])
 const route = useRoute(),
   { recId } = context(route)
+const original = ref(null), originalError = ref(''), loadingOriginal = ref(false)
+const student = getStudentId()
+async function readOriginal(event) {
+  if (!event.target.open || original.value || loadingOriginal.value) return
+  loadingOriginal.value = true
+  originalError.value = ''
+  try {
+    const data = await unwrap(getGuideRecommendation(recId))
+    if (student !== getStudentId() || data?.recId !== recId || String(data.courseCode) !== props.course ||
+        data.rec?.kpId !== props.point.kpId) throw new Error()
+    original.value = data.rec
+  } catch { originalError.value = '这条建议暂时无法查看，练习记录已保存。' }
+  finally { loadingOriginal.value = false }
+}
+const answerText = value => Array.isArray(value) ? value.join('、') : String(value)
+function solutionText(row) {
+  if (row.type === 'fill') return String(row.solution)
+  const options = parseQuestionOptions(row.options)
+  return String(row.solution).split(/[,，]/).map(id => {
+    const key=id.trim().toUpperCase()
+    const option = /^[A-Z]$/.test(key) && options[key.charCodeAt(0)-65]
+    return option ? `${key}　${option}` : id
+  }).join('、')
+}
 const base = { courseCode: props.course, kpId: props.point.kpId, recId }
 const key = draftKey(JSON.stringify(base), 'drill')
 const packet = ref(),
@@ -223,6 +261,8 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.drill-session details summary {cursor:pointer;color:#16574c}
+.drill-session .solution {color:#105d4d;font-weight:600;overflow-wrap:anywhere;margin:4px 0 0}
 .drill-session {
   scroll-margin-top: 18px;
 }

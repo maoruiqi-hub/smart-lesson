@@ -43,4 +43,14 @@ class TowerPlannerTest {
         assertThat(plan.nodes().get(1).enemyHp()).isEqualTo(6);
         assertThat(plan.nodes().get(plan.nodes().size()-1).roomType()).isEqualTo("boss");
     }
+
+    @Test void shortChapterHasOptionalSuppliesAndAllMasteredCanSelectReview() {
+        var course=new Study("v",List.of(new Point("k","知识点",92,3)),List.of());
+        assertThat(new TowerPlanner().build(course,Map.of("k",5),null).nodes()).isEmpty();
+        var plan=new TowerPlanner().build(course,Map.of("k",5),"k");
+        assertThat(plan.nodes().stream().filter(TowerPlanner.Room::optional).map(TowerPlanner.Room::roomType))
+                .containsExactlyInAnyOrder("shop","rest");
+        assertThat(plan.nodes().get(plan.nodes().size()-1).requires()).containsExactly(plan.nodes().get(0).nodeId());
+    }
+
 }

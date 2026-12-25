@@ -261,7 +261,7 @@ class GuideAssessmentGatewayTest {
         assertEquals(1, snap.pending().size());
         assertEquals("503", snap.pending().get(0).taskNo());
         assertNotNull(snap.message());
-        assertTrue(snap.message().contains("gradeVersion"));
+        assertTrue(snap.message().contains("知识点成绩暂未同步"));
         assertTrue(snap.kpScores().isEmpty(), "gradeVersion 不一致不拼接知识点分数");
     }
 
@@ -469,5 +469,73 @@ class GuideAssessmentGatewayTest {
         GuideModels.AssessmentSnapshot snap = httpGateway(props, rt).fetch("7701", "1", at);
         assertTrue(snap.results().isEmpty());
         assertTrue(snap.pending().isEmpty());
+    }
+
+    private static final String RESULTS = "http://external.example/api/v1/students/7701/results?courseCode=1";
+    private static final String POINTS = "http://external.example/api/v1/students/7701/knowledge-scores?courseCode=1";
+
+    @Test void rejectsErrorEnvelopesAndBrokenPagesRatherThanCachingAnEmptyReport() {
+        for (String body : List.of("{}", "null", "{\"results\":{}}", "{\"code\":403,\"data\":{\"results\":[]}}",
+                "{\"success\":false,\"results\":[]}", "{\"nextCursor\":{},\"results\":[]}",
+                "{\"studentNo\":\"other\",\"data\":{\"results\":[]}}")) {
+            var http = new RestTemplate();
+            var server = MockRestServiceServer.bindTo(http).build();
+            expectGetJson(server, RESULTS, body);
+            assertThrows(HttpAssessmentGateway.AssessmentFetchException.class,
+                    () -> httpGateway(httpProps(),http).fetch("7701","1",at));
+            server.verify();
+        }
+    }
+
+    @Test void repeatedCursorAndPageLimitNeverProducePartialSuccess() {
+        for (int limit : List.of(2,50)) {
+            var http = new RestTemplate();
+            var server = MockRestServiceServer.bindTo(http).build();
+            for (int i=1; i<=limit; i++) {
+                String suffix = i == 1 ? "" : "&cursor=p" + (i-1);
+                expectGetJson(server, RESULTS+suffix, "{\"results\":[],\"nextCursor\":\"p" + (limit == 2 ? 1 : i) + "\"}");
+            }
+            assertThrows(HttpAssessmentGateway.AssessmentFetchException.class,
+                    () -> httpGateway(httpProps(),http).fetch("7701","1",at));
+            server.verify();
+        }
+    }
+
+    @Test void acceptsWrappedResultsAndOpaqueCursorWithoutLeakingDraftGrades() {
+        var http = new RestTemplate();
+        var server = MockRestServiceServer.bindTo(http).build();
+        expectGetJson(server, RESULTS, """
+            {"code":200,"data":{"nextCursor":"a+b/=","results":[
+              {"taskNo":"a","status":"graded","score":90,"feedback":"private"},
+              {"taskNo":"b","status":"unknown","published":true,"score":75},
+              {"taskNo":"c","status":"graded","published":"true","score":80},
+              {"taskNo":"d","status":"graded","published":true,"scorePct":999,"kpIds":[102,"102"]}
+            ]}}""");
+        expectGetJson(server, RESULTS+"&cursor=a%2Bb%2F%3D", "{\"results\":[]}");
+        expectGetJson(server, POINTS, """
+            {"code":200,"data":{"knowledgeScores":[{"kpId":"1","scorePct":"bad"},
+            {"kpId":"2","scorePct":-5},{"kpId":"3","scorePct":102},{"kpId":"4","scorePct":0}]}}""");
+        var snap = httpGateway(httpProps(),http).fetch("7701","1",at);
+        assertEquals(3,snap.pending().size());
+        assertEquals(1,snap.results().size());
+        assertNull(snap.results().get(0).scorePct());
+        assertEquals(List.of("102"),snap.results().get(0).kpIds());
+        assertFalse(snap.toString().contains("private"));
+        assertEquals(1,snap.kpScores().size());
+        assertEquals(0.0,snap.kpScores().get(0).scorePct());
+        server.verify();
+    }
+
+    @Test void brokenPointResponseKeepsPublishedGradesWithoutServiceDetails() {
+        var http = new RestTemplate();
+        var server = MockRestServiceServer.bindTo(http).build();
+        expectGetJson(server, RESULTS,"{\"results\":[{\"taskNo\":1,\"status\":\"graded\",\"published\":true,\"scorePct\":0}]}");
+        expectGetJson(server, POINTS,"{\"code\":503,\"message\":\"private\"}");
+        var snap = httpGateway(httpProps(),http).fetch("7701","1",at);
+        assertEquals(0.0,snap.results().get(0).scorePct());
+        assertTrue(snap.kpScores().isEmpty());
+        assertNotNull(snap.message());
+        assertFalse(snap.message().contains("private"));
+        server.verify();
     }
 }

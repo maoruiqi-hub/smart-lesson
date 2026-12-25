@@ -48,7 +48,7 @@
                 placeholder="搜索知识点、章节或说明"
                 aria-label="搜索知识点"
             /></label>
-            <button :aria-pressed="weak" class="weak-toggle" @click="weak = !weak"><span />只看薄弱</button>
+            <button :aria-pressed="filter === 'weak'" class="weak-toggle" @click="toggleState('weak')"><span />只看薄弱</button>
           </div>
           <p v-if="graphError" class="st-alert">地图暂时无法绘制，请使用下方知识点索引。</p>
           <div v-else class="atlas-scene">
@@ -68,10 +68,10 @@
               <button aria-label="重置视图" title="重置视图" @click="draw"><Icon name="compass" /></button>
             </div>
             <div class="map-legend">
-              <span v-for="(text, state) in states" :key="state"
+              <button v-for="(text, state) in states" :key="state" :aria-pressed="filter === state" @click="toggleState(state)"
                 ><b :style="{ background: palette[state] }">{{ text[0] }}</b
                 >{{ text.slice(2) }}
-                <strong>{{ data.nodes.filter((p) => p.state === state).length }}</strong></span
+                <strong>{{ data.nodes.filter((p) => p.state === state).length }}</strong></button
               >
             </div>
           </div>
@@ -98,6 +98,7 @@
         v-if="practice && selected && !stale"
         :point="selected"
         :course="course"
+        :related-count="relatedTasks.length"
         @finished="refreshMastery"
       />
       <Transition name="drawer">
@@ -173,13 +174,13 @@
               <small v-else>{{
                 data.unavailable?.includes('drills')
                   ? '专项服务暂不可用'
-                  : '可练习题不足三道，暂不能取得护盾凭证，可复习材料或直接挑战。'
+                  : '练习题还不足三道，可以先看学习资料。'
               }}</small>
               <button class="secondary" @click="tutor = true"><Icon name="spark" />AI 答疑</button>
             </div>
             <section class="st-line" v-if="!practice">
               <h3>
-                <Icon name="task" />相关委托 <small>{{ relatedTasks.length }} 项</small>
+                <Icon name="task" />相关任务 <small>{{ relatedTasks.length }} 项</small>
               </h3>
               <router-link
                 v-for="t in relatedTasks"
@@ -195,7 +196,7 @@
               <small v-if="room?.status === 'locked'"
                 ><Icon name="lock" /> 本局关卡锁定，仍可学习和练习。</small
               >
-              <small v-else-if="!run">当前未连接塔局，可独立学习。</small>
+              <small v-else-if="!run">随时可以在这里学习，登塔进度会单独保存。</small>
               <div class="st-row spread">
                 <router-link v-if="target" :to="backToRun(local, target)"
                   ><Icon name="tower" />
@@ -214,8 +215,13 @@
               v-model="tutor"
               :knowledge-point-id="focus"
               :knowledge-point-name="selected.name"
+              :point-note="selected.description"
               :course-id="course"
-            />
+            >
+              <template #materials>
+                <router-link v-for="r of materials.filter(item=>item.canOpen).slice(0,2)" :key="r.kind+r.id" :to="materialLink(local,r,focus)">{{r.title}}　{{ segmentLabel(r) }} ›</router-link>
+              </template>
+            </AiTutorPanel>
           </template>
         </aside>
       </Transition>
@@ -232,7 +238,7 @@ import { getKnowledgePointDetail, getStudentWrongQuestions } from '../../api'
 import AiTutorPanel from '../../components/AiTutorPanel.vue'
 import StudyShell from './StudyShell.vue'
 import Icon from './TrailIcon.vue'
-import { segmentText } from './presentation'
+import { segmentText, materialGroups } from './presentation'
 import { nearestRoom, roomFor, trailOptions, palette } from './trailMap'
 import DrillPanel from './DrillPanel.vue'
 import {
@@ -249,6 +255,7 @@ import {
   states,
   labels,
   stored,
+  readMap,
 } from './api'
 const props = defineProps({ detail: Boolean })
 const route = useRoute(),
@@ -262,7 +269,7 @@ const data = ref(null),
   loading = ref(true),
   run = ref(null),
   mistakes = ref([])
-const weak = ref(false),
+const filter = computed(() => typeof route.query.filter === 'string' && Object.hasOwn(states, route.query.filter) ? route.query.filter : ''),
   search = ref(''),
   chapter = ref(''),
   tutor = ref(false),
@@ -274,7 +281,7 @@ const matching = computed(() =>
   (data.value?.nodes || []).filter(
     (p) =>
       (!chapter.value || chapter.value === p.chapter) &&
-      (!weak.value || p.state === 'weak') &&
+      (!filter.value || p.state === filter.value) &&
       [p.name, p.chapter, p.description].join(' ').toLowerCase().includes(search.value.toLowerCase())
   )
 )
@@ -283,7 +290,7 @@ const visible = computed(() => {
     edges = data.value?.edges || []
   const ids = new Set(matching.value.map((p) => p.kpId))
   const adjacent = new Set()
-  if (chapter.value && !weak.value && !search.value) {
+  if (chapter.value && !filter.value && !search.value) {
     for (const e of edges) {
       if (ids.has(e.from)) adjacent.add(e.to)
       if (ids.has(e.to)) adjacent.add(e.from)
@@ -304,11 +311,11 @@ const prerequisites = computed(() =>
     .map((e) => byId.value.get(e.from))
     .filter(Boolean)
 )
-const materials = computed(() =>
-  data.value.resources
-    .filter((r) => r.kpIds.includes(focus.value))
-    .sort((a, b) => Number(!!segmentLabel(b)) - Number(!!segmentLabel(a)))
-)
+const materials = computed(() => materialGroups(
+  data.value.resources.filter(r => r.kpIds.includes(focus.value)),
+  data.value.tasks,
+  focus.value
+).sort((a, b) => Number(!!segmentLabel(b)) - Number(!!segmentLabel(a))))
 const relatedTasks = computed(() => data.value.tasks.filter((t) => t.kpIds.includes(focus.value)))
 const evidence = computed(() => mistakes.value.filter((e) => String(e.knowledgePointId) === focus.value))
 const rooms = computed(() => run.value?.nodes || [])
@@ -321,13 +328,21 @@ const open = ref(true),
   drawer = ref()
 const mastered = computed(() => data.value?.nodes.filter((n) => n.state === 'mastered').length || 0)
 const sourceName = (s) =>
-  ({ assessment: '作答评估', study_drill: '专项训练', battle_room: '塔内挑战', diagnosis_room: '诊断结果' }[
+  ({ assessment: '作答评估', study_drill: '专项练习', battle_room: '塔内挑战', diagnosis_room: '诊断结果',
+    tower: '登塔挑战', tower_drill: '备战练习', tower_review: '关卡复习', elite_room:'精英战', boss_room:'首领战', quiz:'课程测验' }[
     s
   ] || '个人掌握记录')
+function toggleState(state) {
+  const next = filter.value === state ? undefined : state
+  open.value = true
+  const kpId = route.query.kpId
+  const keepPoint = !next || byId.value.get(kpId)?.state === next
+  return router.replace({query:{...route.query, filter:next, kpId:keepPoint ? kpId : undefined}})
+}
 function resetFilters() {
-  weak.value = false
   chapter.value = ''
   search.value = ''
+  return router.replace({query:{...route.query,filter:undefined}})
 }
 function closeDrawer() {
   if (props.detail || tutor.value) return
@@ -336,9 +351,14 @@ function closeDrawer() {
 }
 async function choose(kpId) {
   if (props.detail) return router.push(pointLink(local.value, kpId))
-  if (!matching.value.some((p) => p.kpId === kpId)) resetFilters()
+  const query = { ...route.query, kpId }
+  if (!matching.value.some((p) => p.kpId === kpId)) {
+    chapter.value = ''
+    search.value = ''
+    delete query.filter
+  }
   open.value = true
-  await router.replace({ ...graphLink(local.value, kpId), query: { ...route.query, kpId } })
+  await router.replace({ ...graphLink(local.value, kpId), query })
   await nextTick()
   drawer.value?.focus({ preventScroll: true })
   if (window.innerWidth <= 940) drawer.value?.scrollIntoView({ block: 'start' })
@@ -424,7 +444,7 @@ async function load() {
       const saved = stored(cache)
       if (!saved) throw new Error('知识图谱暂不可用，可以先查看课程任务或资源。')
       stale.value = saved.time
-      data.value = { ...saved, resources: [], tasks: [] }
+      data.value = { ...readMap(saved), resources: [], tasks: [] }
     } else {
       data.value = record
       try {
@@ -453,7 +473,12 @@ async function load() {
           mistakes.value = [...practice, ...(formal?.wrongList || [])]
       })
     }
-    if (data.value.nodes.length > 35)
+    // Returning from a drill can move the point into another mastery group.
+    const requested = byId.value.get(route.query.kpId)
+    if (!props.detail && requested && filter.value && requested.state !== filter.value) {
+      await router.replace({query:{...route.query,filter:undefined}})
+    }
+    if (!filter.value && data.value.nodes.length > 35)
       chapter.value = (byId.value.get(route.query.kpId) || data.value.nodes[0]).chapter
   } catch (e) {
     if (ticket !== generation) return
@@ -615,12 +640,13 @@ onBeforeUnmount(() => {
 .map-legend {
   bottom: 16px;
   left: 16px;
-  padding: 9px 14px;
-  gap: 16px;
+  padding: 4px 10px;
+  gap: 10px;
   flex-wrap: wrap;
   font-size: 13px;
-  pointer-events: none;
 }
+.map-legend button {padding:5px 2px;border-bottom:2px solid transparent;color:#413c2f;font:inherit}
+.map-legend button:hover,.map-legend button[aria-pressed='true'] {color:#1c493d;border-color:#1c493d}
 .map-legend b {
   display: inline-grid;
   place-items: center;

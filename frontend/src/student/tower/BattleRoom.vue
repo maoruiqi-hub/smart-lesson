@@ -1,207 +1,147 @@
 <template>
-  <main class="arena" :class="{settlement:!question}">
-    <header>
-      <GameStatus :life="b.life" />
-      <strong>{{ b.title }}　·　{{ b.review ? '独立复习' : drill ? '专项练习' : labels[b.roomType] }}　{{ b.turnIndex || b.answeredCount }} / {{ b.total }}</strong>
-      <button v-if="question" :disabled="busy" @click="pause.open()">Ⅱ　暂停</button>
-      <GameStatus v-else :coins="b.coins" />
-    </header>
-    <template v-if="question">
-      <section class="field" :class="{practice:drill, casting:feedback?.damageDealt, attacking:feedback?.damageTaken || feedback?.shieldAbsorbed}">
-        <figure :class="{hit: feedback?.damageTaken}">
-          <div v-if="!drill" class="meter">
-            <i :style="{width:b.stamina/30*100+'%'}"></i><b>体力值 {{ b.stamina }} / 30</b>
+  <section class="sceneTalk" :class="choosing ? 'encounter' : 'fight'">
+    <div v-if="!choosing" class="battleTop">
+      <div class="battleHud">
+        <div class="meter"><strong>{{ user.name || user.username }}</strong><span>体力 {{ b.stamina }} / 30</span></div>
+        <div class="rail"><i :style="{ width: (b.stamina / 30) * 100 + '%' }" /></div>
+        <small>生命 {{ b.life }}　·　{{ drill ? '备战不扣体力' : `连击 ${b.combo}` }}</small>
+      </div>
+      <div class="roundName">
+        <b>{{ b.review ? '复习 · ' : drill ? '备战 · ' : '' }}{{ b.title }}</b>
+        <small>第 {{ feed?.turnIndex || b.turnIndex }} 题　/　共 {{ drill ? 3 : b.total }} 题</small>
+      </div>
+      <div class="battleHud foe">
+        <div class="meter"><strong>{{ who }}</strong><span>{{ drill ? `答对 ${drillCount} / 3` : `生命 ${b.enemyHp} / ${b.maxEnemyHp}` }}</span></div>
+        <div class="rail enemy"><i :style="{width:(drill ? drillCount/3 : b.enemyHp/Math.max(1,b.maxEnemyHp))*100+'%'}" /></div>
+        <small>{{drill ? '三题全对，直接过关' : !b.enemyHp ? '已击败' : feed ? '本题已结算' : b.shields?.[shield]>=12 ? '护盾可挡下本次攻击' : `答错扣 ${12 - (b.shields?.[shield] || 0)} 体力`}}</small>
+      </div>
+      <button class="pauser" :disabled="busy" @click="emit('pause')">Ⅱ　暂停</button>
+    </div>
+    <div v-else class="screenTop">
+      <button class="link" @click="emit('back')">‹ 返回塔图</button><b>{{ node.kpName }}　·　精英备战</b>
+      <button class="smallAction" @click="emit('help')">玩法说明</button>
+    </div>
+    <div class="actors" :class="[node.roomType==='boss'?'warden':node.roomType==='battle'?'grimoire':'professor', {defeated: !choosing && !drill && b.enemyHp===0, hit:feed?.damageDealt, hurt:feed?.damageTaken}]" aria-hidden="true">
+      <div class="player" :class="{casting:feed?.correct || choosing,defending:shield && !feed}" />
+      <div class="rival" />
+    </div>
+    <div class="talkBase" :key="`${b.revision}-${!!feed}`">
+      <section class="speech" aria-live="polite">
+        <div class="speaker"><h1>{{ who }}</h1><span>{{choosing ? '教室守卫' : feed ? '本题结果' : b.question.type==='multi' ? '多选' : '单选'}}</span></div>
+        <template v-if="choosing">
+          <p class="words">翻到「{{node.kpName}}」这一页。<br/>{{node.total>=3?'先练三题，还是直接和我比一场？':'准备好了吗？这次我们直接比一场。'}}</p>
+          <p class="minor">确认后，本关不能更换打法。看资料不影响选择。</p>
+        </template>
+        <template v-else-if="feed">
+          <div class="words resultText" :class="{red:!feed.correct}">{{ feedbackTitle }}</div>
+          <p class="explain">{{ feed.stem }}</p>
+          <p class="minor">你的答案　{{ feed.answer.join('、') }}{{feed.shieldAbsorbed ? `　护盾抵挡 ${feed.shieldAbsorbed} 点伤害` : ''}}</p>
+        </template>
+        <template v-else>
+          <div class="words">{{ b.question.stem }}</div>
+          <p class="minor">{{instruction}}</p>
+          <div v-if="guards.length" class="gear">
+            <button v-for="g in guards" :key="g.id" class="smallAction" :aria-pressed="g.id===shield" :disabled="busy" @click="equip(g.id)">
+              {{shield===g.id?'撤下':''}}{{g.label}} × {{g.count}}</button>
+            <small v-if="shield">本题消耗一张，答对也消耗。</small>
           </div>
-          <div class="sprite hero">
-            <img v-for="(src,pose) in poses" :key="pose" :src="src" :class="[pose,{visible:heroPose===pose}]" alt="" />
-          </div>
-          <figcaption>{{ drill ? '专项不消耗体力' : '连击 × '+(feedback && !feedback.correct ? 0 : b.combo) }}</figcaption>
-        </figure>
-        <i v-if="feedback && !drill" class="spark" aria-hidden="true"></i>
-        <div class="signal" aria-live="polite">
-          <template v-if="feedback">
-            <strong>{{ feedbackLabel }}</strong>
-            <span v-if="feedback.damageDealt">伤害 {{ feedback.damageDealt }}{{ feedback.damageDealt>10 ? "（+"+(feedback.damageDealt-10)+"）" : "" }}</span>
-            <span v-if="feedback.shieldAbsorbed || feedback.damageTaken">{{ feedback.shieldAbsorbed ? '护盾抵消 '+feedback.shieldAbsorbed+' · ' : '' }}{{ feedback.damageTaken ? '体力 −'+feedback.damageTaken : '体力不变' }}</span>
-            <span v-else-if="shield">已消耗护盾</span>
-            <span v-if="feedback.lifeRecovered">生命 +{{ feedback.lifeRecovered }}</span>
-            <span v-if="!feedback.correct">正确答案 {{ feedback.correctOptionIds.join('、') }}</span>
-          </template>
-          <template v-else-if="drill"><strong>知识试炼</strong>全对跳关 · 两题得盾</template>
-          <template v-else-if="b.phase==='bonus'"><strong>已击败</strong>{{ b.review ? '继续完成复习' : '继续答题，答对恢复生命' }}</template>
-          <template v-else-if="b.drillScore>=0 && b.turnIndex===1"><strong>专项 {{ b.drillScore }} / 3</strong>{{ b.drillScore===2?'获得护盾 × 1':'进入挑战' }}</template>
-          <template v-else><strong>{{ b.review?'独立复习':b.rush?'直接挑战':'学院试炼' }}</strong>第 {{ b.turnIndex }} 回合</template>
-        </div>
-        <figure :class="{faded:b.phase==='bonus',hit:feedback?.damageDealt}">
-          <div v-if="!drill" class="meter enemy">
-            <i :style="{width:b.enemyHp/b.maxEnemyHp*100+'%'}"></i><b>{{ enemy.name }} {{ b.enemyHp }} / {{ b.maxEnemyHp }}</b>
-          </div>
-          <div class="sprite foe" :class="b.roomType">
-            <img :src="enemy.src" :alt="enemy.name" />
-          </div>
-          <figcaption>{{ drill?enemy.name:b.phase==='bonus'?'已击败':'答错伤害 '+question.intentDamage }}</figcaption>
-        </figure>
+        </template>
+        <p v-if="notice" class="minor red" role="alert">{{notice}}</p>
       </section>
-      <section class="stem" :key="b.packId+b.turnIndex">
-        <b>{{ multi?'多选':'单选' }}</b><span>{{ question.stem }}</span>
-      </section>
-      <section class="hand" :key="b.revision">
-        <button v-if="!b.review && !drill" class="shield" :disabled="!shieldIds.length || busy || b.phase!=='answering'" :aria-pressed="!!shield" @click="pickShield">
-          <svg viewBox="0 0 40 44" aria-hidden="true"><path d="M20 2 37 8v11Q37 33 20 42 3 33 3 19V8Z" fill="#23619a" stroke="#f2cd80" stroke-width="3"/><path d="m20 8 3 10 9 2-9 3-3 12-3-12-9-3 9-2z" fill="#fff0b6"/></svg><span>护盾 × {{ shieldIds.length }}</span><small>{{ shield?'抵消 '+b.shields[shield]:'未使用' }}</small>
-        </button>
-        <div class="cards">
-          <button v-for="(label,id,index) in question.options" :style="{'--order':index}" :class="{played:feedback && selected.includes(id)}" :key="id" class="card" :aria-pressed="selected.includes(id)" :disabled="busy" @click="choose(id)">
-            <b>{{ id }}</b><span>{{ label }}</span>
+      <section class="responses">
+        <template v-if="choosing">
+          <button v-for="[key,title,detail,id] in paths" :key="key" class="reply story" :disabled="busy" @click="emit('path',key)"><Stamp :id="id"/><span><b>{{title}}</b><small>{{detail}}</small></span>›</button>
+        </template>
+        <template v-else-if="feed">
+          <div class="battleNote"><small>正确答案</small><b v-for="id in feed.correctOptionIds" :key="id">{{id}}　{{feed.options?.[id]}}</b>
+            <small v-if="afterPractice">{{ b.drillScore===2 ? '答对两题，已获得一张本场可用的备战盾。' : '已完成备战，下一题开始正式迎战。' }}</small>
+          </div>
+          <button class="sendAnswer" :disabled="busy" @click="emit('next')">{{b.phase==='settled'?'查看战报':afterPractice?'开始精英战':'下一题'}}　›</button>
+        </template>
+        <template v-else-if="invalid">
+          <button class="sendAnswer" :disabled="busy" @click="emit('repair')">更换题目</button>
+          <button class="link" @click="emit('pause')">稍后继续</button>
+        </template>
+        <template v-else>
+          <button v-for="(label,id) in b.question.options" :key="id" class="reply" :class="{selected:picks.includes(id)}" :aria-pressed="picks.includes(id)" :disabled="busy" @click="choose(id)">
+            <span class="opt">{{id}}</span><span>{{label}}</span><span class="pickmark">{{picks.includes(id)?'✓':''}}</span>
           </button>
-        </div>
-        <button class="play" :disabled="busy || !selected.length" @click="submit">{{ busy?'判定中':'出牌' }}</button>
+          <button class="sendAnswer" :disabled="!picks.length || busy" @click="submit">{{busy?'正在确认…':drill?'确认答案':'确认出招'}}　›</button>
+        </template>
       </section>
-      <GameModal ref="shieldMenu" title="选择护盾">
-        <p>每题最多使用一张，答对也会消耗。</p>
-        <template #actions>
-          <button v-for="power in powers" :key="power" :class="{primary:b.shields[shield]===power}" @click="selectShield(power)">
-            抵消 {{ power }} × {{ shieldIds.filter(id=>b.shields[id]===power).length }}
-          </button>
-          <button @click="selectShield(null)">不使用</button>
-        </template>
-      </GameModal>
-      <GameModal ref="pause" title="试炼暂停">
-        <p>进度已保存。返回平台后，可从塔图继续本题。</p>
-        <template #actions>
-          <button class="primary" @click="pause.close()">继续答题</button>
-          <button @click="camp">返回平台</button>
-          <button v-if="b.phase==='answering'" class="danger" @click="pause.close();confirmLeave.open()">{{ b.review?'结束复习':'放弃挑战' }}</button>
-        </template>
-      </GameModal>
-      <GameModal ref="confirmLeave" :title="b.review?'结束复习？':'确认放弃？'">
-        <p v-if="b.review">已提交的答题记录将保留，主线进度不变。</p><p v-else>本次挑战将失败，扣除 25 点生命值。</p>
-        <template #actions>
-          <button @click="confirmLeave.close()">取消</button>
-          <button class="danger" @click="confirmLeave.close();send('abandon')">{{ b.review?'确认结束':'确认放弃' }}</button>
-        </template>
-      </GameModal>
-    </template>
-    <article v-else class="summary panel">
-      <small class="eyebrow">{{ b.title }}　·　第 {{ run.version }} 局</small>
-      <h1>{{ b.review ? '复习结束' : outcome }}</h1>
-      <p v-if="b.reason">{{ reasons[b.reason] }}</p>
-      <p v-if="b.outcome==='skipped'">专项满分，已跳过对应精英关。</p>
-      <p v-if="b.outcome==='skipped' && !b.total">专项 3 / 3</p>
-      <p v-else>答对 {{ b.correctCount }}　答错 {{ b.answeredCount-b.correctCount }}　已答 {{ b.answeredCount }}/{{ b.total }}　正确率 {{ b.correctRate==null?'暂无数据':Math.round(b.correctRate*100)+'%' }}　最高连击 {{ b.maxCombo }}</p>
-      <p v-if="b.review">已保存学习记录。生命、金币、护盾和连胜不变。</p>
-      <p v-else>生命 {{ b.lifeDelta>=0?'+':'' }}{{ b.lifeDelta }}　·　金币 +{{ b.gold.base+b.gold.kill+b.gold.rush }}（基础 {{ b.gold.base }} · 击败 {{ b.gold.kill }} · 直攻 {{ b.gold.rush }}）</p>
-      <details v-for="a in b.answers.filter(item=>!item.correct)" :key="a.turnIndex">
-        <summary>第 {{ a.turnIndex }} 题 · {{ a.stem }}</summary>你的答案 {{ a.answer.join('、') }}　正确答案 {{ a.correctOptionIds.join('、') }}
-      </details>
-      <p class="mastery" v-if="Object.keys(b.masteryChanges || {}).length">掌握度变化
-        <span v-for="(delta,name) in b.masteryChanges" :key="name">　{{ name }} {{ delta>0?'+':'' }}{{ delta }}</span>
-      </p>
-      <BattleReport v-if="b.answeredCount" :run="run" :evaluation-id="b.evaluationId" />
-      <p v-if="!b.life">本局生命耗尽。重开将清空金币、护盾和地图进度。</p>
-      <button class="primary" :disabled="busy" @click="dismiss">{{ ended?'查看整局进度':'返回地图' }}</button>
-    </article>
-    <aside class="panel message" v-if="error" role="alert">{{ error }} <button v-if="error.includes('替换失效题')" :disabled="busy" @click="send('repair')">替换失效题</button><button @click="emit('refresh')">恢复进度</button><button @click="camp">返回平台</button></aside>
-  </main>
+    </div>
+  </section>
 </template>
-
 <script setup>
-import BattleReport from './BattleReport.vue'
-import { draftFor } from './turnDraft'
-import GameModal from './GameModal.vue'
-import GameStatus from './GameStatus.vue'
-import { ref, computed, onUnmounted } from 'vue'
-import { useRouter, onBeforeRouteLeave } from 'vue-router'
-import idle from './art/idle.webp'
-import guard from './art/guard.webp'
-import casting from './art/casting.webp'
-import { monsters } from './monsters'
-import { getStudentId } from '../../utils/authContext'
-import { battleAction, newActionId } from './api'
-import { destination } from './navigation'
-
-const props = defineProps({run:Object})
-const emit = defineEmits(['refresh','close'])
-const router = useRouter()
-const student = getStudentId()
-const b = ref(props.run.battle)
-const labels = {battle:'普通战',elite:'精英',boss:'最终 Boss'}
-const reasons = {abandoned:'已主动撤退',stamina_depleted:'体力耗尽，角色倒下',boss_alive:'题目已答完，最终 Boss 仍未被击败'}
-const ended = computed(()=>b.value.life===0 || b.value.roomType==='boss' && b.value.outcome==='defeated')
-const outcome = computed(()=> b.value.life===0?'本局失败':ended.value?'试炼通关':
-  ({skipped:'专项通过',survived:'存活通关',defeated:'击败通关',failed:'挑战失败'})[b.value.outcome])
-const drill = computed(()=>b.value.phase==='drill')
-const question = computed(()=>b.value.question)
-const feedbackLabel = computed(()=>{
-  if (!feedback.value?.correct) return !drill.value && b.value.combo ? '连击中断' : '回答错误'
-  return !drill.value && b.value.combo ? (b.value.combo+1)+' 连击' : '回答正确'
+import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { getCurrentUser, getStudentId } from '../../utils/authContext'
+import Stamp from '../camp/Stamp.vue'
+import { draftFor, loadoutFor } from './turnDraft'
+const props=defineProps({node:Object,run:Object,busy:Boolean,modal:String,feed:Object,choosing:Boolean,notice:String})
+const emit=defineEmits(['back','path','pause','turn','help','next','repair'])
+const user=getCurrentUser(), picks=ref([]),shield=ref(null), b=computed(()=>props.run.battle)
+const afterPractice=computed(()=>!!(props.feed && b.value.practiceId && !b.value.answeredCount))
+const drill=computed(()=>b.value.phase==='drill' || afterPractice.value || b.value.outcome==='skipped')
+const drillCount=computed(()=>afterPractice.value ? b.value.drillScore : b.value.correctCount)
+const who=computed(()=>({boss:'守关骑士',battle:'书页精灵'}[props.node.roomType] || '守书鸮'))
+const invalid=computed(()=>/题目已变更|替换失效题|替补题/.test(props.notice))
+const instruction=computed(()=>{
+  if(drill.value) return '全对直接过关，答对两题可得一张备战盾。'
+  if(b.value.review) return '复习只更新掌握度，生命和金币保持不变。'
+  if(!b.value.enemyHp) return '追击答对可恢复 5 点生命，答错不受伤。'
+  return b.value.roomType==='boss'?'答完所有题目，击败守关骑士。':'答完所有题目，体力大于零即可过关。'
 })
-const multi = computed(()=>question.value?.type==='multi')
-const pause=ref(null), confirmLeave=ref(null)
-const draft = () => draftFor(student, props.run, b.value)
-const restored = draft().read()
-const selected=ref(restored.selected), shield=ref(restored.shield)
-const saveDraft = () => draft().save(selected.value, shield.value)
-const feedback=ref(null), busy=ref(false), error=ref('')
-const poses={idle,guard,casting}
-const heroPose=computed(()=>feedback.value?.damageDealt ? 'casting' : shield.value ? 'guard' : 'idle')
-const enemy=computed(()=>monsters[b.value.roomType] || monsters.battle)
-const shieldIds=computed(()=>Object.keys(b.value.shields))
-const camp=()=>router.push(destination('home',{courseId:props.run.courseCode}))
-const dismiss=()=>ended.value ? emit('close') : send('dismiss')
-const powers=computed(()=>[...new Set(Object.values(b.value.shields))])
-const shieldMenu=ref(null)
-function pickShield() {
-  if (powers.value.length>1) shieldMenu.value.open()
-  else selectShield(shield.value ? null : powers.value[0])
+const feedbackTitle=computed(()=>{
+  const f=props.feed
+  if(drill.value) return f.correct?'答对了':'再看一眼正确答案'
+  if(!f.correct) return f.damageTaken?`回答有误，体力 −${f.damageTaken}`:'回答有误，未扣体力'
+  if(f.damageDealt) return `命中！造成 ${f.damageDealt} 点伤害`
+  return f.lifeRecovered ? `追击命中，生命 +${f.lifeRecovered}` : '追击命中！'
+})
+const guards=computed(()=>{
+  if(b.value.phase!=='answering'||b.value.review) return []
+  const result=new Map()
+  for(const [id,power] of Object.entries(b.value.shields||{})) {
+    const label=id===b.value.practiceShield?'备战盾':power===8?'轻盾':'强盾'
+    if(!result.has(label)) result.set(label,{id,label,count:0})
+    result.get(label).count++
+  }
+  return [...result.values()]
+})
+const paths=computed(()=>[
+  ['learn','先看例题','回看课内资料，稍后再来',3],
+  ...(props.node.total>=3?[['prepare','先练三题','全对过关得 15 金，答对两题得护盾',10]]:[]),
+  ['direct','直接迎战',props.node.total>=3?'放弃备战奖励，通关多得 10 金':'备战题不足三道，可直接迎战',7],
+])
+const draft=computed(()=>draftFor(getStudentId(),props.run,b.value))
+watch([()=>b.value.revision,()=>!!props.feed],()=>{
+  const data=draft.value.read()
+  picks.value=data.selected
+  shield.value=guards.value.some(g=>g.id===data.shield)?data.shield:null
+  if (!props.feed && !shield.value && !props.choosing) {
+    shield.value=loadoutFor(getStudentId(),props.run).take(b.value)
+    if(shield.value) draft.value.save(picks.value,shield.value)
+  }
+},{immediate:true})
+function choose(id){
+  if(props.busy||props.feed||!b.value.question||!Object.hasOwn(b.value.question.options,id))return
+  picks.value=b.value.question.type==='multi' ? picks.value.includes(id)?picks.value.filter(v=>v!==id):[...picks.value,id]:[id]
+  draft.value.save(picks.value,shield.value)
 }
-function selectShield(power) {
-  shield.value=shieldIds.value.find(id=>b.value.shields[id]===power) || null
-  shieldMenu.value.close()
-  saveDraft()
+function equip(id){shield.value=shield.value===id?null:id;draft.value.save(picks.value,shield.value)}
+function submit(){
+  if (!props.busy && !invalid.value && picks.value.length) emit('turn',{studentAnswer:b.value.question.type==='multi'?[...picks.value]:picks.value[0],shieldItemId:shield.value})
 }
-function choose(id) {
-  if (!multi.value) selected.value=[id]
-  else if (selected.value.includes(id)) selected.value=selected.value.filter(v=>v!==id)
-  else selected.value.push(id)
-  saveDraft()
+function keydown(e){
+  if(props.modal||props.busy||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing)return
+  if(e.key==='Escape'){e.preventDefault();emit(props.choosing?'back':'pause');return}
+  if(props.choosing)return
+  if(e.key==='Enter' && (!e.target.closest?.('button:focus-visible') || (picks.value.length && e.target.closest?.('.gear, .reply')))){e.preventDefault();if(props.feed)emit('next');else submit();return}
+  if(!props.feed && /^[a-z1-9]$/i.test(e.key)){
+    const key=Number(e.key)?Object.keys(b.value.question.options)[Number(e.key)-1]:e.key.toUpperCase()
+    if (Object.hasOwn(b.value.question.options,key)) {e.target.blur?.(); choose(key)}
+  }
 }
-function submit() {
-  if (!selected.value.length) return
-  send('turns',{turnIndex:b.value.turnIndex,questionId:question.value.questionId,
-    studentAnswer:multi.value?[...selected.value]:selected.value[0],shieldItemId:shield.value})
-}
-let retry=null, disposed=false
-onUnmounted(()=>{disposed=true})
-onBeforeRouteLeave(()=>!busy.value)
-async function send(op,extra={}) {
-  if (busy.value || disposed || student!==getStudentId()) return
-  busy.value=true
-  error.value=''
-  const state=b.value
-  const body={nodeId:state.nodeId,evaluationId:state.evaluationId,packId:state.packId,revision:state.revision,...extra}
-  const key=op+JSON.stringify(body)
-  if (retry?.key!==key) retry={key,id:newActionId()}
-  try {
-    const {data}=await battleAction(student,props.run,op,{...body,actionId:retry.id})
-    if (data.code!==200) { error.value=data.msg; return }
-    if (disposed || student!==getStudentId()) return
-    if (op==='dismiss') { emit('refresh'); return }
-    const next=data.data
-    if (op==='turns' && (next.evaluationId===state.evaluationId || next.lastDrillAnswer)) {
-      feedback.value=next.lastDrillAnswer || next.answers.at(-1)
-      await new Promise(resolve=>setTimeout(resolve,feedback.value.correct?680:1150))
-    }
-    draft().save([],null)
-    selected.value=[]
-    shield.value=null
-    feedback.value=null
-    retry=null
-    b.value=next
-  } catch (e) {
-    if (disposed || student!==getStudentId()) return
-    if (e.progressChanged) { emit('refresh'); return }
-    error.value=e.response?.status===409?'进度已更新，请恢复当前回合。':'未能确认提交，请恢复进度或重试。'
-  } finally { busy.value=false }
-}
+onMounted(()=>window.addEventListener('keydown',keydown))
+onBeforeUnmount(()=>window.removeEventListener('keydown',keydown))
 </script>
-<style scoped src="./battle.css"></style>

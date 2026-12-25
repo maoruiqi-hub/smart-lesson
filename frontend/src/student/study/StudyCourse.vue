@@ -47,7 +47,7 @@
           <router-link
             class="primary"
             :to="{ name: 'TaskList', params: { courseCode: course }, query: context(route) }"
-            >打开委托板</router-link
+            >查看课程任务</router-link
           >
         </article>
       </div>

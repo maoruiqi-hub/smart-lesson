@@ -52,13 +52,14 @@ export const resolveStepLocation = (step, context = {}) => {
       }
     }
     case 'task': {
-      if (!courseId) return null
+      const taskNo=step.taskNo || step.id
+      if (!courseId || !taskNo) return null
       return {
-        name: 'TaskList',
-        params: { courseCode: courseId },
+        name: 'TaskDetail',
+        params: { taskNo: String(taskNo) },
         query: clean({
           ...common,
-          taskNo: step.taskNo || step.id,
+          taskNo,
           kpId,
           stepId: step.stepId
         })
@@ -102,6 +103,7 @@ export const knowledgePointLocation = (kpId, context = {}) => {
       mode: 'drill',
       runId: context.runId,
       nodeId: context.nodeId,
+      abilityId: context.abilityId,
       from: context.from || 'ability-radar'
     })
   }

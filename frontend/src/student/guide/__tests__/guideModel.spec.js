@@ -71,8 +71,8 @@ describe('guide model', () => {
     expect(sourceLabel('rule')).toBe('规则建议')
     expect(sourceLabel('rule', 'pending')).toContain('AI 生成中')
     expect(sourceLabel('fallback')).toContain('非 AI')
-    expect(modelStatusText('mock', 'rule')).toContain('不计为 AI')
-    expect(modelStatusText('failed', 'fallback')).toContain('回退规则')
+    expect(modelStatusText('mock', 'rule')).toContain('未使用 AI')
+    expect(modelStatusText('failed', 'fallback')).toContain('根据学习记录给出建议')
   })
 
   it('focus 归一化与来源状态、成绩摘要', () => {

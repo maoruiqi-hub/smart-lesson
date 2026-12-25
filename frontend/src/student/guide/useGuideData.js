@@ -17,7 +17,10 @@ const sleep = ms => new Promise(resolve => {
 export const extractErrorMessage = (settled, fallback) => {
   if (!settled) return fallback
   if (settled.status === 'rejected') {
-    return settled.reason?.response?.data?.msg || settled.reason?.message || fallback
+    const error = settled.reason
+    if (error?.code === 'ERR_NETWORK') return '网络连接中断，请检查网络后重试。'
+    if (['ECONNABORTED', 'ETIMEDOUT'].includes(error?.code)) return '连接超时，请稍后重试。'
+    return error?.response?.data?.msg || fallback
   }
   const body = settled.value?.data
   if (body && body.code !== undefined && body.code !== 200) {
@@ -28,7 +31,7 @@ export const extractErrorMessage = (settled, fallback) => {
 
 export function useGuideData(studentNo, courseCode, options = {}) {
   const pollIntervalMs = options.pollIntervalMs ?? 800
-  const pollTimeoutMs = options.pollTimeoutMs ?? 6000
+  const pollTimeoutMs = options.pollTimeoutMs ?? 16000
   const loading = ref(false)
   const home = ref(null)
   const homeError = ref('')
@@ -61,8 +64,8 @@ export function useGuideData(studentNo, courseCode, options = {}) {
     if (!s || !c) {
       home.value = null
       latestRun.value = null
-      homeError.value = '缺少学习上下文'
-      latestRunError.value = '缺少学习上下文'
+      homeError.value = '请重新选择课程后再试'
+      latestRunError.value = '请重新选择课程后再试'
       return
     }
     const token = ++seq
@@ -89,12 +92,12 @@ export function useGuideData(studentNo, courseCode, options = {}) {
       homeError.value = ''
       refreshTimedOut.value = false
       if (home.value.focus?.modelStatus === 'pending' && home.value.focus?.recId) {
-        // 不阻塞页面：后台轮询，6 秒超时保留规则建议
+        // 不阻塞页面：后台轮询，超时保留规则建议
         pollRecommendation(home.value.focus.recId, token, home.value.version?.key)
       }
     } else {
       home.value = null
-      homeError.value = extractErrorMessage(homeRes, '学习驾驶舱数据暂不可用')
+      homeError.value = extractErrorMessage(homeRes, '暂时读不到学习进度，请刷新重试')
     }
     loading.value = false
   }
@@ -103,7 +106,7 @@ export function useGuideData(studentNo, courseCode, options = {}) {
     const { studentNo: s, courseCode: c } = context()
     if (!s || !c) {
       grades.value = null
-      gradesError.value = '缺少学习上下文'
+      gradesError.value = '请重新选择课程后再试'
       return
     }
     const token = ++gradesSeq
@@ -122,7 +125,7 @@ export function useGuideData(studentNo, courseCode, options = {}) {
     } catch (error) {
       if (disposed || token !== gradesSeq) return
       grades.value = null
-      gradesError.value = error?.response?.data?.msg || error?.message || '成绩暂未获取'
+      gradesError.value = extractErrorMessage({ status: 'rejected', reason: error }, '暂时读不到成绩，请稍后重试。')
     } finally {
       if (!disposed && token === gradesSeq) gradesLoading.value = false
     }
@@ -155,7 +158,7 @@ export function useGuideData(studentNo, courseCode, options = {}) {
           }
         }
       } catch {
-        // 轮询期间暂时失败继续等到 6 秒预算
+        // 短时断线时，在本次等待时间内继续查询
       }
     }
     if (!disposed && pollToken === pollSeq && homeToken === seq) {
@@ -176,7 +179,7 @@ export function useGuideData(studentNo, courseCode, options = {}) {
         const data = res.data.data || {}
         if (data.focus) updateFocus(data.focus)
         if (data.status === 'pending' && data.recId) {
-          // 不阻塞页面：后台轮询，6 秒超时保留规则建议
+          // 不阻塞页面：后台轮询，超时保留规则建议
           pollRecommendation(data.recId, homeToken, data.version?.key || home.value.version?.key)
         }
         return data

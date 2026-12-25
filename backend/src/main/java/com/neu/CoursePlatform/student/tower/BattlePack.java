@@ -66,15 +66,16 @@ class BattlePack {
         return new Card(q.getQuestionId(),q.getType(),q.getStem(),options,key,q.getKnowledgePointId());
     }
 
-    boolean unchanged(Card expected, String course) {
+    boolean unchanged(Card expected, String course, String student) {
         var question = questions.selectById(expected.questionId());
-        return question!=null && course.equals(question.getCourseCode()) && expected.equals(card(question));
+        return question!=null && course.equals(question.getCourseCode()) && expected.equals(card(question))
+                && studies.candidates(student,course).getOrDefault(expected.kpId(),List.of()).contains(expected.questionId());
     }
 
     void replaceInvalid(Battle battle,String student,String course,TowerPlanner.Plan plan,TowerPlanner.Room room) {
         int index=battle.answers.size();
         var old=battle.pack.get(index);
-        if (unchanged(old,course)) throw new IllegalArgumentException("当前题仍有效，请继续答题");
+        if (unchanged(old,course,student)) throw new IllegalArgumentException("当前题仍有效，请继续答题");
         var used=new HashSet<String>();
         for (var item:battle.pack) used.add(item.questionId());
         var pool=studies.candidates(student,course);

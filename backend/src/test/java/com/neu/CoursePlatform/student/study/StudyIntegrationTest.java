@@ -111,9 +111,14 @@ class StudyIntegrationTest {
                 .content(json.writeValueAsBytes(Map.of("status","returned","feedback","more"))))
                 .andExpect(jsonPath("$.code").value(200));
         assertEquals("returned",tasks.detail("7701","502").path("state").asText());
+        assertEquals("text",tasks.detail("7701","502").at("/records/0/content").asText());
+        assertTrue(tasks.list("7701","1",java.util.Set.of()).findValues("content").isEmpty());
+        assertThrows(StudySupport.Problem.class, () -> tasks.detail("7702","502"));
         mvc.perform(multipart(url).param("content","text2").param("submissionKey","next").session(session))
                 .andExpect(jsonPath("$.code").value(200));
         assertEquals("submitted",tasks.detail("7701","502").path("state").asText());
+        assertEquals("text2",tasks.detail("7701","502").at("/records/0/content").asText());
+        assertEquals("text",tasks.detail("7701","502").at("/records/1/content").asText());
         teacherUpdate("update task_submission set status='graded',score=0 where task_no='502' and attempt_number=2");
         assertEquals(0,tasks.detail("7701","502").at("/records/0/score").asInt(-1));
         teacherUpdate("update learning_task set max_attempts=2 where task_no='502'");
@@ -199,6 +204,11 @@ class StudyIntegrationTest {
         String id=packet.get("drillId").asText();
         var record=drills.submit("7701",id,data);
         assertEquals(2,record.get("correctCount").asInt());
+        assertEquals("2",record.at("/results/2/solution").asText());
+        assertEquals("0",record.at("/results/2/studentAnswer").asText());
+        assertEquals(packet.at("/questions/2/stem"), record.at("/results/2/stem"));
+        assertFalse(packet.at("/questions/2").has("solution"));
+        assertEquals(record,drills.start("7701",start));
         assertEquals("N4",record.path("nodeId").asText());
         assertEquals("R7",record.path("runId").asText());
         assertEquals(record,drills.submit("7701",id,data));

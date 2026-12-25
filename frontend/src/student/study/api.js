@@ -15,9 +15,73 @@ export async function unwrap(request) {
     throw e
   }
 }
-export const snapshot = (courseCode) => unwrap(api.get(url + '/study', { params: { courseCode } }))
-export const taskList = (courseCode) => unwrap(api.get(url + '/study/tasks', { params: { courseCode } }))
-export const taskDetail = (no) => unwrap(api.get(url + '/study/tasks/' + part(no)))
+// Older servers and interrupted aggregates can omit entire collections. Check
+// required identifiers before rendering links and keep optional sections usable.
+const list = (value) => (Array.isArray(value) ? value.filter((row) => row != null) : [])
+const ids = (value) => list(value).map(String)
+function requireRows(value, key) {
+  if (!Array.isArray(value) || value.some((row) => key && (row?.[key] == null || row[key] === '')))
+    throw new Error('课程资料暂时不完整，请稍后重新加载。')
+  return list(value)
+}
+function taskRow(task) {
+  return { ...task, taskNo: String(task.taskNo), records: list(task.records), kpIds: ids(task.kpIds) }
+}
+export function readMap(data) {
+  const nodes = requireRows(data?.nodes, 'kpId').map((node) => ({
+    ...node,
+    kpId: String(node.kpId),
+    name: String(node.name || '未命名知识点'),
+    state: Object.hasOwn(states, node.state) ? node.state : 'unknown',
+  }))
+  const edges = list(data.edges).map((edge) => ({
+    ...edge,
+    from: String(edge.from),
+    to: String(edge.to),
+  }))
+  return { nodes, edges }
+}
+export async function snapshot(courseCode) {
+  const data = await unwrap(api.get(url + '/study', { params: { courseCode } }))
+  if (data?.courseCode != null && String(data.courseCode) !== String(courseCode))
+    throw new Error('课程已经切换，请回营地重新选择。')
+  const unavailable = list(data?.unavailable)
+  const collection = (field, key) => {
+    if (Array.isArray(data?.[field])) return requireRows(data[field], key)
+    if (!unavailable.includes(field)) unavailable.push(field)
+    return []
+  }
+  const map = unavailable.includes('graph') ? { nodes: [], edges: [] } : readMap(data)
+  return {
+    ...data,
+    ...map,
+    unavailable,
+    tasks: collection('tasks', 'taskNo').map(taskRow),
+    resources: collection('resources', 'id').map((item) => ({
+      ...item,
+      id: String(item.id),
+      kpIds: ids(item.kpIds),
+      segments: list(item.segments).map(seg => ({...seg, kpId: String(seg.kpId ?? '')})),
+    })),
+    behavior: list(data.behavior),
+  }
+}
+export async function taskList(courseCode) {
+  const tasks = await unwrap(api.get(url + '/study/tasks', { params: { courseCode } }))
+  return requireRows(tasks, 'taskNo').map(taskRow)
+}
+export function attachmentLink(path) {
+  if (typeof path !== 'string' || !/^HomeworkUpload\/[^/\\]+$/.test(path)) return ''
+  const file = path.slice('HomeworkUpload/'.length)
+  return file === '.' || file === '..' ? '' : '/practical-training/HomeworkUpload/' + encodeURIComponent(file)
+}
+export function attachmentName(path) {
+  return attachmentLink(path) ? path.split('/').pop().replace(/^[\da-f-]{36}_/i, '') : ''
+}
+export async function taskDetail(no) {
+  const task = await unwrap(api.get(url + '/study/tasks/' + part(no)))
+  return taskRow(requireRows([task], 'taskNo')[0])
+}
 export const quizPaper = (no) => unwrap(api.get(url + '/study/tasks/' + part(no) + '/questions'))
 export const practiceErrors = (courseCode) =>
   unwrap(api.get(url + '/study/mistakes', { params: { courseCode } }))
@@ -35,7 +99,8 @@ export const latestRun = (course) =>
 export const uid = () =>
   globalThis.crypto?.randomUUID?.() ||
   Array.from(globalThis.crypto.getRandomValues(new Uint32Array(4))).join('-')
-export const draftKey = (no, kind = 'work') => JSON.stringify(['study', getStudentId(), kind, String(no)])
+export const draftKey = (no, kind = 'work', course = getCourseId()) =>
+  JSON.stringify(['study', getStudentId(), String(course || ''), kind, String(no)])
 export const stored = (key) => {
   try {
     return JSON.parse(sessionStorage.getItem(key) || 'null')
@@ -54,31 +119,40 @@ export async function sendWork(fd) {
   const previous = stored(key)
   const receipt = (submissionKey) =>
     unwrap(api.get(url + '/study/tasks/' + part(no) + '/receipt', { params: { submissionKey } }))
-  if (previous && (await receipt(previous.id))) {
+  const alreadySaved = previous && await receipt(previous.id)
+  if (alreadySaved) {
     if (previous.body !== body) {
       sessionStorage.removeItem(key)
       throw new Error('上次提交已成功，当前修改仍在草稿中。确认需要再交后请重新提交。')
     }
     sessionStorage.removeItem(key)
-    return
+    return alreadySaved
   }
   const id = previous?.body === body ? previous.id : uid()
   sessionStorage.setItem(key, JSON.stringify({ id, body }))
   fd.set('submissionKey', id)
+  let submittedId
   try {
-    await unwrap(submitTask(fd))
+    submittedId = await unwrap(submitTask(fd))
   } catch (e) {
-    if (typeof e.code === 'number' || !(await receipt(id).catch(() => null))) throw e
+    if (typeof e.code === 'number') throw e
+    submittedId = await receipt(id).catch(() => null)
+    if (!submittedId) throw e
   }
   if (student === getStudentId()) sessionStorage.removeItem(key)
+  return submittedId
 }
 
-const sources = ['home', 'map', 'graph', 'tasks', 'resources', 'report', 'mistakes']
+const sources = ['progress', 'grades', 'ability-radar', 'home', 'map', 'graph', 'tasks', 'resources', 'report', 'mistakes']
 export function context(route, extra = {}) {
   const q = route.query || {}
   const courseId = route.params?.code || route.params?.courseCode || getCourseId(route)
   const out = { courseId, kpId: q.kpId, recId: q.recId, from: sources.includes(q.from) ? q.from : 'graph' }
   if (q.reportId) out.reportId = q.reportId
+  if (typeof q.filter === 'string' && Object.hasOwn(states, q.filter)) out.filter = q.filter
+  if (out.from === 'ability-radar' && typeof q.abilityId === 'string') out.abilityId = q.abilityId
+  if (out.from === 'grades' && typeof q.gradeTaskNo === 'string') out.gradeTaskNo = q.gradeTaskNo
+  if (['todo','all','pending','returned','submitted','graded','completed'].includes(q.state)) out.state=q.state
   if (q.runId && q.nodeId) Object.assign(out, { runId: q.runId, nodeId: q.nodeId })
   return Object.fromEntries(
     Object.entries({ ...out, ...extra }).filter(([, v]) => typeof v === 'string' && v.length > 0)
@@ -94,16 +168,17 @@ export const pointLink = (route, kpId, practice = false) => ({
   params: { knowledgePointId: kpId },
   query: context(route, { kpId, mode: practice ? 'drill' : undefined }),
 })
-export const taskLink = (route, taskNo) => ({
+export const taskLink = (route, taskNo, state = route.query?.state) => ({
   name: 'TaskDetail',
   params: { taskNo },
-  query: context(route, { from: 'tasks' }),
+  query: context(route, { from: 'tasks', state }),
 })
-export function materialLink(route, item, kpId, resume = false) {
+export function materialLink(route, item, kpId, resume = false, taskNo) {
   const seg = item.segments?.find((x) => x.kpId === kpId)
   const seek = resume ? item.lastSec : seg?.startSec
   const query = context(route, {
     kpId: kpId || (item.kpIds?.length === 1 ? item.kpIds[0] : undefined),
+    taskNo: taskNo != null ? String(taskNo) : undefined,
     startSec: seek != null ? String(seek) : undefined,
     endSec: !resume && seg ? String(seg.endSec) : undefined,
   })

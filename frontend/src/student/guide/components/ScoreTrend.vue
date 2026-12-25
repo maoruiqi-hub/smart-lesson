@@ -2,37 +2,28 @@
   <section class="score-trend" data-testid="score-trend">
     <header>
       <div>
-        <p class="kicker">SCORE TREND</p>
         <h3>成绩趋势</h3>
       </div>
-      <span class="caption">最近 7 条已发布有效成绩</span>
+      <span class="caption">{{ series.points.length ? '点一次成绩，查看评语' : '近七次测验与作业' }}</span>
     </header>
     <div v-if="series.points.length" class="trend-body">
       <div v-show="series.hasLine" ref="chartRef" class="trend-chart" aria-label="成绩趋势折线图"></div>
-      <div v-if="!series.hasLine" class="single-point">
+      <div v-if="!series.hasLine && series.points.length === 1" class="single-point">
         <strong>{{ series.points[0].taskName }}</strong>
         <span>{{ series.points[0].scorePct === null ? '缺少满分，不计算百分比' : `${series.points[0].scorePct}%` }}</span>
-        <small>只有 1 条有效成绩，不生成虚假折线</small>
+        <small>再有一次成绩就能看到变化了。</small>
       </div>
       <ul class="trend-points">
         <li v-for="point in series.points" :key="point.key">
-          <span class="point-name">{{ point.taskName }}</span>
+          <button class="point-name" type="button" :disabled="!point.taskNo" @click="emit('select',point.taskNo)">{{ point.taskName }} ›</button>
           <b :class="{ pending: point.scorePct === null }">
             {{ point.scorePct === null ? '无百分比' : `${point.scorePct}%` }}
           </b>
           <small>{{ point.score ?? '—' }}<template v-if="point.maxScore !== null">/{{ point.maxScore }}</template> · {{ point.gradedAt ? point.gradedAt.slice(0, 10) : '时间未知' }}</small>
         </li>
       </ul>
-      <el-collapse v-if="feedbackPoints.length" class="feedback-collapse">
-        <el-collapse-item title="展开成绩反馈" name="feedback">
-          <article v-for="point in feedbackPoints" :key="`fb-${point.key}`" class="feedback-item">
-            <strong>{{ point.taskName }}</strong>
-            <p>{{ point.feedback }}</p>
-          </article>
-        </el-collapse-item>
-      </el-collapse>
     </div>
-    <el-empty v-else :image-size="64" description="暂无已发布成绩，待批改成绩不会显示为 0 分" />
+    <el-empty v-else :image-size="64" description="暂无已发布成绩" />
   </section>
 </template>
 
@@ -49,7 +40,7 @@ const chartRef = ref(null)
 let chart = null
 let resizeObserver = null
 const series = computed(() => buildTrendSeries(props.trend))
-const feedbackPoints = computed(() => series.value.points.filter(p => p.feedback))
+const emit = defineEmits(['select'])
 
 const renderChart = async () => {
   await nextTick()
@@ -58,18 +49,25 @@ const renderChart = async () => {
     destroyChart()
     return
   }
-  if (!chart) chart = echarts.init(chartRef.value)
+  if (!chart) {
+    chart = echarts.init(chartRef.value)
+    chart.on?.('click', e => {
+      const point = series.value.points[e.dataIndex]
+      if (e.componentType === 'series' && point?.taskNo) emit('select', point.taskNo)
+    })
+  }
   const points = series.value.points
   chart.setOption({
     color: ['#e8b85b'],
     grid: { left: 36, right: 18, top: 20, bottom: 30 },
     tooltip: {
       trigger: 'axis',
+      renderMode: 'richText',
       formatter: params => {
         const item = params?.[0]
         if (!item) return ''
         const point = points[item.dataIndex]
-        return `${point?.taskName || ''}<br/>${item.value === null || item.value === undefined ? '无百分比' : `${item.value}%`}`
+        return `${point?.taskName || ''}\n${item.value === null || item.value === undefined ? '无百分比' : `${item.value}%`}`
       }
     },
     xAxis: {
@@ -92,7 +90,7 @@ const renderChart = async () => {
       connectNulls: false,
       smooth: false,
       symbol: 'circle',
-      symbolSize: 8,
+      symbolSize: 12,
       lineStyle: { width: 3, color: '#e8b85b' },
       itemStyle: { color: '#ffda85', borderColor: '#3a2116', borderWidth: 2 }
     }]
@@ -149,13 +147,10 @@ h3 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: 21px; }
 .single-point strong { color: #ffda85; }
 .single-point small { color: #cdb58e; }
 .trend-points { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; }
-.trend-points li { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid rgba(232, 184, 91, .18); border-radius: 999px; background: rgba(255, 255, 255, .04); color: #f5dfb8; font-size: 12px; }
+.point-name {font:inherit;color:#f4ddb3;background:none;border:none;padding:0;cursor:pointer;overflow-wrap:anywhere}
+.point-name:hover {text-decoration:underline}
+.trend-points li { min-width:0;flex-wrap:wrap;display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid rgba(232, 184, 91, .18); border-radius: 999px; background: rgba(255, 255, 255, .04); color: #f5dfb8; font-size: 12px; }
 .trend-points b { color: #ffda85; }
 .trend-points b.pending { color: #cdb58e; font-weight: 500; }
 .trend-points small { color: #bda883; }
-.feedback-collapse { margin-top: 12px; }
-.feedback-item { padding: 8px 0; color: #f5dfb8; }
-.feedback-item p { margin: 4px 0 0; color: #d6c19d; line-height: 1.6; }
-:deep(.el-collapse) { border: none; background: transparent; }
-:deep(.el-collapse-item__header), :deep(.el-collapse-item__wrap) { background: transparent; color: #f5dfb8; border-color: rgba(232, 184, 91, .2); }
 </style>

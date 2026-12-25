@@ -34,31 +34,48 @@ public class GuideStudyReader {
     public ReadResult read(String studentNo, String courseCode) {
         BiFunction<String, String, JsonNode> fn = provider == null ? null : provider.getIfAvailable();
         if (fn == null) {
-            return ReadResult.unavailable("学习证据快照服务暂未接入");
+            return ReadResult.unavailable("暂未读到学习记录，请稍后重试。");
         }
         try {
             JsonNode node = fn.apply(studentNo, courseCode);
             if (node == null || node.isNull() || node.isMissingNode()) {
-                return ReadResult.unavailable("暂未获取到学习证据快照");
+                return ReadResult.unavailable("暂未读到学习记录，请稍后重试。");
+            }
+            if (!matchesCourse(node, courseCode) || node.has("code") && node.path("code").asInt() != 200) {
+                return ReadResult.unavailable("暂未读到本课的学习记录，请稍后重试。");
             }
             if (node.has("data") && node.get("data").isObject() && !node.has("nodes")) {
                 node = node.get("data");
+            }
+            if (!matchesCourse(node, courseCode) || !node.path("nodes").isArray()) {
+                return ReadResult.unavailable("暂未读到本课的学习记录，请稍后重试。");
             }
             ObjectMapper mapper = objectMapper.copy()
                     .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
             GuideModels.StudySnapshot snapshot = mapper.treeToValue(node, GuideModels.StudySnapshot.class);
             if (snapshot == null) {
-                return ReadResult.unavailable("学习证据快照为空");
+                return ReadResult.unavailable("暂未读到学习记录，请稍后重试。");
             }
             if (snapshot.courseCode() == null || snapshot.courseCode().isBlank()) {
                 snapshot = new GuideModels.StudySnapshot(courseCode, snapshot.graphVersion(), snapshot.evidenceVersion(),
                         snapshot.nodes(), snapshot.edges(), snapshot.abilities(), snapshot.resources(),
                         snapshot.tasks(), snapshot.behavior(), snapshot.recentDrills());
             }
+            // A missing graph is not an empty course. Keep the independently loaded task list.
+            for (JsonNode failure : node.path("unavailable")) {
+                if ("graph".equals(failure.asText())) {
+                    return new ReadResult(node.path("tasks").isArray() ? snapshot : null, false,
+                            "暂时无法加载知识地图，请稍后重试。");
+                }
+            }
             return new ReadResult(snapshot, true, null);
         } catch (Exception e) {
-            return ReadResult.unavailable("学习证据快照解析失败：" + (e.getMessage() == null
-                    ? e.getClass().getSimpleName() : e.getMessage()));
+            return ReadResult.unavailable("暂未读到学习记录，请稍后重试。");
         }
+    }
+
+    private boolean matchesCourse(JsonNode node, String courseCode) {
+        String actual = node.path("courseCode").asText("");
+        return actual.isBlank() || actual.equals(courseCode);
     }
 }

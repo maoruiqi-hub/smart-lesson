@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 
 const mockChart = vi.hoisted(() => ({
+  on: vi.fn(),
   setOption: vi.fn(),
   resize: vi.fn(),
   dispose: vi.fn()
@@ -35,6 +36,9 @@ describe('ScoreTrend', () => {
     expect(mockInit).toHaveBeenCalledTimes(1)
     const option = mockChart.setOption.mock.calls[0][0]
     expect(option.series[0].data).toEqual([80, 40])
+    mockChart.on.mock.calls[0][1]({componentType:'series', dataIndex:1})
+    await wrapper.find('.point-name').trigger('click')
+    expect(wrapper.emitted('select')).toEqual([['502'],['501']])
     wrapper.unmount()
     expect(mockChart.dispose).toHaveBeenCalled()
   })
@@ -43,7 +47,7 @@ describe('ScoreTrend', () => {
     const wrapper = mountTrend([{ taskNo: '501', taskName: '索引练习', score: 16, maxScore: 20 }])
     await flushPromises()
     expect(mockInit).not.toHaveBeenCalled()
-    expect(wrapper.text()).toContain('不生成虚假折线')
+    expect(wrapper.text()).toContain('再有一次成绩')
   })
 
   it('缺少满分不显示 0 百分比；空数据展示空态', async () => {

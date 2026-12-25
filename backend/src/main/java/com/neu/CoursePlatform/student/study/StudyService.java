@@ -55,7 +55,7 @@ class StudyService {
                 select e.source_type,e.source_id,e.knowledge_point_id,e.question_id,q.stem,e.answered_at,e.answer_content
                 from learning_answer_evidence e left join question q on q.question_id=e.question_id and q.course_code=e.course_code
                 where e.student_no=? and e.course_code=? and e.correct=false
-                and e.source_type in ('study_drill','diagnosis_room','battle_room','elite_room','boss_room')
+                and e.source_type in ('study_drill','tower','tower_drill','tower_review','diagnosis_room','battle_room','elite_room','boss_room')
                 order by e.answered_at desc
                 """,rs->{
             rows.addObject().put("sourceType",rs.getString(1)).put("eventId",rs.getString(2))

@@ -1,13 +1,22 @@
 <template>
   <StudyShell :title="title || '学习材料'" :course="course" :point="kp" :error="error" @retry="load">
+    <template #summary>
+      <router-link v-if="originTask" :to="taskLink(local, originTask.taskNo)">← 返回任务「{{ originTask.taskName || '任务详情' }}」</router-link>
+      <span v-else-if="route.query.recId && point" class="muted">学习建议　›　{{ point.name }}</span>
+    </template>
     <div class="st-stack">
+      <p v-if="type==='video' && mediaLength && endRequested && !range" class="st-alert">推荐时间与当前视频不符，已从头打开整课。</p>
       <p v-if="warning" class="st-alert" role="status">{{ warning }}</p>
       <div v-if="loading">正在打开材料…</div>
-      <div v-else-if="src" class="st-grid">
+      <div v-else-if="src" class="st-grid player-layout">
         <article class="st-panel st-stack">
-          <div v-if="range && !mediaFailed" class="st-row">
+          <div v-if="range && !mediaFailed" class="st-row clip-actions">
             <span class="st-tag learning">推荐片段 {{ time(start) }} – {{ time(end) }}</span>
-            <button @click="jump">重新看这段</button>
+            <button @click="jump">{{ reached ? '重看本段' : '从片段开头播放' }}</button>
+            <button v-if="reached && video && !video.ended" class="secondary" @click="playVideo">继续整课</button>
+            <router-link v-if="practiceHere" :to="pointLink(local, kp, true)" class="primary">
+              <Icon name="sword" />去练三题
+            </router-link>
           </div>
           <video
             v-if="type === 'video' && !mediaFailed"
@@ -46,7 +55,7 @@
                   width: (100 * (end - start)) / lengthSec + '%',
                 }"
                 aria-label="跳到推荐区间"
-                @click="jump"
+                @click="seek(start)"
               />
               <i :style="{ left: Math.min(100, (current * 100) / lengthSec) + '%' }" />
             </div>
@@ -56,11 +65,6 @@
             </div>
           </div>
           <div class="st-row spread">
-            <small v-if="type === 'video'"
-              >已覆盖 {{ Math.floor(unique) }} 秒{{
-                duration ? ' / ' + Math.ceil(duration) + ' 秒' : ''
-              }}</small
-            >
             <a v-if="!mediaFailed" :href="fileUrl" target="_blank" rel="noopener" @click="download">下载原文件</a>
             <a
               v-if="!['video', 'text', 'pdf', 'img', 'image'].includes(type)"
@@ -77,15 +81,15 @@
             <h3><Icon name="compass" />学习进度</h3>
             <div v-if="type === 'video'" class="st-stack">
               <div class="st-row spread">
-                <span>有效覆盖</span
+                <span>已观看 {{ Math.round(unique) }} 秒<span v-if="duration"> / {{ Math.ceil(duration) }} 秒</span></span
                 ><strong>{{
-                  duration ? progress(unique, duration) + '%' : Math.floor(unique) + ' 秒'
+                  duration ? progress(unique, duration) + '%' : ''
                 }}</strong>
               </div>
               <div v-if="duration" class="meter">
                 <i :style="{ width: progress(unique, duration) + '%' }" />
               </div>
-              <small>跳过的部分不计入进度，重复观看只计算一次覆盖。</small>
+              <small>跳过的部分不计时，重复观看只算一次。</small>
               <div v-if="replays.length" class="st-line">
                 <h3><Icon name="clock" />近七天回看</h3>
                 <button
@@ -102,9 +106,7 @@
               <router-link :to="taskLink(local, t.taskNo)">{{ t.taskName || t.taskType }}</router-link>
               <span v-if="t.state === 'completed'" class="st-tag completed">已完成</span>
               <small v-else-if="t.videoRatio">{{
-                duration
-                  ? '有效覆盖 ' + Math.round(t.videoRatio * 100) + '% 自动完成'
-                  : '缺少已核验视频时长，暂不自动完成'
+                coverageHint(t.videoRatio, duration, unique)
               }}</small>
               <button class="primary" v-else-if="opened" @click="finish">完成阅读</button>
               <small v-else>请先打开文档</small>
@@ -113,15 +115,12 @@
           <div class="st-panel st-stack" v-if="kp">
             <h3><Icon name="flag" />{{ point?.name || '关联知识点' }}</h3>
             <p v-if="point?.description">{{ point.description }}</p>
-            <strong v-if="reached">已到片段末尾</strong>
-            <router-link v-if="point?.canDrill" :to="pointLink(local, kp, true)" class="primary"
+            <strong v-if="reached">{{ range && !video?.ended ? '已到推荐片段末尾' : '视频已结束' }}</strong>
+            <router-link v-if="point?.canDrill && !practiceHere" :to="pointLink(local, kp, true)" class="primary"
               ><Icon name="sword" />去练三题</router-link
             >
-            <small v-else-if="point">目前练习题不足三道，可以继续复习材料。</small>
-            <button v-if="reached && video && !video.ended" class="secondary" @click="video.play()">
-              继续观看
-            </button>
-            <router-link :to="graphLink(local, kp)">← 返回知识地图</router-link>
+            <small v-else-if="point && !point.canDrill">目前练习题不足三道，可以继续复习材料。</small>
+            <router-link :to="graphLink(local, kp)">← 查看知识地图</router-link>
           </div>
         </aside>
       </div>
@@ -134,7 +133,7 @@ import { useRoute } from 'vue-router'
 import { getCourseResourcePreview, getLessonDetail, recordCourseResourceView } from '../../api'
 import { snapshot, unwrap, context, taskLink, pointLink, graphLink } from './api'
 import { useStudyPlayback } from './useStudyPlayback'
-import { timeLabel as time, segmentText, progress } from './presentation'
+import { timeLabel as time, segmentText, progress, coverageHint } from './presentation'
 import Icon from './TrailIcon.vue'
 import StudyShell from './StudyShell.vue'
 const route = useRoute(),
@@ -152,6 +151,7 @@ const bound = ref([]),
   unique = ref(0),
   duration = ref(0),
   kp = ref(route.query.kpId)
+const originTask = computed(() => bound.value.find(t => String(t.taskNo) === route.query.taskNo))
 const start = Number(route.query.startSec),
   end = Number(route.query.endSec)
 const current = ref(0),
@@ -161,13 +161,21 @@ const current = ref(0),
 const lengthSec = computed(() =>
   Number.isFinite(mediaLength.value) && mediaLength.value > 0 ? mediaLength.value : duration.value
 )
+const endRequested = route.query.endSec != null
 const range = computed(
   () => type.value === 'video' && start >= 0 && end > start && (!lengthSec.value || end <= lengthSec.value)
 )
 const seek = (sec) => {
   if (video.value && sec >= 0 && sec < video.value.duration) video.value.currentTime = sec
 }
-const jump = () => seek(start)
+async function playVideo() {
+  try { await video.value?.play() }
+  catch { warning.value = '请点击播放器中的播放按钮继续。' }
+}
+function jump() {
+  seek(start)
+  if (video.value?.paused) playVideo()
+}
 function collectWindows(data) {
   replays.value = (data.behavior || []).filter((w) => w.id === id && w.kind === kind && w.replays > 0)
 }
@@ -186,10 +194,11 @@ const { video, handlers, warning, reached, opened, open, finish, download } = us
         if (result.completed.includes(t.taskNo)) t.state = 'completed'
       })
     else if (event === 'finish_reading' && !bound.value.some((t) => t.state === 'completed'))
-      warning.value = '阅读已记录，未找到可完成的有效分配。'
+      warning.value = '已记下阅读进度，暂时没有关联的阅读任务。'
   },
 })
 const mediaFailed = ref(false)
+const practiceHere = computed(() => range.value && reached.value && !mediaFailed.value && point.value?.canDrill)
 let started = 0
 const path = (url) => (url ? '/practical-training/' + url.replace(/^\/+/, '') : '')
 async function load() {
@@ -254,6 +263,20 @@ iframe {
 video {
   background: #152624;
   aspect-ratio: 16/9;
+}
+.clip-actions { min-height: 42px; }
+.clip-actions .primary { margin-left: auto; }
+@media (min-width: 941px) {
+  video { max-height: max(220px, calc(100dvh - 335px)); }
+}
+@media (min-width: 941px) and (max-height: 820px) {
+  .player-layout .st-panel { padding: 16px 18px; }
+  .player-layout .st-stack { gap: 11px; }
+  .player-layout .st-line { padding-top: 10px; }
+}
+@media (max-width: 620px) {
+  .clip-actions .st-tag { flex-basis: 100%; }
+  .clip-actions .primary, .clip-actions .secondary { padding-inline: 9px; font-size: 14px; }
 }
 .time-rail {
   margin: 6px 0 11px;

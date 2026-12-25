@@ -3,6 +3,8 @@ CREATE TABLE IF NOT EXISTS t62_study_material (
   course_code VARCHAR(128) NOT NULL, kind VARCHAR(12) NOT NULL, resource_id VARCHAR(128) NOT NULL,
   duration_sec DOUBLE PRECISION, segments TEXT, PRIMARY KEY(course_code,kind,resource_id)
 );
+-- Optional shared media identity. Progress and task bindings still belong to each source.
+ALTER TABLE t62_study_material ADD COLUMN IF NOT EXISTS content_key VARCHAR(128);
 CREATE TABLE IF NOT EXISTS t62_study_binding (
   course_code VARCHAR(128) NOT NULL, task_no VARCHAR(128) NOT NULL,
   kind VARCHAR(12) NOT NULL, resource_id VARCHAR(128) NOT NULL,

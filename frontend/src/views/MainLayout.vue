@@ -1,7 +1,7 @@
 <template>
   <main v-if="isStudent" :class="['student-page-shell', `student-${visualMode}-shell`]">
     <CampHome v-if="route.name==='DataCenter' && !route.query.tab" :key="route.fullPath"/>
-    <router-view v-else :key="route.fullPath" />
+    <router-view v-else :key="route.name === 'KnowledgeGraph' ? `graph-${courseId}` : route.fullPath" />
     <CampDock v-if="courseId && route.name==='DataCenter' && route.query.tab" pinned/>
   </main>
 

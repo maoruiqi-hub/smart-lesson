@@ -121,10 +121,8 @@ public class GuideEvidenceAssembler {
                     }
                 }
                 r = 0.0;
+                // StudyEvents already aggregates these records over the last seven days.
                 for (GuideModels.StudyBehavior b : kpBehaviors) {
-                    if (!GuideSupport.withinDays(null, asOf, 7)) {
-                        continue;
-                    }
                     double val = replayFactor(b);
                     if (val > r) {
                         r = val;
@@ -157,7 +155,8 @@ public class GuideEvidenceAssembler {
             List<String> evidenceIds = new ArrayList<>();
             GuideModels.GradeRecord gradeEv = latestGradeEv.get(kpId);
             if (g != null) {
-                evidenceIds.add(gradeEv != null && gradeEv.submissionId() != null
+                if ("answer_evidence".equals(scoreRec.basis())) evidenceIds.add("practice:" + kpId);
+                else evidenceIds.add(gradeEv != null && gradeEv.submissionId() != null
                         ? "grade:" + gradeEv.submissionId() : "grade:kp:" + kpId);
             }
             for (GuideModels.StudyTask task : backlogTasks) {
@@ -179,7 +178,8 @@ public class GuideEvidenceAssembler {
             out.add(new GuideModels.KpEvidence(kpId, name, node.mastery(), node.importance(),
                     Boolean.TRUE.equals(node.canDrill()), g, m, t, r, scorePct, sampleCount, priority,
                     List.copyOf(evidenceIds), state, behaviorCaptured, List.copyOf(kpTasks),
-                    List.copyOf(kpBehaviors), backlogCount, denominator, countReplays(kpBehaviors)));
+                    List.copyOf(kpBehaviors), backlogCount, denominator, countReplays(kpBehaviors),
+                    scoreRec == null ? null : scoreRec.basis()));
         }
         return out;
     }

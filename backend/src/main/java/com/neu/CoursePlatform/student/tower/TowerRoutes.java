@@ -33,16 +33,14 @@ public class TowerRoutes {
     // Replaying a failed route keeps its first room even if learning changed mastery.
     // Node IDs are global primary keys, so remap all references together.
     private TowerPlanner.Plan resetPlan(String raw) {
-        TowerPlanner.Plan old;
-        try { old=json.readValue(raw,TowerPlanner.Plan.class); }
-        catch (JsonProcessingException e) { throw new ResponseStatusException(CONFLICT,"旧路线不可读取"); }
+        TowerPlanner.Plan old=plan(raw);
         var ids=new HashMap<String,String>();
         old.nodes().forEach(n -> ids.put(n.nodeId(),UUID.randomUUID().toString()));
         var rooms=old.nodes().stream().map(n -> new TowerPlanner.Room(ids.get(n.nodeId()),n.kpId(),
                 n.kpName(),n.roomType(),n.row(),n.col(),n.requires().stream().map(ids::get).toList(),
                 n.optional(),ids.get(n.boundEliteId()),n.reason(),n.mastery(),n.total(),n.enemyHp())).toList();
         return new TowerPlanner.Plan(old.graphVersion(),old.rulesVersion(),old.focusKpId(),
-                rooms,old.remaining(),old.warnings());
+                rooms,old.remaining(),old.warnings(),old.section(),old.remainingIds());
     }
 
     void start(String student, String course, String focus) {
@@ -67,7 +65,10 @@ public class TowerRoutes {
             insert into student_tower_run(run_id,student_no,course_code,version,status,route_source,current_node_id,ai_snapshot_json)
             values (?,?,?,?,'active','t62',?,?)
             """,run,student,course,version,first.nodeId(),encode(plan));
-        int index = 0;
+        insertNodes(run,plan,0);
+    }
+
+    private void insertNodes(String run,TowerPlanner.Plan plan,int index) {
         for (var n : plan.nodes()) {
             db.update("""
                 insert into student_tower_node(node_id,run_id,node_order,row_no,col_no,room_type,status,knowledge_point_id)
@@ -77,13 +78,67 @@ public class TowerRoutes {
         }
     }
 
+    TowerPlanner.Plan plan(String raw) {
+        try {
+            var root=json.readTree(raw);
+            var route=root.has("plan") ? root.get("plan") : root;
+            if (!route.path("nodes").isArray()) throw new ResponseStatusException(CONFLICT,"旧路线缺少关卡记录");
+            var plan=json.treeToValue(route,TowerPlanner.Plan.class);
+            if (plan.nodes().isEmpty()) throw new ResponseStatusException(CONFLICT,"旧路线缺少关卡记录");
+            int section=root.path("game").path("section").asInt(plan.section());
+            return section==plan.section()?plan:new TowerPlanner.Plan(plan.graphVersion(),plan.rulesVersion(),
+                    plan.focusKpId(),plan.nodes(),plan.remaining(),plan.warnings(),section,plan.remainingIds());
+        } catch (JsonProcessingException | IllegalArgumentException e) {
+            throw new ResponseStatusException(CONFLICT,"路线暂时无法读取，原进度已保留");
+        }
+    }
+
+    String next(String run,TowerPlanner.Plan plan,String fallback) {
+        var states=new HashMap<String,String>();
+        db.query("select node_id,status from student_tower_node where run_id=?",
+                (org.springframework.jdbc.core.RowCallbackHandler) r -> states.put(r.getString(1),r.getString(2)),run);
+        return plan.nodes().stream().filter(n->!n.optional() && !"elite".equals(n.roomType()))
+                .filter(n->Set.of("locked","failed","available").contains(states.getOrDefault(n.nodeId(),"")))
+                .filter(n->n.requires().stream().allMatch(id->"cleared".equals(states.get(id))))
+                .min(Comparator.comparing(n->!"failed".equals(states.get(n.nodeId()))))
+                .map(TowerPlanner.Room::nodeId).orElse(fallback);
+    }
+
+    // Called once under the same run lock as the acknowledgement of the chapter boss.
+    String advance(String student,String course,String run,TowerPlanner.Plan old) {
+        var study=studies.read(student,course);
+        Set<String> completed=new HashSet<>(db.queryForList("select knowledge_point_id from student_tower_node where run_id=? and status='cleared'",String.class,run));
+        var pending=study.points().stream().filter(p->!completed.contains(p.id()))
+                .filter(p->old.remainingIds().isEmpty() ? old.remaining().contains(p.name()) : old.remainingIds().contains(p.id())).toList();
+        var part=new TowerPlanner().build(new TowerStudyReader.Study(study.version(),pending,study.links()),
+                studies.counts(student,course),null);
+        if (part.nodes().isEmpty()) {
+            db.update("update student_tower_run set status='completed' where run_id=?",run);
+            return old.nodes().get(old.nodes().size()-1).nodeId();
+        }
+        var plan=new TowerPlanner.Plan(part.graphVersion(),part.rulesVersion(),part.focusKpId(),part.nodes(),
+                part.remaining(),part.warnings(),old.section()+1,part.remainingIds());
+        int offset=db.queryForObject("select coalesce(max(node_order),0) from student_tower_node where run_id=?",Integer.class,run);
+        insertNodes(run,plan,offset);
+        db.update("update student_tower_run set ai_snapshot_json=? where run_id=?",encode(plan),run);
+        return plan.nodes().get(0).nodeId();
+    }
+
     Map<String,Object> snapshot(String run, String raw) {
-        TowerPlanner.Plan plan;
-        try { plan = json.readValue(raw,TowerPlanner.Plan.class); }
-        catch (JsonProcessingException e) { throw new ResponseStatusException(CONFLICT,"路线快照不可用"); }
+        TowerPlanner.Plan plan=plan(raw);
         Map<String,String> states = new HashMap<>();
         db.query("select node_id,status from student_tower_node where run_id=?",
                 (org.springframework.jdbc.core.RowCallbackHandler) r -> states.put(r.getString(1),r.getString(2)),run);
+        // Older saves marked the event cleared at the start of combat. Until the
+        // associated elite is beaten, the new entry point is the original event.
+        if (raw.contains("\"game\"")) {
+            for (var n:plan.nodes()) {
+                if (n.boundEliteId()!=null && "cleared".equals(states.get(n.nodeId()))
+                        && !"cleared".equals(states.get(n.boundEliteId()))) {
+                    states.put(n.nodeId(),"failed");
+                }
+            }
+        }
         var nodes = new ArrayList<Map<String,Object>>();
         var edges = new ArrayList<Map<String,String>>();
         for (var room : plan.nodes()) {
@@ -99,7 +154,7 @@ public class TowerRoutes {
                     "kind",room.optional() ? "optional" : "requires"));
         }
         return Map.of("graphVersion",plan.graphVersion(),"rulesVersion",plan.rulesVersion(),"focusKpId",plan.focusKpId(),
-                "nodes",nodes,"edges",edges,"warnings",plan.warnings(),"remaining",plan.remaining(),"pendingRewards",List.of());
+                "nodes",nodes,"edges",edges,"warnings",plan.warnings(),"remaining",plan.remaining(),"pendingRewards",List.of(),"section",plan.section());
     }
 
     void enter(String student, String course, String run, String node) {

@@ -115,21 +115,14 @@ public class CourseAiServiceImpl implements CourseAiService {
         input.setContent(request.getQuestion());
         input.setContext(Map.of(
                 "knowledgePoint", point.getName(),
+                "knowledgeNote", Objects.toString(point.getDescription(), ""),
                 "resourceTitle", resource == null ? "课程知识图谱" : resource.getTitle(),
                 "previousMessages", request.getPreviousMessages() == null ? List.of() : request.getPreviousMessages()
         ));
-        String cacheKey = cacheKey("qa", knowledgePointId, resource == null ? "" : resource.getResourceId(), request.getQuestion());
-        AgenticResponse cached = cached(cacheKey);
-        if (cached != null) return Result.ok(cached);
-
+        // 追问依赖本次会话，不能从其他同学的同名问题复用回答，也不能缓存暂时离线的提示。
         AgenticResponse response = normalizeChatResponse(agenticClient.invoke("qa", input));
-        if (response != null && response.isSuccess()) {
-            putCache(cacheKey, response);
-            return Result.ok(response);
-        }
-        AgenticResponse fallback = localQaFallback(point, resource, request.getQuestion());
-        putCache(cacheKey, fallback);
-        return Result.ok(fallback);
+        if (response != null && response.isSuccess()) return Result.ok(response);
+        return Result.ok(localQaFallback(point, resource, request.getQuestion()));
     }
 
     @Override

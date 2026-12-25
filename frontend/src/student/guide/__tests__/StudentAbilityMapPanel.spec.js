@@ -14,6 +14,9 @@ vi.mock('../../../utils/echarts', () => ({
   echarts: { init: initMock }
 }))
 
+vi.mock('../../study/api', () => ({ snapshot: vi.fn() }))
+import { snapshot } from '../../study/api'
+
 vi.mock('../../../api', () => ({
   getTrueCompetency: vi.fn(),
   getAbilityMap: vi.fn(),
@@ -80,7 +83,7 @@ const mockApis = (data, radar = null, trueComp = []) => {
   getAbilityRadar.mockResolvedValue({ data: { code: 200, data: radar } })
 }
 
-const makeRouter = async () => {
+const makeRouter = async (path = '/data-center?courseId=1') => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -88,13 +91,13 @@ const makeRouter = async () => {
       { path: '/knowledge-point/:knowledgePointId', name: 'KnowledgePointDetail', component: { template: '<div/>' } }
     ]
   })
-  await router.push('/data-center?courseId=1')
+  await router.push(path)
   await router.isReady()
   return router
 }
 
-const mountPanel = async props => {
-  const router = await makeRouter()
+const mountPanel = async (props, path) => {
+  const router = await makeRouter(path)
   const pushSpy = vi.spyOn(router, 'push').mockImplementation(() => Promise.resolve())
   const wrapper = mount(StudentAbilityMapPanel, {
     props: { studentNo: '7701', courseCode: '1', ...props },
@@ -107,6 +110,7 @@ const mountPanel = async props => {
 describe('StudentAbilityMapPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    snapshot.mockResolvedValue({source: 'local'})
     initMock.mockReturnValue(chartMock)
   })
 
@@ -128,15 +132,15 @@ describe('StudentAbilityMapPanel', () => {
     expect(detail.text()).toContain('55%')
     expect(detail.text()).toContain('列表推导式')
     expect(detail.text()).toContain('未评估')
-    expect(detail.text()).toContain('最近证据')
+    expect(detail.text()).toContain('最近学习')
 
-    const practice = wrapper.findAll('button').filter(b => b.text() === '去练')
+    const practice = wrapper.findAll('button').filter(b => b.text() === '去练习')
     expect(practice.length).toBe(3)
     await practice[0].trigger('click')
     expect(pushSpy).toHaveBeenCalledWith({
       name: 'KnowledgePointDetail',
       params: { knowledgePointId: '101' },
-      query: { courseId: '1', mode: 'drill', from: 'ability-radar' }
+      query: { courseId: '1', mode: 'drill', from: 'ability-radar', abilityId:'A1' }
     })
   })
 
@@ -180,5 +184,33 @@ describe('StudentAbilityMapPanel', () => {
     const { wrapper } = await mountPanel({ compact: true, runId: 'R7', nodeId: 'N4' })
     expect(wrapper.find('.summary-row').exists()).toBe(false)
     expect(wrapper.text()).toContain('课程能力')
+  })
+  it('回访保留所选维度，失效维度回到有记录的最低一项', async () => {
+    mockApis(panelData({threeDims:true}))
+    const kept = await mountPanel({}, '/data-center?courseId=1&tab=ability&abilityId=A1')
+    expect(kept.wrapper.find('.dimension-detail').text()).toContain('序列操作')
+    const unknown = await mountPanel({}, '/data-center?courseId=1&tab=ability&abilityId=bad')
+    expect(unknown.wrapper.find('.dimension-detail').text()).toContain('函数封装')
+  })
+
+  it('外部能力和图谱使用同一批知识点并排除无效与重复关联', async () => {
+    snapshot.mockResolvedValue({source:'curriculum-api', nodes:[
+      {kpId:'A', name:'有记录', mastery:70, importance:3}, {kpId:'B', name:'还没练', mastery:null}
+    ], abilities:[{abilityId:'9', name:'按位操作', kpIds:['A','B','A','C']}]})
+    const {wrapper} = await mountPanel()
+    expect(wrapper.text()).toContain('按位操作')
+    expect(wrapper.find('.dimension-detail').text()).toContain('70%')
+    expect(wrapper.find('.dimension-detail').text()).toContain('1/2')
+    expect(wrapper.findAll('.kp-list li')).toHaveLength(2)
+    expect(getAbilityRadar).not.toHaveBeenCalled()
+    expect(getKnowledgeGraph).not.toHaveBeenCalled()
+  })
+
+  it('映射异常时可重试，不展示另一门课的记录', async () => {
+    snapshot.mockResolvedValue({source:'curriculum-api', unavailable:['abilities']})
+    const {wrapper} = await mountPanel()
+    expect(wrapper.text()).toContain('重新读取')
+    expect(getAbilityRadar).not.toHaveBeenCalled()
+    expect(wrapper.find('.radar-chart').exists()).toBe(false)
   })
 })

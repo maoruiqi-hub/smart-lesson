@@ -17,7 +17,7 @@ export const getTeacherId = (user = getCurrentUser()) =>
 export const getCourseId = (route, { required = false } = {}) => {
   const query = route?.query || {}
   const params = route?.params || {}
-  const value = query.courseId || query.course_id || params.courseId || params.courseCode || params.code || localStorage.getItem('courseId') || ''
+  const value = params.courseId || params.courseCode || params.code || query.courseId || query.course_id || localStorage.getItem('courseId') || ''
   return required && !String(value).trim() ? '' : String(value).trim()
 }
 
@@ -57,6 +57,19 @@ export function courseLabel(id) {
     if (name) return name
   } catch { /* Storage may be unavailable. */ }
   return '课程 ' + id
+}
+
+// Purge only this application's per-tab study data on an explicit logout.
+// A timed-out session can still recover its own draft after re-authentication.
+export function clearStudentDrafts() {
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key==='tower.turnDraft.v1' || key.startsWith('study-playback:') ||
+         ['study','map','tower.feedback.v1','tower.loadout'].some(tag=>key.startsWith('["'+tag+'",'))) {
+        sessionStorage.removeItem(key)
+      }
+    }
+  } catch { /* Storage may be disabled. */ }
 }
 
 export function clearIdentity() {

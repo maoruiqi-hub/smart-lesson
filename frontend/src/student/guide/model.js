@@ -169,7 +169,7 @@ export const recentChangeText = change => {
 
 export const sourceLabel = (source, modelStatus) => {
   if (source === 'llm') return 'AI 分析'
-  if (source === 'fallback') return '规则回退（非 AI）'
+  if (source === 'fallback') return '规则建议（非 AI）'
   if (source === 'rule') {
     if (modelStatus === 'pending') return '规则建议（AI 生成中）'
     return '规则建议'
@@ -181,11 +181,11 @@ export const isAiLabeled = focus => Boolean(focus && focus.source === 'llm')
 
 export const modelStatusText = (modelStatus, source) => {
   if (source === 'llm') return 'AI 分析已完成'
-  if (modelStatus === 'mock') return '联调模式（不计为 AI 分析）'
-  if (modelStatus === 'disabled' || modelStatus === 'unavailable') return '真实模型未启用'
-  if (modelStatus === 'failed') return '模型生成失败，已回退规则建议'
-  if (modelStatus === 'pending') return 'AI 分析生成中，先展示规则建议'
-  return '规则引擎同步生成'
+  if (modelStatus === 'mock') return '本次按学习记录推荐，未使用 AI。'
+  if (modelStatus === 'disabled' || modelStatus === 'unavailable') return '本次按学习记录推荐，未使用 AI。'
+  if (modelStatus === 'failed') return 'AI 暂时不可用，已根据学习记录给出建议。'
+  if (modelStatus === 'pending') return 'AI 正在分析，先看看这份建议。'
+  return '根据你的近期学习记录推荐。'
 }
 
 export const stepTypeLabel = type => ({
@@ -193,7 +193,7 @@ export const stepTypeLabel = type => ({
   drill: '做练习',
   map: '回地图',
   task: '交任务',
-  graph: '看图谱'
+  graph: '看知识地图'
 }[type] || '去学习')
 
 export const normalizeFocus = focus => {
@@ -234,24 +234,24 @@ export const formatSourceStatus = (sourceStatus = []) => {
   return sourceStatus.map(item => {
     const source = item?.source || ''
     const label = {
-      study: '学习证据',
-      external: '外组成绩',
-      legacy: '本仓兼容成绩',
-      legacy_fallback: '本仓兼容成绩（回退）',
-      cache: '外组成绩缓存',
+      study: '学习记录',
+      external: '课程成绩',
+      legacy: '平台成绩',
+      legacy_fallback: '平台成绩（备用）',
+      cache: '上次同步的成绩',
       unavailable: '成绩暂未获取',
       model: 'AI 模型'
     }[source] || source
     let statusText = item?.status || ''
     if (item?.status === 'ok') statusText = '正常'
     else if (item?.status === 'stale') statusText = '显示上次成功数据'
-    else if (item?.status === 'fallback') statusText = '外组不可用，已回退兼容数据'
+    else if (item?.status === 'fallback') statusText = '暂时无法同步，显示平台成绩'
     else if (item?.status === 'unavailable') statusText = '暂未获取'
-    else if (item?.status === 'mock') statusText = '联调模式（非 AI）'
+    else if (item?.status === 'mock') statusText = '演示建议（非 AI）'
     else if (item?.status === 'disabled') statusText = '未启用'
     else if (item?.status === 'pending') statusText = '生成中'
     else if (item?.status === 'succeeded') statusText = 'AI 分析完成'
-    else if (item?.status === 'failed') statusText = '生成失败，已回退规则'
+    else if (item?.status === 'failed') statusText = '暂时无法连接，按学习记录推荐'
     return { ...item, label, statusText, updatedAtLabel: item?.updatedAt ? String(item.updatedAt) : '' }
   })
 }

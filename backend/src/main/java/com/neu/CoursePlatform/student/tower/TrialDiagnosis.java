@@ -18,7 +18,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Service
 public class TrialDiagnosis {
     record Request(String evaluation, String course, String point, String type,
-                   boolean cleared, List<Battle.Feedback> turns) {}
+                   boolean cleared, List<Battle.Feedback> turns, List<Battle.Card> played) {}
     private final ApplicationEventPublisher events;
     private final AgenticClient client;
     private final TowerDiagnosisAsyncService reports;
@@ -41,7 +41,7 @@ public class TrialDiagnosis {
     void schedule(String course,String point,Battle b) {
         if (b.answers.isEmpty() || !available()) return;
         events.publishEvent(new Request(b.evaluationId,course,point,b.roomType,
-                !"failed".equals(b.outcome),List.copyOf(b.answers)));
+                !"failed".equals(b.outcome),List.copyOf(b.answers), List.copyOf(b.pack.subList(0,b.answers.size()))));
     }
 
     @Async
@@ -50,21 +50,17 @@ public class TrialDiagnosis {
         var request=new AgenticRequest();
         request.setCourseCode(event.course());
         request.setKnowledgePointId(event.point());
-        request.setContent("根据已判定回合给出简短的学习建议，返回 summary 和 recommendedAction。");
+        request.setContent("从错题中选一道复习，全对则选一道代表题。summary 只填题号数字，recommendedAction 只填 trace、compare、vary 或 explain。");
         var turns=event.turns();
         request.setContext(Map.of("knowledgePointId",event.point(),"roomType",event.type(),
                 "cleared",event.cleared(),"correctRate",turns.stream().filter(Battle.Feedback::correct).count()/(double)turns.size(),
-                "answers",turns.stream().map(t->Map.of("stem",t.stem(),"correct",t.correct())).toList()));
+                "answers",turns.stream().map(t->Map.of("turnIndex",t.turnIndex(),"stem",t.stem(),"correct",t.correct())).toList()));
         var output=new LinkedHashMap<String,String>();
         output.put("status","failed");
         try {
             var response=reports.diagnose(request);
             if ("success".equals(response.get("aiReportStatus")) && response.get("report") instanceof Map<?,?> body) {
-                if (body.get("summary") instanceof String text && !text.isBlank()) {
-                    output.put("summary",text);
-                    output.put("status","success");
-                }
-                if (body.get("recommendedAction") instanceof String action) output.put("action",action);
+                output.putAll(review(event,body));
             }
         } catch (RuntimeException unavailable) {
             // The upstream exception may include private request data.
@@ -72,6 +68,30 @@ public class TrialDiagnosis {
         }
         db.update("insert into tower_v2_report(evaluation_id,report_json) values (?,?)",
                 event.evaluation(),json.writeValueAsString(output));
+    }
+
+    // Restrict the model to choosing one played question and a review technique.
+    // This also protects older providers that still respond with free-form prose.
+    static Map<String,String> review(Request event, Map<?,?> selection) {
+        var turns=event.turns();
+        boolean allCorrect=turns.stream().allMatch(Battle.Feedback::correct);
+        var eligible=turns.stream().filter(t -> allCorrect || !t.correct()).toList();
+        if (eligible.isEmpty()) return Map.of("status","skipped");
+        String chosen=String.valueOf(selection.get("summary")).strip();
+        var pick=eligible.stream().filter(t->String.valueOf(t.turnIndex()).equals(chosen))
+                .findFirst().orElse(eligible.get(0));
+        var options=event.played().get(turns.indexOf(pick)).options();
+        String answer=String.join("、",pick.correctOptionIds().stream()
+                .map(id->options.getOrDefault(id,id)).toList());
+        String summary="第 "+pick.turnIndex()+" 题"+(allCorrect?"答对了。": "的正确答案是「"+answer+"」。");
+        if (answer.isBlank() || answer.length()>65) summary="再看一遍第 "+pick.turnIndex()+" 题。";
+        String action=switch (String.valueOf(selection.get("recommendedAction"))) {
+            case "trace" -> "把每一步的结果写下来，看看哪一步最容易出错。";
+            case "compare" -> allCorrect ? "试着说说其他选项为什么不合适。" : "对照你的选择，找出两个选项的关键区别。";
+            case "vary" -> "换一个条件再做一遍，答案会变吗？";
+            default -> "先遮住答案，用自己的话讲一遍解题思路。";
+        };
+        return Map.of("status","success","summary",summary,"action",action);
     }
 
     JsonNode read(Battle b,Timestamp settled) {

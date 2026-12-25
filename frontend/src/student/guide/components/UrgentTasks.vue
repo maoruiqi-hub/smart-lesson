@@ -2,7 +2,6 @@
   <section class="urgent-tasks" data-testid="urgent-tasks">
     <header>
       <div>
-        <p class="kicker">DEADLINES · 临近到期</p>
         <h3>最近到期任务</h3>
       </div>
       <span v-if="tasks.length" class="count">{{ tasks.length }} 项</span>

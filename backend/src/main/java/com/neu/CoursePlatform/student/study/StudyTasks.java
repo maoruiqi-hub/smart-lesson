@@ -50,6 +50,10 @@ class StudyTasks {
     }
 
     ArrayNode list(String student,String course,Set<String> known) {
+        return list(student,course,known,null);
+    }
+
+    private ArrayNode list(String student,String course,Set<String> known,String detailTaskNo) {
         var active=assignments.listAssignedTasks(student,course,null,null,null);
         var byTask=submissions.listByStudentNoAndCourse(student,course).stream()
                 .sorted(ORDER).collect(Collectors.groupingBy(TaskSubmission::getTaskNo));
@@ -62,6 +66,7 @@ class StudyTasks {
         var now=LocalDateTime.now();
         for (LearningTask task : active) {
             String no=task.getTaskNo();
+            if (detailTaskNo != null && !detailTaskNo.equals(no)) continue;
             if (!course.equals(task.getCourseCode()) || "draft".equals(task.getStatus()) || !seen.add(no)) continue;
             var history=byTask.getOrDefault(no,List.of());
             var latest=history.isEmpty()?null:history.get(0);
@@ -89,6 +94,12 @@ class StudyTasks {
             for (var sub : history) {
                 var entry=attempts.addObject().put("submissionId",sub.getSubmissionId()).put("status",sub.getStatus())
                         .put("attemptNumber",sub.getAttemptNumber()).put("submitTime",Objects.toString(sub.getSubmitTime(),""));
+                // Text and attachments belong only on the current student's own assignment detail.
+                // Don't expose quiz answers or copy free-form submissions into the study snapshot.
+                if (detailTaskNo != null && !auto && !item.path("isQuiz").asBoolean()) {
+                    if (sub.getContent() != null) entry.put("content", sub.getContent());
+                    if (sub.getFilePath() != null) entry.put("filePath", sub.getFilePath());
+                }
                 if ("returned".equals(sub.getStatus()) || "graded".equals(sub.getStatus()))
                     entry.put("feedback",sub.getFeedback());
                 if ("graded".equals(sub.getStatus()) || "superseded".equals(sub.getStatus())) entry.put("score",sub.getScore());
@@ -124,7 +135,7 @@ class StudyTasks {
     ObjectNode detail(String student,String taskNo) {
         var t=tasks.getById(id(taskNo));
         require(t!=null,404,"任务已下架");
-        for (var item:list(student,t.getCourseCode(),Set.of()))
+        for (var item:list(student,t.getCourseCode(),Set.of(),taskNo))
             if (taskNo.equals(item.path("taskNo").asText())) return (ObjectNode)item;
         // Only disclose assignment history for the session student.
         var statuses=s.db.queryForList(

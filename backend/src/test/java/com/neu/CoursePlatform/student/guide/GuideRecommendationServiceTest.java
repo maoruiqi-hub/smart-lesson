@@ -201,6 +201,21 @@ class GuideRecommendationServiceTest {
     }
 
     @Test
+    void graphFailureKeepsAssignmentsAndGradesButNeverInventsProgressOrRecommendations() {
+        Harness h = new Harness(Runnable::run);
+        h.setInput(GuideTestFixtures.baseInput());
+        when(h.reader.read("7701", "1")).thenReturn(new GuideStudyReader.ReadResult(h.studyRef.get(), false, "知识地图加载失败"));
+        var home = h.service.home("7701", "1");
+        assertNull(home.progress());
+        assertNull(home.focus());
+        assertEquals(3, home.taskCounts().total());
+        assertEquals(2, home.taskCounts().done());
+        assertEquals(2, home.trend().size());
+        assertEquals(1, home.urgentTasks().size());
+        verify(h.modelClient, never()).analyze(anyList(), anyMap());
+    }
+
+    @Test
     void homeHandlesUnavailableStudyWithoutCrashing() {
         Harness h = new Harness(Runnable::run);
         h.assessmentRef.set(GuideTestFixtures.assessment(GuideTestFixtures.baseInput()));
@@ -395,6 +410,8 @@ class GuideRecommendationServiceTest {
         GuideModels.FeedbackResponse feedback = h.service.feedback("7701", recId,
                 new GuideModels.FeedbackRequest("s0", "helpful", "s0"));
         assertTrue(!versionKey.equals(feedback.version()));
+        var opened = h.service.feedback("7701", recId, new GuideModels.FeedbackRequest("s0", "open", "s0"));
+        assertEquals(feedback.version(), opened.version(), "打开推荐不应清空评价");
 
         GuideModels.HomeResponse again = h.service.home("7701", "1");
         assertTrue(!versionKey.equals(again.version().key()));
@@ -415,5 +432,20 @@ class GuideRecommendationServiceTest {
         GuideApiException forbidden = assertThrows(GuideApiException.class,
                 () -> h.service.getRecommendation("7702", "rec-x"));
         assertEquals(404, forbidden.getCode());
+    }
+
+    @Test
+    void skipOnlyWeakPointContinuesWithConsolidationInsteadOfAnEmptyCamp() {
+        Harness h = new Harness(Runnable::run);
+        h.studyRef.set(new GuideModels.StudySnapshot("1", "g1", "e1",
+                List.of(new GuideModels.StudyNode("102", "切片", 35, 3, true),
+                        new GuideModels.StudyNode("104", "遍历", 73, 2, true)),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+        h.assessmentRef.set(new GuideModels.AssessmentSnapshot("1", "v1", List.of(),
+                List.of(), List.of(), "test", "ok", null, null));
+        var first = h.service.home("7701", "1").focus();
+        assertEquals("102", first.kpId());
+        h.service.feedback("7701", first.recId(), new GuideModels.FeedbackRequest("s0", "skip", null));
+        assertEquals("104", h.service.home("7701", "1").focus().kpId());
     }
 }

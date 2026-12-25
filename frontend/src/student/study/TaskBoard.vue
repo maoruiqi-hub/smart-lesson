@@ -1,7 +1,7 @@
 <template>
-  <StudyShell :course="course" :title="mistakes ? '错题本' : '课程委托板'" :error="error" @retry="load">
+  <StudyShell :course="course" :title="mistakes ? '错题本' : '课程任务'" :error="error" @retry="load">
     <template #summary
-      ><div class="st-stat" v-if="!mistakes && !loading && !error">
+      ><div class="st-stat" v-if="!mistakes && !loading && !error && items.length">
         已交或完成 <strong>{{ finished }} / {{ items.length }}</strong>
         <div class="meter"><i :style="{ width: progress(finished, items.length) + '%' }" /></div></div
     ></template>
@@ -15,10 +15,10 @@
               : error
               ? '任务暂不可用'
               : urgent.length
-              ? '有 ' + urgent.length + ' 项委托将在 48 小时内截止'
+              ? '有 ' + urgent.length + ' 项任务将在 48 小时内截止'
               : items.length === finished && items.length
-              ? '已交或完成全部委托'
-              : '本课还有 ' + (items.length - finished) + ' 项未完成'
+              ? '本课任务已全部完成'
+              : !items.length ? '本课暂时没有任务' : '本课还有 ' + (items.length - finished) + ' 项未完成'
           }}
         </h2>
         <p v-if="urgent.length">
@@ -27,7 +27,7 @@
         </p>
         <p v-else>测验和作业单独提交，视频与阅读按学习记录完成。</p>
       </div>
-      <div class="filters" aria-label="筛选任务">
+      <div v-if="items.length" class="filters" aria-label="筛选任务">
         <button
           v-for="s in filters"
           :key="s"
@@ -35,11 +35,11 @@
           :class="{ chosen: filter === s }"
           @click="filter = s"
         >
-          {{ labels[s] || '全部' }}　{{ s ? items.filter((t) => t.state === s).length : items.length }}
+          {{ s==='todo' ? '待处理' : labels[s] || '全部' }}　{{ items.filter(t => matches(t, s)).length }}
         </button>
       </div>
       <p v-if="loading">正在读取任务…</p>
-      <p v-else-if="!visible.length && !error" class="st-panel">暂无符合条件的任务。</p>
+      <p v-else-if="items.length && !visible.length && !error" class="st-panel">{{ filter==='todo' ? '没有待处理的任务。' : '当前分类没有任务。' }} <button v-if="items.length && filter!=='all'" @click="filter='all'">查看全部任务</button></p>
       <article
         v-for="t in visible"
         :key="t.taskNo"
@@ -50,7 +50,7 @@
         <div class="mission-body">
           <div class="st-row">
             <h3>
-              <router-link :to="taskLink(route, t.taskNo)">{{
+              <router-link :to="taskLink(route, t.taskNo, filter)">{{
                 t.taskName || t.description || t.taskType
               }}</router-link>
             </h3>
@@ -66,12 +66,12 @@
             <span v-if="!t.automatic">已提交 {{ t.attempts }} / {{ t.maxAttempts }} 次</span>
             <span><Icon name="clock" /> {{ t.deadline ? '截止 ' + dateLabel(t.deadline) : '不限时' }}</span>
           </div>
-          <div v-if="reason(t)" class="end-note">{{ reason(t) }}</div>
+          <div v-if="!done(t) && reason(t)" class="end-note">{{ reason(t) }}</div>
           <p v-if="t.state === 'returned' && t.records[0]?.feedback">退回意见　{{ t.records[0].feedback }}</p>
         </div>
         <router-link
           :class="!done(t) && (t.canSubmit || (t.automatic && t.material)) ? 'primary' : 'secondary'"
-          :to="taskLink(route, t.taskNo)"
+          :to="taskLink(route, t.taskNo, filter)"
         >
           {{
             done(t)
@@ -98,8 +98,9 @@ import WrongBook from '../../views/WrongBook.vue'
 import { taskList, labels, taskLink, done, typeName, reason } from './api'
 const route = useRoute(),
   course = route.params.courseCode
-const filters = ['', 'pending', 'returned', 'submitted', 'graded', 'completed']
-const filter = ref(filters.includes(route.query.state) ? route.query.state : ''),
+const filters = ['todo', 'returned', 'submitted', 'graded', 'completed', 'all']
+const matches = (task, state) => state === 'all' || (state === 'todo' ? !done(task) : task.state === state)
+const filter = ref(filters.includes(route.query.state) ? route.query.state : 'todo'),
   items = ref([]),
   error = ref(''),
   loading = ref(false)
@@ -124,11 +125,12 @@ const visibleUrgent = computed(
 )
 const visible = computed(() =>
   items.value
-    .filter((t) => !filter.value || t.state === filter.value)
+    .filter((t) => matches(t, filter.value))
     .sort(
       (a, b) =>
         priority(a) - priority(b) ||
-        (Date.parse(a.deadline) || Infinity) - (Date.parse(b.deadline) || Infinity)
+        (Date.parse(a.deadline) || Infinity) - (Date.parse(b.deadline) || Infinity) ||
+        String(a.taskNo).localeCompare(String(b.taskNo),'zh-CN',{numeric:true})
     )
 )
 async function load() {
@@ -136,6 +138,7 @@ async function load() {
   loading.value = true
   try {
     items.value = await taskList(course)
+    if (filter.value === 'todo' && items.value.every(done)) filter.value = 'all'
   } catch (e) {
     error.value = e.message
     items.value = []

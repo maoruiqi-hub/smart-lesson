@@ -1,5 +1,5 @@
 import api from '../../api'
-import { clearIdentity } from '../../utils/authContext'
+import { clearIdentity, clearStudentDrafts } from '../../utils/authContext'
 export { chooseTowerNodeOption, getTowerNodeOptions, generateTowerRun } from '../../api'
 
 export function latestRun(studentNo, courseId) {
@@ -10,6 +10,7 @@ export function latestRun(studentNo, courseId) {
 export async function logout(router) {
   const { data } = await api.post('/api/session/logout')
   if (data.code !== 200) throw new Error('退出失败')
+  clearStudentDrafts()
   clearIdentity()
   await router.replace('/login')
 }
@@ -48,4 +49,11 @@ export function battleReport(student, run, evaluationId, signal) {
   return api.get(base(student) + '/' + path, {
     params: { course_id: run.courseCode }, timeout: 8000, signal
   })
+}
+
+export function battleHistory(student, course, page = 1) {
+  return api.get(base(student) + '/history', { params: { course_id: course, page }, timeout: 8000 })
+}
+export function archiveLegacy(student,run) {
+  return api.post(`${base(student)}/${encodeURIComponent(run.runId)}/archive`,null,{params:{course_id:run.courseCode}})
 }

@@ -1,10 +1,10 @@
 <template>
   <section class="st-stack">
     <div class="field-banner">
-      <h2>本课错题回顾</h2>
-      <p>共 {{ items.length }} 次错误作答，涉及 {{ counts.size }} 个已关联的知识点。</p>
+      <h2>{{attempt?'本场错题':'本课错题回顾'}}</h2>
+      <p>共 {{ scopedItems.length }} 次答错，涉及 {{ counts.size }} 个知识点。</p>
     </div>
-    <div v-if="attempt" class="st-row"><strong>仅显示本场错题</strong><button class="secondary" @click="attempt=''">查看全部错题</button></div>
+    <div v-if="attempt" class="st-row"><strong>仅显示本场错题</strong><button class="secondary" @click="showAll">查看全部错题</button></div>
     <div class="st-row spread">
       <div class="filters">
         <button
@@ -13,7 +13,7 @@
           :class="{ chosen: source === s }"
           @click="source = s"
         >
-          {{ s }}　{{ s === '全部' ? items.length : items.filter((r) => r.source === s).length }}
+          {{ s }}　{{ s === '全部' ? scopedItems.length : scopedItems.filter((r) => r.source === s).length }}
         </button>
       </div>
       <div class="st-actions">
@@ -38,7 +38,7 @@
         >
         <strong>{{ item.knowledgePointName }}</strong>
         <small v-if="counts.has(String(item.knowledgePointId))"
-          >该点共错 {{ counts.get(String(item.knowledgePointId)).count }} 次</small
+          >累计答错 {{ counts.get(String(item.knowledgePointId)).count }} 次</small
         >
         <small>{{ dateLabel(item.createTime) }}</small>
       </div>
@@ -55,7 +55,7 @@
           v-if="pointById.get(String(item.knowledgePointId))?.canDrill"
           class="primary"
           :to="pointLink(route, String(item.knowledgePointId), true)"
-          >同点变式练习</router-link
+          >再练三题</router-link
         >
         <router-link
           v-if="videoFor(item)"
@@ -87,9 +87,12 @@ const attempt = ref(current.query.attempt || '')
 const focus = ref(current.query.reviewPoint || ''),
   pointById = ref(new Map()),
   videos = ref([])
+const scopedItems = computed(() => attempt.value ? items.value.filter(r =>
+  [attempt.value, current.query.practice].filter(Boolean).includes(r.eventId)) : items.value)
+function showAll(){attempt.value='';focus.value='';source.value='全部';search.value=''}
 const counts = computed(() => {
   const map = new Map()
-  for (const item of items.value) {
+  for (const item of scopedItems.value) {
     if (!item.knowledgePointId) continue
     const id = String(item.knowledgePointId)
     map.set(id, { name: item.knowledgePointName, count: (map.get(id)?.count || 0) + 1 })
@@ -98,9 +101,8 @@ const counts = computed(() => {
 })
 const videoFor = (item) => videos.value.find((r) => r.kpIds.includes(String(item.knowledgePointId)))
 const visible = computed(() =>
-  items.value.filter(
+  scopedItems.value.filter(
     (r) =>
-      (!attempt.value || r.eventId === attempt.value) &&
       (!focus.value || String(r.knowledgePointId) === focus.value) &&
       (source.value === '全部' || r.source === source.value) &&
       [r.stem, r.knowledgePointName, r.knowledgePointId].join(' ').includes(search.value)
@@ -119,7 +121,7 @@ async function load() {
   videos.value = (courseData.value?.resources || []).filter((r) => r.canOpen && r.media === 'video')
   const all = new Map()
   for (const row of [...(formal.value?.wrongList || []), ...(practice.value || [])]) {
-    const category = !row.sourceType ? '正式测验' : row.sourceType === 'study_drill' ? '专项练习' : '塔内挑战'
+    const category = !row.sourceType ? '正式测验' : ['study_drill', 'tower_drill'].includes(row.sourceType) ? '专项练习' : '塔内挑战'
     const key = JSON.stringify([row.questionId, row.sourceType || 'quiz', row.eventId || row.submissionId])
     all.set(key, {
       ...row,

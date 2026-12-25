@@ -39,7 +39,9 @@ class CurriculumGateway {
         }).retrieve().body(JsonNode.class);
         require(response != null && response.path("code").asInt() == 200 && response.hasNonNull("data"),
                 503, "课程服务暂不可用");
-        return response.path("data");
+        JsonNode data = response.path("data");
+        require(course.equals(data.path("courseCode").asText(course)), 503, "课程服务返回了其他课程的数据");
+        return data;
     }
 
     private boolean external() { return base != null && !base.isBlank(); }
@@ -61,6 +63,7 @@ class CurriculumGateway {
         }
         Map<String,ObjectNode> edges = new TreeMap<>();
         for (JsonNode edge : raw.path("edges")) {
+            if (!course.equals(edge.path("courseCode").asText(course))) continue;
             String from = edge.path("fromKnowledgePointId").asText(), to = edge.path("toKnowledgePointId").asText();
             String type = edge.path("relationType").asText();
             if (index.containsKey(from) && index.containsKey(to) && !from.equals(to))
@@ -84,17 +87,23 @@ class CurriculumGateway {
     ArrayNode abilityMap(String course, Set<String> known) {
         JsonNode raw = external() ? remote("/api/ability-map?courseCode={course}",course)
                 : s.json.valueToTree(abilities.getByCourseCode(course));
+        require(raw.path("abilityPoints").isArray() && raw.path("mappings").isArray(),503,"课程能力图格式错误");
         Map<String,ObjectNode> items = new TreeMap<>();
+        Set<List<String>> links = new HashSet<>();
         for (var a : raw.path("abilityPoints")) {
-            String key = a.path("abilityPointId").asText();
-            var item = s.obj().put("abilityId",key).put("name",a.path("name").asText());
+            String key = a.path("abilityPointId").asText("");
+            if (key.isBlank() || !course.equals(a.path("courseCode").asText(course))) continue;
+            var item = s.obj().put("abilityId",key).put("name",a.path("name").asText(key))
+                    .put("description", a.path("description").asText(""));
             item.putArray("kpIds");
             items.put(key,item);
         }
         for (var m : raw.path("mappings")) {
-            var item = items.get(m.path("abilityPointId").asText());
-            String kp = m.path("knowledgePointId").asText();
-            if (item != null && known.contains(kp)) item.withArray("kpIds").add(kp);
+            if (!course.equals(m.path("courseCode").asText(course))) continue;
+            String key = m.path("abilityPointId").asText("");
+            var item = items.get(key);
+            String kp = m.path("knowledgePointId").asText("");
+            if (item != null && known.contains(kp) && links.add(List.of(key,kp))) item.withArray("kpIds").add(kp);
         }
         return s.array().addAll(items.values());
     }
@@ -116,12 +125,16 @@ class CurriculumGateway {
                 : s.json.valueToTree(uploads.listByFilters(course,null,null,null));
         JsonNode units = external() ? remote("/api/courses/{course}/lessons",course)
                 : s.json.valueToTree(lessons.listByCourseCode(course));
+        require(files.isArray() && units.isArray(),503,"课程资源格式错误");
         Map<List<String>,ObjectNode> settings = new HashMap<>();
-        s.db.query("select * from t62_study_material where course_code=?", rs -> {
-            var cfg = s.obj().put("durationSec",rs.getDouble("duration_sec"));
-            if (rs.getString("segments") != null) cfg.set("segments",s.parse(rs.getString("segments")));
-            settings.put(List.of(rs.getString("kind"),rs.getString("resource_id")),cfg);
-        },course);
+        // An older database without the optional content_key still serves its individual sources.
+        for (var row : s.db.queryForList("select * from t62_study_material where course_code=?",course)) {
+            var cfg = s.obj();
+            if (row.get("duration_sec") instanceof Number duration) cfg.put("durationSec", duration.doubleValue());
+            if (row.get("segments") != null) cfg.set("segments",s.parse(row.get("segments").toString()));
+            if (row.get("content_key") != null) cfg.put("contentKey", row.get("content_key").toString());
+            settings.put(List.of(row.get("kind").toString(),row.get("resource_id").toString()),cfg);
+        }
         Map<String,Set<String>> byLesson = new HashMap<>();
         Set<String> known = new TreeSet<>();
         for (var node : nodes) {
@@ -157,6 +170,12 @@ class CurriculumGateway {
                     catch (Exception ex) { available = false; }
                 }
                 item.put("canOpen",available);
+                String identity = cfg.path("contentKey").asText(raw.path("contentKey").asText("")).trim();
+                // Do not expose a private storage path or merge based on titles or duration.
+                if (!identity.isBlank() || !path.isBlank()) {
+                    item.put("contentKey",s.hash(List.of(course,identity.isBlank()?"path":"id",
+                            identity.isBlank()?path:identity)));
+                }
                 double duration = cfg.path("durationSec").asDouble(raw.path("durationSec").asDouble());
                 if (duration > 0) item.put("durationSec",duration);
                 ArrayNode segments = item.putArray("segments");

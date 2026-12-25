@@ -19,6 +19,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -71,15 +72,10 @@ public class HttpAssessmentGateway {
         String gradeVersion = null;
         String cursor = null;
         int page = 0;
+        var cursors = new HashSet<String>();
         try {
             do {
-                UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(trimTrailingSlash(baseUrl))
-                        .path(properties.getResultsPath().replace("{studentNo}", studentNo))
-                        .queryParam("courseCode", courseCode);
-                if (cursor != null && !cursor.isBlank()) {
-                    builder.queryParam("cursor", cursor);
-                }
-                String url = builder.build().encode().toUriString();
+                var url = requestUri(baseUrl, properties.getResultsPath(), studentNo, courseCode, cursor);
                 HttpHeaders headers = new HttpHeaders();
                 headers.setAccept(List.of(MediaType.APPLICATION_JSON));
                 if (properties.getAssessmentToken() != null && !properties.getAssessmentToken().isBlank()) {
@@ -92,6 +88,7 @@ public class HttpAssessmentGateway {
                 }
                 JsonNode root = objectMapper.readTree(response.getBody());
                 JsonNode payload = unwrapData(root);
+                if (payload != root) validateOwnership(root, studentNo, courseCode);
                 validateOwnership(payload, studentNo, courseCode);
                 if (payload.hasNonNull("gradeVersion")) {
                     String pageVersion = payload.get("gradeVersion").asText();
@@ -105,15 +102,21 @@ public class HttpAssessmentGateway {
                     }
                 }
                 JsonNode resultsNode = payload.path("results");
-                if (resultsNode.isArray()) {
-                    for (JsonNode item : resultsNode) {
-                        validateOwnership(item, studentNo, courseCode);
-                        parseResultItem(item, rawItems);
-                    }
+                if (!resultsNode.isArray()) throw new AssessmentFetchException("缺少成绩列表");
+                for (JsonNode item : resultsNode) {
+                    validateOwnership(item, studentNo, courseCode);
+                    parseResultItem(item, rawItems, courseCode);
                 }
-                cursor = payload.hasNonNull("nextCursor") ? payload.get("nextCursor").asText() : null;
+                JsonNode next = payload.path("nextCursor");
+                if (!next.isMissingNode() && !next.isNull() && !next.isTextual()) {
+                    throw new AssessmentFetchException("无效分页游标");
+                }
+                cursor = next.asText("");
                 page++;
-            } while (cursor != null && !cursor.isBlank() && page < 50);
+                if (!cursor.isBlank() && (page >= 50 || !cursors.add(cursor))) {
+                    throw new AssessmentFetchException("未能完整获取分页成绩");
+                }
+            } while (!cursor.isBlank());
         } catch (AssessmentFetchException e) {
             throw e;
         } catch (Exception e) {
@@ -133,7 +136,7 @@ public class HttpAssessmentGateway {
         } catch (AssessmentValidationException e) {
             throw e;
         } catch (Exception e) {
-            message = "知识点分数暂未获取：" + safeMessage(e);
+            message = "知识点成绩暂未同步，本次只显示已发布的任务成绩。";
         }
         if (gradeVersion == null || gradeVersion.isBlank()) {
             gradeVersion = "ext-" + GuideSupport.shortHash(buildDigest(results, kpScores), 12);
@@ -145,10 +148,7 @@ public class HttpAssessmentGateway {
     private List<GuideModels.KpScoreRecord> fetchKnowledgeScores(RestTemplate restTemplate, String baseUrl,
                                                                  String studentNo, String courseCode,
                                                                  String gradeVersion) throws Exception {
-        String url = UriComponentsBuilder.fromHttpUrl(trimTrailingSlash(baseUrl))
-                .path(properties.getKnowledgeScoresPath().replace("{studentNo}", studentNo))
-                .queryParam("courseCode", courseCode)
-                .build().encode().toUriString();
+        var url = requestUri(baseUrl, properties.getKnowledgeScoresPath(), studentNo, courseCode, null);
         HttpHeaders headers = new HttpHeaders();
         headers.setAccept(List.of(MediaType.APPLICATION_JSON));
         if (properties.getAssessmentToken() != null && !properties.getAssessmentToken().isBlank()) {
@@ -159,7 +159,9 @@ public class HttpAssessmentGateway {
         if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
             throw new AssessmentFetchException("知识点分数返回 HTTP " + response.getStatusCode().value());
         }
-        JsonNode payload = unwrapData(objectMapper.readTree(response.getBody()));
+        JsonNode root = objectMapper.readTree(response.getBody());
+        JsonNode payload = unwrapData(root);
+        if (payload != root) validateOwnership(root, studentNo, courseCode);
         validateOwnership(payload, studentNo, courseCode);
         if (payload.hasNonNull("gradeVersion") && gradeVersion != null
                 && !gradeVersion.isBlank() && !gradeVersion.equals(payload.get("gradeVersion").asText())) {
@@ -167,45 +169,44 @@ public class HttpAssessmentGateway {
         }
         JsonNode items = payload.has("kpScores") ? payload.get("kpScores") : payload.path("knowledgeScores");
         List<GuideModels.KpScoreRecord> out = new ArrayList<>();
-        if (items.isArray()) {
-            for (JsonNode n : items) {
-                validateOwnership(n, studentNo, courseCode);
-                if (!n.hasNonNull("kpId") || !n.hasNonNull("scorePct")) {
-                    continue;
-                }
-                out.add(new GuideModels.KpScoreRecord(
-                        n.get("kpId").asText(),
-                        n.hasNonNull("name") ? n.get("name").asText() : null,
-                        GuideSupport.round1(n.get("scorePct").asDouble()),
-                        n.hasNonNull("sampleCount") ? n.get("sampleCount").asInt() : null,
-                        n.hasNonNull("wrongCount") ? n.get("wrongCount").asInt() : null,
-                        n.hasNonNull("updatedAt") ? n.get("updatedAt").asText() : null,
-                        "external"));
-            }
+        if (!items.isArray()) throw new AssessmentFetchException("缺少知识点成绩列表");
+        for (JsonNode n : items) {
+            validateOwnership(n, studentNo, courseCode);
+            if (n.path("kpId").asText("").isBlank() || !validPercent(n.path("scorePct"))) continue;
+            out.add(new GuideModels.KpScoreRecord(
+                    n.get("kpId").asText(),
+                    n.hasNonNull("name") ? n.get("name").asText() : null,
+                    GuideSupport.round1(n.get("scorePct").asDouble()),
+                    n.hasNonNull("sampleCount") ? n.get("sampleCount").asInt() : null,
+                    n.hasNonNull("wrongCount") ? n.get("wrongCount").asInt() : null,
+                    n.hasNonNull("updatedAt") ? n.get("updatedAt").asText() : null,
+                    "external"));
         }
         return out;
     }
 
-    private void parseResultItem(JsonNode item, List<RawResultItem> rawItems) {
-        if (item == null || !item.isObject() || !item.hasNonNull("taskNo")) {
-            return;
+    private void parseResultItem(JsonNode item, List<RawResultItem> rawItems, String courseCode) {
+        if (item == null || !item.isObject() || item.path("taskNo").asText("").isBlank()) {
+            throw new AssessmentFetchException("成绩缺少任务编号");
         }
-        String status = item.hasNonNull("status") ? item.get("status").asText().toLowerCase(Locale.ROOT) : "graded";
+        String status = item.path("status").asText("").trim().toLowerCase(Locale.ROOT);
         String taskNo = item.get("taskNo").asText();
         String submissionId = item.hasNonNull("submissionId") ? item.get("submissionId").asText() : null;
         Integer attemptNo = item.hasNonNull("attemptNo") ? item.get("attemptNo").asInt() : null;
-        Integer revision = item.hasNonNull("revision") ? item.get("revision").asInt()
-                : (item.hasNonNull("gradeVersion") && item.get("gradeVersion").isNumber()
-                ? item.get("gradeVersion").asInt() : attemptNo);
+        Integer revision = attemptNo;
+        if (item.hasNonNull("revision")) revision = item.get("revision").asInt();
+        else if (item.path("gradeVersion").isIntegralNumber()) revision = item.get("gradeVersion").asInt();
         if ("withdrawn".equals(status) || "revoked".equals(status) || "superseded".equals(status)
                 || item.path("withdrawn").asBoolean(false)) {
             rawItems.add(new RawResultItem(taskNo, submissionId, attemptNo, revision, true, null, null));
             return;
         }
-        boolean published = item.has("published") ? item.get("published").asBoolean(true) : "graded".equals(status);
-        if (!published || "pending".equals(status) || "submitted".equals(status) || "returned".equals(status)) {
+        boolean published = item.path("published").isBoolean() && item.get("published").booleanValue();
+        if (!published || !("graded".equals(status) || "published".equals(status))) {
+            if (!List.of("submitted", "returned").contains(status)) status = "pending";
             GuideModels.PendingRecord pending = new GuideModels.PendingRecord(submissionId, taskNo,
-                    status, item.hasNonNull("submittedAt") ? item.get("submittedAt").asText() : null);
+                    status, item.hasNonNull("submittedAt") ? item.get("submittedAt").asText() : null,
+                    item.path("taskName").asText(null));
             rawItems.add(new RawResultItem(taskNo, submissionId, attemptNo, revision, false, null, pending));
             return;
         }
@@ -213,15 +214,15 @@ public class HttpAssessmentGateway {
         Integer maxScore = item.hasNonNull("maxScore") && item.get("maxScore").isNumber()
                 ? item.get("maxScore").asInt() : null;
         Double scorePct = null;
-        if (item.hasNonNull("scorePct") && item.get("scorePct").isNumber()) {
+        if (validPercent(item.path("scorePct"))) {
             scorePct = GuideSupport.round1(item.get("scorePct").asDouble());
-        } else if (score != null && maxScore != null && maxScore > 0) {
+        } else if (score != null && maxScore != null && maxScore > 0 && score >= 0 && score <= maxScore) {
             scorePct = GuideSupport.round1(score * 100.0 / maxScore);
         }
         List<String> kpIds = new ArrayList<>();
         if (item.has("kpIds") && item.get("kpIds").isArray()) {
             item.get("kpIds").forEach(k -> {
-                if (k.isTextual() && !k.asText().isBlank()) {
+                if ((k.isTextual() || k.isIntegralNumber()) && !k.asText().isBlank() && !kpIds.contains(k.asText())) {
                     kpIds.add(k.asText());
                 }
             });
@@ -230,7 +231,7 @@ public class HttpAssessmentGateway {
         if ((taskName == null || taskName.isBlank() || kpIds.isEmpty()) && learningTaskService != null) {
             try {
                 LearningTask task = learningTaskService.getById(taskNo);
-                if (task != null) {
+                if (task != null && courseCode.equals(task.getCourseCode())) {
                     if (taskName == null || taskName.isBlank()) {
                         taskName = task.getTaskName();
                     }
@@ -337,11 +338,31 @@ public class HttpAssessmentGateway {
         return Integer.compare(a.revision() == null ? 0 : a.revision(), b.revision() == null ? 0 : b.revision());
     }
 
-    private JsonNode unwrapData(JsonNode root) {
-        if (root != null && root.has("data") && root.get("data").isObject()) {
-            return root.get("data");
+    private static boolean validPercent(JsonNode value) {
+        return value.isNumber() && value.asDouble() >= 0 && value.asDouble() <= 100;
+    }
+
+    private static java.net.URI requestUri(String base, String path, String student, String course, String cursor) {
+        var builder = UriComponentsBuilder.fromUriString(trimTrailingSlash(base)).path(path)
+                .queryParam("courseCode", "{course}");
+        var values = new LinkedHashMap<String,String>();
+        values.put("studentNo", student);
+        values.put("course", course);
+        if (cursor != null && !cursor.isBlank()) {
+            builder.queryParam("cursor", "{cursor}");
+            values.put("cursor", cursor);
         }
-        return root == null ? objectMapper.createObjectNode() : root;
+        return builder.encode().buildAndExpand(values).toUri();
+    }
+
+    private JsonNode unwrapData(JsonNode root) {
+        if (root == null || !root.isObject()
+                || (root.has("code") && !"200".equals(root.path("code").asText()))
+                || (root.has("success") && !root.path("success").asBoolean(false))
+                || (root.has("data") && !root.path("data").isObject())) {
+            throw new AssessmentFetchException("成绩服务返回异常");
+        }
+        return root.has("data") ? root.get("data") : root;
     }
 
     private String buildDigest(List<GuideModels.GradeRecord> results, List<GuideModels.KpScoreRecord> kpScores) {

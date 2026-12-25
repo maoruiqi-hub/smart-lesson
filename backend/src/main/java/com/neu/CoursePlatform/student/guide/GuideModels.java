@@ -17,7 +17,12 @@ public final class GuideModels {
     // ---------- study snapshot (t62StudyV1) ----------
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record StudyNode(String kpId, String name, Integer mastery, Integer importance, Boolean canDrill) {}
+    public record StudyNode(String kpId, String name, Integer mastery, Integer importance, Boolean canDrill,
+                            String description) {
+        public StudyNode(String kpId, String name, Integer mastery, Integer importance, Boolean canDrill) {
+            this(kpId, name, mastery, importance, canDrill, null);
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record StudyEdge(String from, String to, String type) {}
@@ -68,7 +73,11 @@ public final class GuideModels {
                               String gradedAt, String feedback, List<String> kpIds, String timeBasis) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record PendingRecord(String submissionId, String taskNo, String status, String submittedAt) {}
+    public record PendingRecord(String submissionId, String taskNo, String status, String submittedAt, String taskName) {
+        public PendingRecord(String submissionId, String taskNo, String status, String submittedAt) {
+            this(submissionId, taskNo, status, submittedAt, null);
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record KpScoreRecord(String kpId, String name, Double scorePct, Integer sampleCount, Integer wrongCount,
@@ -144,7 +153,8 @@ public final class GuideModels {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record RecommendationView(String recId, String status, FocusRecommendation rec, VersionInfo version,
-                                     String source, String modelStatus, String failureCategory, String updatedAt) {}
+                                     String source, String modelStatus, String failureCategory, String updatedAt,
+                                     String courseCode) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record FeedbackResponse(String recId, String actionId, String event, String updatedAt, String version) {}
@@ -161,7 +171,7 @@ public final class GuideModels {
                              Double g, Double m, Double t, Double r, Double scorePct, Integer sampleCount,
                              Double priority, List<String> evidenceIds, String state, boolean behaviorCaptured,
                              List<StudyTask> kpTasks, List<StudyBehavior> kpBehaviors,
-                             Integer backlogCount, Integer taskDenominator, Integer replayCount) {}
+                             Integer backlogCount, Integer taskDenominator, Integer replayCount, String scoreBasis) {}
 
     public record Candidate(KpEvidence evidence, String category, String relationTargetName) {}
 
