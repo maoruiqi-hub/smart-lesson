@@ -9,17 +9,17 @@
   box-shadow: none;
 }
 .study {
-  --ink: #183c36;
-  --muted: #64756d;
-  --line: #dedfce;
-  --accent: #126252;
+  --ink: #392519;
+  --muted: #765d4a;
+  --line: #dbc5a6;
+  --accent: #88421c;
   --gold: #b77c32;
-  --paper: #fffef8;
+  --paper: #fff6e4;
   --el-color-primary: var(--accent);
   --el-color-success: var(--accent);
   font: 15px/1.6 'Microsoft YaHei', sans-serif;
-  color: var(--ink);
-  background: linear-gradient(145deg, #edf1e7, transparent 54%), #f6f3e9;
+  color: #ffedcc;
+  background: linear-gradient(#130c0a73,#130c0aa6),url('../../assets/game/backgrounds/generated/bg-rest-site-study-campfire.jpg') center / cover fixed #1c100d;
   min-height: 100vh;
   overflow-wrap: anywhere;
   text-align: left;
@@ -94,31 +94,31 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: #135a4e;
+  background: #99451e;
   color: white;
   font-weight: 600;
   line-height: 1.4;
   padding: 10px 17px;
-  border: 1px solid #135a4e;
+  border: 1px solid #99451e;
   border-radius: 9px;
   min-height: 42px;
 }
 .study .primary:hover,
 .study button.primary:hover {
-  background: #0b443b;
+  background: #733016;
   color: white;
   box-shadow: 0 3px 9px #0d473025;
 }
 .study .secondary,
 .study button.secondary {
-  background: #fffef8;
-  color: #185f51;
-  border-color: #bfcfc4;
+  background: #fff6e4;
+  color: #713717;
+  border-color: #c79a61;
 }
 .study .secondary:hover,
 .study button.secondary:hover {
-  background: #edf4ec;
-  color: #135a4e;
+  background: #fff2cc;
+  color: #99451e;
   border-color: var(--accent);
 }
 .study .trail-width {
@@ -165,17 +165,17 @@
 }
 .study nav a {
   gap: 7px;
-  color: #d3e6da;
+  color: #eedbc0;
   font-size: 15px;
   position: relative;
   white-space: nowrap;
   height: 100%;
 }
-.study nav a.active,
+.study nav a.router-link-exact-active,
 .study nav a:hover {
   color: #ffdb95;
 }
-.study nav a.active:after {
+.study nav a.router-link-exact-active:after {
   content: '';
   position: absolute;
   bottom: 0;
@@ -208,7 +208,7 @@
 }
 .study .trail-course {
   font-size: 14px;
-  color: #526860;
+  color: #ffdfa5;
   border-left: 1px solid #c4cbbb;
   padding-left: 17px;
   gap: 8px;
@@ -216,7 +216,8 @@
 .study .st-panel {
   border-radius: 16px;
   border: 1px solid var(--line);
-  background: var(--paper);
+  color: var(--ink);
+  background: linear-gradient(125deg,#fffaf0ed,#f6e4c5ed),var(--paper);
   padding: clamp(17px, 1.7vw, 27px);
   box-shadow: 0 3px 8px #203f3107, 0 12px 38px #203f3104;
 }
@@ -343,6 +344,9 @@
   width: 130px;
 }
 .study .filters {
+  background:var(--paper);
+  border-radius:10px;
+  padding:4px;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -352,13 +356,13 @@
   font-size: 14px;
   padding: 8px 14px;
   border-radius: 8px;
-  color: #53655d;
+  color: #65361a;
 }
 .study .filters button:hover {
-  background: #e9eee5;
+  background: #f7e5c7;
 }
 .study .filters button.chosen {
-  background: #185b4f;
+  background: #8d3f1b;
   color: white;
 }
 .study .badge-icon {
@@ -391,7 +395,8 @@
   --el-card-border-color: var(--line);
   border-radius: 14px;
   box-shadow: none;
-  background: var(--paper);
+  color: var(--ink);
+  background: linear-gradient(125deg,#fffaf0ed,#f6e4c5ed),var(--paper);
 }
 .study .page-form .el-card__header {
   background: #f5f6ee;
@@ -506,11 +511,12 @@
 }
 
 .study .field-banner {
-  background: linear-gradient(95deg, #153e35 3%, #16483f 33%, #1f513dc9 54%, transparent 82%),
-    url('./valley.webp') right 31% / cover;
+  background: linear-gradient(95deg, #2a130efc 1%, #3b1d11ed 32%, #301508a6 67%, #21100c49),
+    url('../../assets/game/backgrounds/generated/bg-route-map-act1.jpg') center 38% / 174% auto;
   color: #f5f6e8;
   border-radius: 15px;
-  border-bottom: 3px solid #b99150;
+  border: 1px solid #b99150;
+  box-shadow:inset 0 0 0 4px #26110766, 0 10px 24px #17080133;
   padding: 27px 32px;
 }
 .study .field-banner h2 {
@@ -520,7 +526,7 @@
 }
 .study .field-banner p {
   font-size: 14px;
-  max-width: 58%;
+  max-width: 100%;
 }
 @media (max-width: 680px) {
   .study .field-banner {
@@ -529,7 +535,7 @@
     background-position: center, right top;
   }
   .study .field-banner p {
-    max-width: 74%;
+    max-width: 100%;
     text-shadow: 0 1px 4px #0e342d;
   }
   .study .field-banner h2 {
@@ -554,7 +560,7 @@
   }
 }
 
-.study .trail-bar {background:#171a18;border-bottom:1px solid #af9362}
+.study .trail-bar {background:linear-gradient(100deg,#180f0d,#381b12 46%,#160f10);border-bottom:1px solid #af9362}
 .study .trail-bar .trail-brand {color:#f3ddb2;text-decoration:none}
 .study .trail-bar .trail-width {justify-content:space-between}
 .study .trail-body {padding-bottom:105px}
@@ -566,3 +572,17 @@ html:has(.dock-wrap.pinned) {scroll-padding-bottom:105px}
 .study-confirm .el-message-box__title {font-family:'STZhongsong','SimSun',serif;font-weight:700;color:#233f39;line-height:1.6}
 .study-confirm .el-message-box__message {line-height:1.9}
 .study-confirm .el-button--primary {--el-button-bg-color:#185e51;--el-button-border-color:#185e51;--el-button-hover-bg-color:#236e61;--el-button-hover-border-color:#236e61}
+
+.study .trail-heading :is(a, .st-stat, .st-stat strong) {color:#ffdc97}
+.study .trail-heading h1 {text-shadow:0 3px 12px #180906}
+.study .st-panel {border-color:#d9aa65;box-shadow:0 5px 22px #190c0645}
+.study .primary,.study button.primary {
+  background:linear-gradient(#b45a24,#78301b);
+  border:1px solid #de9e50;
+  box-shadow:inset 0 1px #ffdeab55,0 3px 8px #2f0e0b24;
+  color:#fff4d9
+}
+.study .primary:hover,.study button.primary:hover{background:linear-gradient(#c2692b,#8c391b);color:white}
+.study .meter i{background:linear-gradient(90deg,#ae5121,#f2c165)}
+.study .drill-session fieldset legend{background:#fff5df;padding:6px 12px;border-radius:8px;border:1px solid var(--line);max-width:100%}
+.study .trail-bar .trail-nav a.router-link-exact-active {color:#ffd381}

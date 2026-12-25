@@ -11,6 +11,7 @@ import StudyMaterials from './StudyMaterials.vue'
 import TaskBoard from './TaskBoard.vue'
 import StudyPlayer from './StudyPlayer.vue'
 import DrillPanel from './DrillPanel.vue'
+import BountyBoard from './BountyBoard.vue'
 import api, { getCourseResourcePreview, recordCourseResourceView, submitTask } from '../../api'
 
 vi.mock('../../data/gameAssetManifest', () => ({
@@ -313,7 +314,8 @@ describe('B study navigation and feedback', () => {
     await flushPromises()
     const link = w.get('a[href="CourseResources"]')
     expect(link.attributes('data-kp')).toBe('104')
-    expect(w.get('a[href="CourseDetail"]').text()).toBe('示例课')
+    expect(w.get('.trail-course[href="CourseDetail"]').text()).toBe('示例课')
+    expect(w.get('.trail-nav a[href="Bounties"]').text()).toContain('限时悬赏')
     await w.setProps({ point: '' })
     expect(link.attributes('data-kp')).toBeUndefined()
     expect(link.attributes('data-run')).toBe('R7')
@@ -486,4 +488,56 @@ it('知识地图合并同源同片段视频，保留不同时间的讲解和整�
   const tasks = [{material:{kind:'upload',id:'32'},state:'pending'}]
   expect(materialGroups(rows,tasks,'1').map(r=>r.id)).toEqual(['32','13','14'])
   expect(materialGroups(rows,tasks)).toHaveLength(1)
+})
+
+describe('限时悬赏', () => {
+  it('竞赛报名立即点亮本场奖章，无需答题，报名后按钮不可重复使用',async()=>{
+    const now=Date.now()
+    const contest={contestId:'sprint',name:'星火杯',medal:'cup',medalTitle:'星火杯先锋',opensAt:now-60000,closesAt:now+30000,startsAt:now+60000}
+    const board={items:[],badges:[],points:0,contests:[contest],now,closesAt:now+100000}
+    api.get.mockResolvedValueOnce(ok(board))
+    api.post.mockResolvedValueOnce(ok({...board,contests:[{...contest,registeredAt:now}],badges:[{...contest,day:'2026-12-25'}]}))
+    const w=render(BountyBoard,{params:{code:'1'},query:{}})
+    await flushPromises()
+    await w.get('.ticket button').trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/api/student/bounties/contests/sprint/register',null,{params:{courseCode:'1'}})
+    expect(w.get('.award').text()).toContain('星火杯先锋')
+    expect(w.find('.ticket button').exists()).toBe(false)
+    expect(w.find('.drill-session').exists()).toBe(false)
+    expect(w.get('.collection').text()).toContain('已点亮 1 / 4')
+    expect(api.post).toHaveBeenCalledTimes(1)
+    w.unmount()
+  })
+  it('接取后读取同一份服务端试题，刷新战果时不重复发奖', async () => {
+    const item = { kpId: '102', name: '列表切片', status: 'open', medal: 'flame', mastery: 55 }
+    const now = Date.now()
+    const board = {
+      day: '2026-12-25', now, closesAt: now + 4000000, acceptPoints: 5, clearPoints: 25,
+      items: [item], points: 0, badges: [],
+    }
+    const active = { ...item, status: 'active', expiresAt: now + 1800000, drillId: 'b-1', points: 5 }
+    api.get.mockResolvedValueOnce(ok(board))
+    api.post.mockResolvedValueOnce(ok({ ...board, points: 5, items: [active] }))
+    const w = render(BountyBoard, { params: { code: '1' }, query: {} })
+    await flushPromises()
+    await w.get('.contract button').trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith('/api/student/bounties', {
+      courseCode: '1', kpId: '102', day: board.day,
+    })
+    expect(w.get('.wallet').text()).toContain('5')
+    api.get.mockResolvedValueOnce(ok({
+      attemptId: 'finished', correctCount: 3, total: 3, results: [],
+      bounty: { medal: 'flame', bonus: 25, points: 30 },
+    }))
+    api.get.mockResolvedValueOnce(ok({ ...board, points: 30, items: [{ ...active, status: 'won', correct: 3 }] }))
+    await w.get('.contract button').trigger('click')
+    await flushPromises()
+    expect(w.get('.wallet').text()).toContain('30')
+    expect(api.get).toHaveBeenCalledWith('/api/student/bounties/b-1', { params: { courseCode: '1' } })
+    expect(w.get('.drill-session').text()).toContain('满分勋章 · 余烬之心')
+    expect(api.post).toHaveBeenCalledTimes(1)
+    w.unmount()
+  })
 })

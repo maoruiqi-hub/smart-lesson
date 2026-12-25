@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.neu.CoursePlatform.entity.*;
 import com.neu.CoursePlatform.service.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import java.time.*;
 import java.util.*;
@@ -13,6 +14,7 @@ import static com.neu.CoursePlatform.student.study.StudySupport.*;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 class StudyTasks {
     private final StudySupport s;
     private final CurriculumGateway gateway;
@@ -60,6 +62,15 @@ class StudyTasks {
         var done=new HashSet<>(s.db.queryForList("select task_no from t62_study_completion where student_no=? and course_code=?",
                 String.class,student,course));
         var resources=bindings(course);
+        // Suppress only fresh work whose entire declared scope is mastered. Do not
+        // change the teacher's assignment, a graded submission or a requested revision.
+        Set<String> mastered=Set.of();
+        if (detailTaskNo==null) {
+            try { mastered=gateway.masteredIds(student,course); }
+            catch (RuntimeException ex) {
+                log.warn("Mastery unavailable, keeping all assigned work visible",ex);
+            }
+        }
         double threshold=ratio(course);
         Set<String> seen=new HashSet<>();
         ArrayNode result=s.array();
@@ -76,9 +87,11 @@ class StudyTasks {
             if (latest!=null && latest.getStatus()!=null && List.of("graded","submitted","returned").contains(latest.getStatus())) state=latest.getStatus();
             int max=task.getMaxAttempts()==null || task.getMaxAttempts()<1?3:task.getMaxAttempts();
             boolean late=task.getDeadline()!=null && now.isAfter(task.getDeadline());
+            var scope=gateway.taskKps(task.getKnowledgePoints(),null);
+            if (history.isEmpty() && "pending".equals(state) && !scope.isEmpty() && mastered.containsAll(scope)) continue;
             ObjectNode item=s.json.valueToTree(task);
             item.remove(List.of("gradingRule","knowledgePoints"));
-            item.set("kpIds",s.json.valueToTree(gateway.taskKps(task.getKnowledgePoints(),known)));
+            item.set("kpIds",s.json.valueToTree(known.isEmpty()?scope:gateway.taskKps(task.getKnowledgePoints(),known)));
             item.put("state",state).put("studentStatus",state).put("attempts",history.size()).put("maxAttempts",max)
                     .put("isQuiz",tasks.isQuizTask(task)).put("automatic",auto).put("overdue",late)
                     .put("canSubmit",!auto && open(task,now) && history.size()<max);

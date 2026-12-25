@@ -1,0 +1,91 @@
+/* Layout only. Use the tower artwork and standard navigation already supplied by StudyShell and StudyMap. */
+.study .network-view .atlas-frame .atlas-chart {
+  background: radial-gradient(ellipse at center, #2b130850, #160b09aa);
+}
+.study .network-view .atlas-frame .map-legend {
+  position: static;
+  display: flex;
+  justify-content: center;
+  gap: clamp(9px, 2vw, 36px);
+  box-shadow: none;
+  border-radius: 0;
+  border-top: 1px solid #ceab7c;
+  padding: 6px 10px;
+  background: var(--paper);
+}
+.study .network-view .atlas-frame .map-legend button {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.study .network-view .atlas-frame .map-legend button b {
+  width: 8px;
+  height: 8px;
+  min-width: 8px;
+  margin: 0;
+  border-radius: 50%;
+}
+.study .network-view .atlas-frame .map-legend button strong {
+  font: 600 14px Arial;
+}
+.study .network-view .atlas-frame .map-tools {
+  bottom: 57px;
+}
+@media (min-width: 941px) {
+  html:has(.network-view.expanded) {
+    overflow: hidden;
+  }
+  .study .network-view.expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 1900;
+    padding: 14px;
+    overflow: auto;
+
+    grid-template-columns: minmax(0, 1fr) clamp(350px, 26%, 450px);
+  }
+  .study .network-view.expanded .atlas-index {
+    display: none;
+  }
+  .study .network-view.expanded .space {
+    height: max(412px, calc(100dvh - 283px));
+  }
+  .study .network-view.expanded .atlas-chart {
+    height: max(412px, calc(100dvh - 150px));
+  }
+  .study .network-view.expanded .inspector {
+    max-height: calc(100dvh - 28px);
+  }
+}
+@media (max-width: 940px) {
+  .study .network-view .atlas-filter .expand-graph {
+    display: none;
+  }
+  .study .network-view .map-column {
+    display: contents;
+  }
+  .study .network-view .atlas-frame {
+    order: 0;
+  }
+  .study .network-view .inspector {
+    order: 1;
+  }
+  .study .network-view .map-column .atlas-index {
+    order: 2;
+  }
+}
+@media (max-width: 660px) {
+  .study .network-view .atlas-frame .map-legend {
+    justify-content: space-between;
+    gap: 2px;
+    padding: 7px;
+  }
+  .study .network-view .atlas-frame .map-legend button {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .study .network-view .atlas-frame .map-legend button strong {
+    font-size: 12px;
+  }
+}

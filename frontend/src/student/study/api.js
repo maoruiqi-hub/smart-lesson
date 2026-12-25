@@ -217,3 +217,10 @@ export const reason = (task) => {
   if (task.overdue) return '已逾期，可补交'
   return ''
 }
+
+export const bounties = courseCode => unwrap(api.get(url + '/bounties', {params:{courseCode}}))
+export const claimBounty = body => unwrap(api.post(url + '/bounties', body))
+export const resumeBounty = (courseCode,id) => unwrap(api.get(url + '/bounties/' + part(id), {params:{courseCode}}))
+
+export const registerContest = (courseCode, contestId) =>
+  unwrap(api.post(url + '/bounties/contests/' + part(contestId) + '/register', null, { params: { courseCode } }))

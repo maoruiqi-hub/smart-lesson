@@ -250,4 +250,109 @@ class StudyIntegrationTest {
         assertThrows(StudySupport.Problem.class,()->drills.submit("7701",id,duplicate));
         assertEquals(0,db.queryForObject("select count(*) from learning_answer_evidence where source_type='study_drill'",Integer.class));
     }
+    @Autowired BountyService bounties;
+
+    private BountyService.Claim daily() {
+        return new BountyService.Claim("1","102",bounties.board("7701","1").path("day").asText());
+    }
+
+    @Test void personalizedTasksPreserveHistoryAndMixedTopics() throws Exception {
+        teacherUpdate("update knowledge_mastery set mastery_score=90 where knowledge_point_id='102' and student_no='7701'");
+        teacherUpdate("update learning_task set knowledge_points='[\"102\",\"104\"]' where task_no='501'");
+        teacherUpdate("update learning_task set knowledge_points='[\"102\",\"missing\"]' where task_no='502'");
+        var rows=study.apply("7701","1").path("tasks");
+        assertEquals(2,rows.size());
+        assertEquals(2,tasks.list("7701","1",Set.of()).size());
+        assertTrue(bounties.board("7701","1").path("items").isEmpty());
+        assertEquals(4,db.queryForObject("select count(*) from task_assignment where student_no='7701'",Integer.class));
+        assertEquals("503",tasks.detail("7701","503").path("taskNo").asText());
+    }
+
+    @Test void registeringAwardsTheContestMedalImmediatelyAndOnlyOnce() throws Exception {
+        String api="/api/student/bounties/contests/python-sprint/register?courseCode=1";
+        mvc.perform(post(api)).andExpect(status().isUnauthorized());
+        mvc.perform(post(api).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.contests[0].registeredAt").isNumber())
+                .andExpect(jsonPath("$.data.badges[0].medalTitle").value("星火杯先锋"))
+                .andExpect(jsonPath("$.data.badges[0].contestId").value("python-sprint"));
+        var initial=bounties.board("7701","1");
+        assertEquals(1,initial.path("badges").size());
+        assertEquals(initial.at("/contests/0/registeredAt"),initial.at("/badges/0/earnedAt"));
+        assertEquals(0,initial.path("points").asInt());
+        assertEquals(0,db.queryForObject("select count(*) from t62_drill",Integer.class));
+        assertTrue(bounties.board("7702","1").path("badges").isEmpty());
+        var both=bounties.register("7701","1","python-creative");
+        assertEquals(2,both.path("badges").size());
+        assertEquals("创想之羽",both.at("/badges/1/medalTitle").asText());
+        teacherUpdate("update t62_contest set closes_at=DATEADD('HOUR',-1,CURRENT_TIMESTAMP),medal_title='新奖章' where contest_id='python-sprint'");
+        var retry=bounties.register("7701","1","python-sprint");
+        assertEquals(initial.at("/badges/0"),retry.at("/badges/0"));
+        assertEquals(2,db.queryForObject("select count(*) from t62_contest_registration",Integer.class));
+        assertThrows(StudySupport.Problem.class,()->bounties.register("7702","1","python-sprint"));
+    }
+
+    @Test void contestWindowsAndCourseScopeAreCheckedOnTheServer() throws Exception {
+        String api="/api/student/bounties/contests/python-sprint/register?courseCode=";
+        teacherUpdate("insert into course(course_code,course_name) values ('2','其他课程')");
+        mvc.perform(post(api+"2").session(session)).andExpect(status().isNotFound());
+        teacherUpdate("update t62_contest set opens_at=DATEADD('HOUR',1,CURRENT_TIMESTAMP)");
+        mvc.perform(post(api+"1").session(session)).andExpect(status().isConflict());
+        teacherUpdate("update t62_contest set opens_at=DATEADD('DAY',-1,CURRENT_TIMESTAMP),closes_at=DATEADD('HOUR',-1,CURRENT_TIMESTAMP)");
+        mvc.perform(post(api+"1").session(session)).andExpect(status().isConflict());
+        assertTrue(bounties.board("7701","1").path("badges").isEmpty());
+        assertEquals(0,db.queryForObject("select count(*) from t62_contest_registration",Integer.class));
+    }
+
+    @Test void bountyUsesOneTimedPacketAndOneReward() throws Exception {
+        mvc.perform(get("/api/student/bounties?courseCode=1")).andExpect(status().isUnauthorized());
+        var claim=daily();
+        var first=bounties.claim("7701",claim);
+        assertEquals(5,first.path("points").asInt());
+        String drill=first.at("/items/0/drillId").asText();
+        assertEquals(drill,bounties.claim("7701",claim).at("/items/0/drillId").asText());
+        assertTrue(drills.resumeBounty("7701","1",drill).at("/questions/0/answer").isMissingNode());
+        assertThrows(StudySupport.Problem.class,()->drills.resumeBounty("7702","1",drill));
+        assertThrows(StudySupport.Problem.class,()->drills.resumeBounty("7701","2",drill));
+        var data=new DrillService.Submit("ace",List.of(new DrillService.Answer("901",json.valueToTree("A")),
+                new DrillService.Answer("902",json.valueToTree("B")),new DrillService.Answer("903",json.valueToTree("2"))));
+        var record=drills.submit("7701",drill,data);
+        assertEquals(25,record.at("/bounty/bonus").asInt());
+        assertEquals("flame",record.at("/bounty/medal").asText());
+        assertEquals(record.toString(),drills.submit("7701",drill,data).toString());
+        var result=bounties.board("7701","1");
+        assertEquals(30,result.path("points").asInt());
+        assertEquals(1,result.path("badges").size());
+        assertEquals("won",result.at("/items/0/status").asText());
+        assertEquals(0,bounties.board("7702","1").path("points").asInt());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints={1,2})
+    void onlyPerfectScoresEarnMedals(int score) {
+        String drill=bounties.claim("7701",daily()).at("/items/0/drillId").asText();
+        var answers=List.of(new DrillService.Answer("901",json.valueToTree("A")),
+                new DrillService.Answer("902",json.valueToTree(score==2?"B":"A")),
+                new DrillService.Answer("903",json.valueToTree("99")));
+        var record=drills.submit("7701",drill,new DrillService.Submit("partial",answers));
+        assertEquals(score,record.path("correctCount").asInt());
+        assertEquals(score==2?25:0,record.at("/bounty/bonus").asInt());
+        var board=bounties.board("7701","1");
+        assertEquals(score==2?30:5,board.path("points").asInt());
+        assertEquals(score==2?"won":"lost",board.at("/items/0/status").asText());
+        assertTrue(board.path("badges").isEmpty());
+    }
+
+    @Test void lateClaimAndExpiryNeverGrantClearPoints() {
+        var offer=daily();
+        assertThrows(StudySupport.Problem.class,()->bounties.claim("7701",new BountyService.Claim("1","102","2000-01-01")));
+        String drill=bounties.claim("7701",offer).at("/items/0/drillId").asText();
+        db.update("update t62_drill set expires_at=1 where drill_id=?",drill);
+        db.update("update t62_bounty set expires_at=1 where drill_id=?",drill);
+        assertThrows(StudySupport.Problem.class,()->drills.resumeBounty("7701","1",drill));
+        var board=bounties.claim("7701",offer);
+        assertEquals("expired",board.at("/items/0/status").asText());
+        assertEquals(5,board.path("points").asInt());
+        assertTrue(board.path("badges").isEmpty());
+    }
 }

@@ -157,7 +157,7 @@ const scrollToBottom = async () => {
 const showNote = (question) => {
   errorMessage.value = 'AI 答疑暂未连接。已保留你的问题，可以稍后再问。'
   draft.value = question
-  messages.value.push({role:'note', content:props.pointNote || '回到知识地图，可以查看先修知识和相关资料。'})
+  messages.value.push({role:'note', content:props.pointNote || '回到知识图谱，可以查看先修知识和相关资料。'})
 }
 const sendQuestion = async () => {
   if (sending.value) return

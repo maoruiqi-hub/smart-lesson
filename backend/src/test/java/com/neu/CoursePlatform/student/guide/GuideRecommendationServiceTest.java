@@ -204,7 +204,7 @@ class GuideRecommendationServiceTest {
     void graphFailureKeepsAssignmentsAndGradesButNeverInventsProgressOrRecommendations() {
         Harness h = new Harness(Runnable::run);
         h.setInput(GuideTestFixtures.baseInput());
-        when(h.reader.read("7701", "1")).thenReturn(new GuideStudyReader.ReadResult(h.studyRef.get(), false, "知识地图加载失败"));
+        when(h.reader.read("7701", "1")).thenReturn(new GuideStudyReader.ReadResult(h.studyRef.get(), false, "知识图谱加载失败"));
         var home = h.service.home("7701", "1");
         assertNull(home.progress());
         assertNull(home.focus());

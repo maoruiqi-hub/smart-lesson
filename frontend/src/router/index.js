@@ -17,6 +17,7 @@ const routes = [
     component: MainLayout,
     children: [
       { path: 'dashboard', name: 'Dashboard', meta: learningMeta, component: () => import('../views/Dashboard.vue') },
+      { path: 'course/:code/bounties', name: 'Bounties', meta: { ...learningMeta, roles: ['student'] }, component: () => import('../student/study/BountyBoard.vue') },
       { path: 'tower-map', name: 'TowerMap', meta: gameMeta, component: () => import('../student/tower/TowerEntry.vue') },
       { path: 'data-center', name: 'DataCenter', meta: { ...gameMeta, roles: ['student'] }, component: () => import('../views/DataCenter.vue') },
       { path: 'floor/:kpId', name: 'FloorView', meta: { ...gameMeta, roles: ['student'] }, component: () => import('../views/FloorView.vue') },

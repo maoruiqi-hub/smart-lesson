@@ -33,7 +33,7 @@
           ></video>
           <div v-else-if="mediaFailed" class="st-stack">
             <h2>视频暂时不可用</h2><p>{{point?.description || '可以先查看课程知识点和其他材料。'}}</p>
-            <router-link class="primary" :to="graphLink(local,kp)">查看知识地图</router-link>
+            <router-link class="primary" :to="graphLink(local,kp)">查看知识图谱</router-link>
             <button class="secondary" @click="load">重试播放</button>
           </div>
           <iframe
@@ -120,7 +120,7 @@
               ><Icon name="sword" />去练三题</router-link
             >
             <small v-else-if="point && !point.canDrill">目前练习题不足三道，可以继续复习材料。</small>
-            <router-link :to="graphLink(local, kp)">← 查看知识地图</router-link>
+            <router-link :to="graphLink(local, kp)">← 查看知识图谱</router-link>
           </div>
         </aside>
       </div>

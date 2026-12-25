@@ -15,7 +15,7 @@
           <strong>{{ progress.mastered }}<small>/{{ progress.total }} 个知识点已掌握</small></strong>
           <div class="bar"><i :style="{ width: `${progress.masteryPct ?? 0}%` }"></i></div>
           <p>练过的知识点 {{ progress.evidenced }}/{{ progress.total }} · 未评估 {{ progress.unknown }}</p>
-          <div class="state-tags" aria-label="按学习状态打开知识地图">
+          <div class="state-tags" aria-label="按学习状态打开知识图谱">
             <button v-for="(name, key) in stateNames" :key="key" :class="key"
               :disabled="!progress.statusCounts[key]" @click="showPoints(key)">
               {{ name }} {{ progress.statusCounts[key] || 0 }}<span v-if="progress.statusCounts[key]"> ›</span>

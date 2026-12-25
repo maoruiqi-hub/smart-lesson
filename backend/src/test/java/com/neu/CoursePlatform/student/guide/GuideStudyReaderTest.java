@@ -70,7 +70,7 @@ class GuideStudyReaderTest {
         var reader = new GuideStudyReader(provider, mapper);
         var partial = reader.read("7701", "1");
         assertFalse(partial.available());
-        assertTrue(partial.message().contains("知识地图"));
+        assertTrue(partial.message().contains("知识图谱"));
         assertEquals("9", partial.snapshot().tasks().get(0).taskNo());
         assertEquals(null, reader.read("7701", "2").snapshot());
         var empty = mapper.readTree("{\"courseCode\":\"1\",\"nodes\":[]}");

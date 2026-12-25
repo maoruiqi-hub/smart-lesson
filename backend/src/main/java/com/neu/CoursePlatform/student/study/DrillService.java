@@ -23,7 +23,7 @@ public class DrillService {
     record Start(String courseCode,String kpId,String runId,String nodeId,String recId,String actionId) {}
     record Answer(String questionId,JsonNode studentAnswer) {}
     record Submit(String actionId,List<Answer> answers) {}
-    record Drill(String id,String course,String kp,String run,String node,String digest,List<String> ids,String version,
+    record Drill(String id,String action,String course,String kp,String run,String node,String digest,List<String> ids,String version,
                  long expires,String submitKey,String submitHash,String result) {}
 
     // A dedicated allowlist is needed because the legacy question table has no publication flag.
@@ -68,7 +68,7 @@ public class DrillService {
 
     private Drill find(String student,String value,boolean byKey) {
         var rows=s.db.query("select * from t62_drill where student_no=? and "+(byKey?"action_id":"drill_id")+"=?",
-                (rs,i)->new Drill(rs.getString("drill_id"),rs.getString("course_code"),rs.getString("kp_id"),
+                (rs,i)->new Drill(rs.getString("drill_id"),rs.getString("action_id"),rs.getString("course_code"),rs.getString("kp_id"),
                         rs.getString("run_id"),rs.getString("node_id"),rs.getString("digest"),
                         s.json.convertValue(s.parse(rs.getString("question_ids")),new com.fasterxml.jackson.core.type.TypeReference<List<String>>(){}),
                         rs.getString("version_hash"),rs.getLong("expires_at"),rs.getString("submit_key"),
@@ -131,6 +131,12 @@ public class DrillService {
         return result;
     }
 
+    JsonNode resumeBounty(String student,String course,String drill) {
+        var d=find(student,drill,false);
+        require(d!=null && d.action.startsWith(BountyService.PREFIX) && d.course.equals(course),404,"未找到已接取的悬赏");
+        return view(student,d);
+    }
+
     private JsonNode view(String student,Drill d) {
         if (d.result!=null) return s.parse(d.result);
         return packet(d.id,d.expires,validate(student,d));
@@ -185,6 +191,7 @@ public class DrillService {
             row.set("studentAnswer",answers.get(answer.questionId()));
             results.add(row);
         }
+        if (d.action.startsWith(BountyService.PREFIX)) BountyService.settle(s,student,d.id,receipt,now);
         s.db.update("update t62_drill set submit_key=?, submit_hash=?,attempt_id=?,receipt=?,finished_at=? where drill_id=?",
                 input.actionId,digest,attempt,receipt.toString(),now,d.id);
         return receipt;

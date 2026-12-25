@@ -50,3 +50,10 @@ INSERT INTO learning_answer_evidence(evidence_id,student_no,course_code,question
  ('e101','7701','1','908','101',1,1,true,true,'0','battle_room','prior1','demo:101','progressive-v1',CURRENT_TIMESTAMP),
  ('e102','7701','1','907','102',1,1,true,false,'A','battle_room','prior2','demo:102','progressive-v1',CURRENT_TIMESTAMP),
  ('e104','7701','1','909','104',1,1,true,true,'3','battle_room','prior3','demo:104','progressive-v1',CURRENT_TIMESTAMP);
+
+-- Course-only practice events. These do not register anyone with an external organizer.
+INSERT INTO t62_contest(course_code,contest_id,title,description,venue,opens_at,closes_at,starts_at,medal,medal_title,is_demo) VALUES
+ ('1','python-sprint','星火杯 · Python 编程赛','用索引、切片与循环解决三道编程题，适合想练习序列操作的同学。','线上个人赛 · 60 分钟',
+  DATEADD('DAY',-2,CURRENT_TIMESTAMP),DATEADD('HOUR',36,CURRENT_TIMESTAMP),DATEADD('HOUR',48,CURRENT_TIMESTAMP),'cup','星火杯先锋',TRUE),
+ ('1','python-creative','算法创想赛 · 数据故事','用 Python 整理一组数据并制作可视化作品，展示你的分析思路。','线上作品赛 · 个人投稿',
+  DATEADD('DAY',-1,CURRENT_TIMESTAMP),DATEADD('DAY',5,CURRENT_TIMESTAMP),DATEADD('DAY',6,CURRENT_TIMESTAMP),'quill','创想之羽',TRUE);
