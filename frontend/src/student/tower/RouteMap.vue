@@ -43,12 +43,10 @@
     </div>
     <div class="glass mapinfo">
       <span class="eyebrow">第 {{ run.section || 1 }} 章　/　塔图</span>
-      <h1>{{ node.roomType==='event'?node.kpName:title(node) }}</h1>
+      <h1>{{ roomTitle[node.roomType] }}</h1>
       <span class="tag"
-        >{{ roomTitle[node.roomType] }} ·
-        {{
-          stateText[node.status]
-        }}</span
+        >{{ !node.optional && node.roomType !== 'boss' && node.kpName ? `${node.kpName} · ` : ''
+        }}{{ stateText[node.status] }}</span
       >
       <div class="line" />
       <p>{{ description }}</p>
@@ -57,14 +55,20 @@
           先去 {{ title(byId[id]) }} ›
         </button>
       </div>
-      <div v-else-if="battle" class="tray">
+      <div v-else-if="battle || node.roomType === 'event'" class="tray">
+        <div v-if="node.mastery != null && node.roomType !== 'boss'" class="spread">
+          当前掌握度<strong>{{ Math.round(node.mastery) }}%</strong>
+        </div>
         <div class="spread">
           题量<strong>{{ node.total }} 题</strong>
         </div>
-        <div class="spread">
+        <div v-if="battle" class="spread">
           敌方生命<strong>{{ node.enemyHp }}</strong>
         </div>
-        <div class="spread">答错一次<span class="red">−12 体力</span></div>
+        <div class="spread">
+          预计金币<strong>{{ goldExpectation }}</strong>
+        </div>
+        <div class="spread">单场护盾<span>最多使用 1 张</span></div>
       </div>
       <div class="buttons">
         <button
@@ -82,7 +86,7 @@
               ? run.battle.strategies?.[node.nodeId] ? '重试精英战' : '选择打法'
               : node.optional
               ? '进入' + roomTitle[node.roomType]
-              : '准备挑战'
+              : '进入挑战'
           }}
         </button>
         <button v-if="node.kpId && !node.optional && node.roomType !== 'boss'" class="btn" @click="emit('learn')">查看知识点</button>
@@ -112,12 +116,7 @@ const props = defineProps({ run: Object, node: Object, busy: Boolean })
 const emit = defineEmits(['select', 'act', 'history', 'learn', 'open'])
 const scroll = ref()
 const stateText = { available: '可进入', failed: '可重试', locked: '未开放', cleared: '已通过' }
-const title = (m) =>
-  m.optional
-    ? roomTitle[m.roomType]
-    : m.roomType === 'boss'
-    ? '章节首领'
-    : m.roomType === 'event' ? `${m.kpName}备战` : m.kpName
+const title = (m) => roomTitle[m.roomType] || m.kpName
 const byId = computed(() => Object.fromEntries(props.run.nodes.map((n) => [n.nodeId, n])))
 const battles = computed(() => props.run.nodes.filter((n) => n.enemyHp))
 const branchChoice = computed(() => props.run.nodes.filter(n =>
@@ -125,6 +124,12 @@ const branchChoice = computed(() => props.run.nodes.filter(n =>
 ).length === 2)
 const battle = computed(() => !!props.node.enemyHp)
 const done = computed(() => battles.value.filter((n) => n.status === 'cleared').length)
+const goldExpectation = computed(() => {
+  const t = props.node.roomType
+  if (t === 'boss') return '20–25 金 · 通关回满生命'
+  if (t === 'event' || t === 'elite') return '15–20 金（直攻最高 30）'
+  return '10–15 金'
+})
 const description = computed(() => {
   const n = props.node
   if (n.missing.length) return '沿着亮起的路线，先完成下方标出的关卡。'

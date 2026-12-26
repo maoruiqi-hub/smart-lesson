@@ -26,11 +26,11 @@
           点击大厅左上角的头像或姓名，可以查看学习建议或退出登录。进入塔图后，沿实线完成前置关卡，虚线通往商店和篝火。查看课程内容无需解锁。
         </p>
         <h3>遇到守书鸮</h3>
-        <p>先练三题，全对可直接过关，答对两题可得一张备战盾。也能直接迎战，过关多得 10 金币。确认后本关不能换打法。</p>
+        <p>先练三题，全对可直接过关，答对两题获得一张通用强盾（可带入后续战斗，背包上限 4 盾 / 2 药）。也能直接迎战，过关多得 10 金币。确认后本关锁定打法。</p>
         <h3>对战与备战</h3>
         <p>
           每场 30 体力，答错扣 12，连续命中造成 10、12、14、16
-          点伤害。普通与精英战答完且存活即可通过，首领战必须击败对手。击败后继续答题，每答对一题恢复 5 生命。
+          点伤害。每场战斗最多使用 1 张护盾。普通与精英战答完且存活即可通过，首领战必须击败对手，击败章节首领自动回满生命并继承背包道具进入下一章。
         </p>
         <p>
           失败或撤退扣 25 生命。每连胜三场恢复
@@ -43,10 +43,9 @@
         <template v-else
           ><p>生命 {{ game.hp }} / 100　 金币 {{ game.gold }}　 连胜 {{ game.streak }}</p>
           <p>
-            轻盾 × {{ game.inventory.light || 0 }}　强盾 × {{ game.inventory.strong || 0 }}　备战盾 ×
-            {{ game.shields.length }}
+            轻盾 × {{ game.inventory.light || 0 }}　强盾 × {{ game.inventory.strong || 0 }}（共 {{ game.shieldCount ?? ((game.inventory.light || 0) + (game.inventory.strong || 0)) }} / {{ game.maxShields ?? 4 }}）
           </p>
-          <small>轻盾抵挡 8 点伤害，强盾抵挡 12 点。备战盾仅限本场使用。每题至多使用一张，答对也消耗。</small>
+          <small>轻盾抵挡 8 点伤害，强盾抵挡 12 点。每场战斗至多使用 1 张护盾，答对也消耗；恢复药最多携带 {{ game.maxPotions ?? 2 }} 瓶。</small>
           <template v-if="!ended && !game.fight && !game.training && !game.settled && (game.inventory.light || game.inventory.strong)">
             <h3>下一战的第一题</h3>
             <div class="gear">

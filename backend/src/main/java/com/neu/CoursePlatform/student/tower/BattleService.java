@@ -252,8 +252,7 @@ public class BattleService {
                 } else {
                     b.begin(target,packs.select(student,course,plan,target,false,Set.of()),false);
                     if (event && b.legacyPracticeShields.remove(target.nodeId())) {
-                        b.practiceShield=UUID.randomUUID().toString();
-                        b.shields.put(b.practiceShield,12);
+                        b.grantPracticeShield();
                     }
                 }
             }
@@ -295,7 +294,6 @@ public class BattleService {
         }
         boolean reviewing = b.review;
         if (!reviewing && "settled".equals(b.phase)) {
-            if (b.practiceShield!=null) b.shields.remove(b.practiceShield);
             settle(run,b,plan);
         }
         if ("map".equals(b.phase)) {
@@ -306,6 +304,7 @@ public class BattleService {
             String destination="drill".equals(b.phase) ? b.eventId : b.nodeId;
             if ("dismiss".equals(op) && "boss".equals(b.roomType) && !"failed".equals(b.outcome)
                     && !plan.remaining().isEmpty()) {
+                b.life = 100;
                 destination=routes.advance(student,course,run,plan);
             } else if ("settled".equals(b.phase) || "dismiss".equals(op)) {
                 destination=routes.next(run,plan,destination);
@@ -331,17 +330,17 @@ public class BattleService {
     private void finishDrill(Battle b,int score) {
         b.drillScore=score;
         if (score==3) b.win(true);
-        if (score==2) {
-            b.practiceShield=UUID.randomUUID().toString();
-            b.shields.put(b.practiceShield,12);
-        }
+        if (score==2) b.grantPracticeShield();
     }
 
     private void turn(Battle b,Action a,String student,String course,TowerPlanner.Plan plan) {
         require(Objects.equals(a.packId(),b.packId) && Objects.equals(a.turnIndex(),b.answers.size()+1));
         var card=b.pack.get(b.answers.size());
         require(card.questionId().equals(a.questionId()) && a.studentAnswer()!=null);
-        require(a.shieldItemId()==null || (!b.review && "answering".equals(b.phase) && b.shields.containsKey(a.shieldItemId())));
+        if (a.shieldItemId()!=null) {
+            if (b.shieldUsed) throw new IllegalArgumentException("本场战斗已使用过护盾");
+            require(!b.review && "answering".equals(b.phase) && b.shields.containsKey(a.shieldItemId()));
+        }
         List<String> choice=new ArrayList<>();
         if ("single".equals(card.type())) {
             require(a.studentAnswer().isTextual());

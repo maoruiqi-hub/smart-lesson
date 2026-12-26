@@ -1,8 +1,8 @@
 export const roomTitle = {
-  event: '精英备战',
-  elite: '精英战',
-  battle: '普通战',
-  boss: '首领战',
+  event: '备战',
+  elite: '精英房',
+  battle: '普通房',
+  boss: '首领房',
   rest: '篝火',
   shop: '商店',
   diagnosis: '诊断',

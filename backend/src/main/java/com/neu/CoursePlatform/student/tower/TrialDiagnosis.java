@@ -50,7 +50,7 @@ public class TrialDiagnosis {
         var request=new AgenticRequest();
         request.setCourseCode(event.course());
         request.setKnowledgePointId(event.point());
-        request.setContent("从错题中选一道复习，全对则选一道代表题。summary 只填题号数字，recommendedAction 只填 trace、compare、vary 或 explain。");
+        request.setContent("根据已判定回合给出简短针对性的学习建议，返回 summary 和 recommendedAction。");
         var turns=event.turns();
         request.setContext(Map.of("knowledgePointId",event.point(),"roomType",event.type(),
                 "cleared",event.cleared(),"correctRate",turns.stream().filter(Battle.Feedback::correct).count()/(double)turns.size(),
@@ -70,28 +70,43 @@ public class TrialDiagnosis {
                 event.evaluation(),json.writeValueAsString(output));
     }
 
-    // Restrict the model to choosing one played question and a review technique.
-    // This also protects older providers that still respond with free-form prose.
+    // Prefer genuine free-form LLM analysis when present; fall back cleanly to safe turn templates
+    // when a provider returns bare turn indices or blank fields.
     static Map<String,String> review(Request event, Map<?,?> selection) {
         var turns=event.turns();
         boolean allCorrect=turns.stream().allMatch(Battle.Feedback::correct);
         var eligible=turns.stream().filter(t -> allCorrect || !t.correct()).toList();
         if (eligible.isEmpty()) return Map.of("status","skipped");
-        String chosen=String.valueOf(selection.get("summary")).strip();
-        var pick=eligible.stream().filter(t->String.valueOf(t.turnIndex()).equals(chosen))
+
+        String rawSummary=selection.get("summary") instanceof String s ? s.strip() : "";
+        String rawAction=selection.get("recommendedAction") instanceof String a ? a.strip() : "";
+        boolean isBareIndex=rawSummary.matches("\\d+");
+        boolean isEnumAction=Set.of("trace","compare","vary","explain").contains(rawAction);
+
+        if (!rawSummary.isBlank() && !isBareIndex) {
+            String action = (!rawAction.isBlank() && !isEnumAction)
+                    ? rawAction
+                    : fallbackAction(rawAction, allCorrect);
+            return Map.of("status","success","summary",rawSummary,"action",action);
+        }
+
+        var pick=eligible.stream().filter(t->String.valueOf(t.turnIndex()).equals(rawSummary))
                 .findFirst().orElse(eligible.get(0));
         var options=event.played().get(turns.indexOf(pick)).options();
         String answer=String.join("、",pick.correctOptionIds().stream()
                 .map(id->options.getOrDefault(id,id)).toList());
         String summary="第 "+pick.turnIndex()+" 题"+(allCorrect?"答对了。": "的正确答案是「"+answer+"」。");
         if (answer.isBlank() || answer.length()>65) summary="再看一遍第 "+pick.turnIndex()+" 题。";
-        String action=switch (String.valueOf(selection.get("recommendedAction"))) {
+        return Map.of("status","success","summary",summary,"action",fallbackAction(rawAction,allCorrect));
+    }
+
+    private static String fallbackAction(String key, boolean allCorrect) {
+        return switch (key) {
             case "trace" -> "把每一步的结果写下来，看看哪一步最容易出错。";
             case "compare" -> allCorrect ? "试着说说其他选项为什么不合适。" : "对照你的选择，找出两个选项的关键区别。";
             case "vary" -> "换一个条件再做一遍，答案会变吗？";
             default -> "先遮住答案，用自己的话讲一遍解题思路。";
         };
-        return Map.of("status","success","summary",summary,"action",action);
     }
 
     JsonNode read(Battle b,Timestamp settled) {
