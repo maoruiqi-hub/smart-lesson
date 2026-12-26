@@ -99,6 +99,10 @@ describe('B learning flow', () => {
       from: 'graph',
     })
   })
+  it('keeps the exact report when visiting bounties from the medal wall without a node', () => {
+    const query = { courseId:'1', from:'report', runId:'R7', reportId:'E4' }
+    expect(context({ params:{ code:'1' }, query })).toEqual(query)
+  })
   it('counts submitted and graded only once and preserves the actual point value', async () => {
     api.get.mockResolvedValueOnce(
       ok(

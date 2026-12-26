@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { changesProgress } from './badges'
+import { destination } from '../tower/navigation'
+import { changesProgress, unlockReport } from './badges'
 
 const post=(url,data,code=200)=>changesProgress({config:{method:'post',url},data:{data,code}})
 it('只在成功过关时检查新增的登塔成就',()=>{
@@ -17,4 +18,11 @@ it('学习任务实际完成后检查成就',()=>{
   expect(post('/api/student/drills/d/submit',{})).toBe(true)
   expect(post('/api/tasks/t/submit',null,409)).toBe(false)
   expect(post('/api/tasks/t/submit',{})).toBe(true)
+})
+
+it('登塔解锁提示和结算按钮带上原局，学习解锁不带上次战报', () => {
+  const response = { config:{url:'/api/students/1/tower-run/v2/R7/nodes/N4/event'}, data:{data:{evaluationId:'E4'}} }
+  const target = destination('achievements', {courseId:'1', ...unlockReport(response)})
+  expect(target.query).toEqual({courseId:'1',tab:'achievements',from:'report',runId:'R7',reportId:'E4'})
+  expect(unlockReport({config:{url:'/api/student/drills/1/submit'},data:response.data})).toEqual({})
 })

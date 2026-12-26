@@ -64,7 +64,7 @@
           </button></template
         >
         <div class="spread">
-          <button class="link" @click="router.push({name:'DataCenter',query:{courseId,tab:'profile'}})">个人记录 ›</button>
+          <button class="link" @click="router.push({name:'DataCenter',query:{courseId,tab:'profile'}})">成长档案 ›</button>
           <button class="link" @click="router.push({name:'DataCenter',query:{courseId,tab:'achievements'}})">我的成就 ›</button>
           <button v-if="!ended && game?.shop && !game.fight && !game.training && !game.settled" class="link"
             @click="locateShop">在塔图定位商店 ›</button>
@@ -122,6 +122,9 @@ async function signOut() {
 </script>
 
 <style scoped>
+.ember .camp-dialog.honor-dialog > article {padding:clamp(16px,2.3vw,28px);gap:10px}
+.ember .camp-dialog.honor-dialog > article > .line {display:none}
+.ember .camp-dialog.honor-dialog h2 {margin:0}
 .ember .camp-dialog.handbook {width:min(94vw,876px);max-height:92dvh}
 .ember .camp-dialog.handbook article {padding:clamp(14px,2.5vw,30px);gap:12px}
 .ember .camp-dialog.handbook :is(.line,h2,h3,p) {margin:0}

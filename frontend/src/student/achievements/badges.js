@@ -10,11 +10,19 @@ export async function loadBadges(student, course) {
   return data.data
 }
 
+const battlePath = /\/tower-run\/v2\/([\w-]+)\/nodes\/[\w-]+\/(turns|event)$/
+
+export function unlockReport({ config, data }) {
+  const runId = battlePath.exec(config?.url)?.[1]
+  const reportId = data?.data?.evaluationId
+  return runId && reportId ? { from: 'report', runId, reportId } : {}
+}
+
 export function changesProgress({ config, data }) {
   if (config?.method !== 'post' || data?.code !== 200) return false
   const path = config.url || ''
   const result = data.data
-  if (/\/tower-run\/v2\/[^/]+\/nodes\/[^/]+\/(turns|event)$/.test(path)) {
+  if (battlePath.test(path)) {
     return result?.phase === 'settled' && !result.review && result.outcome !== 'failed'
   }
   if (path.endsWith('/student/study/events/batch')) return !!result?.completed?.length

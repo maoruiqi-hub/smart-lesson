@@ -91,21 +91,7 @@
         </div>
         <p v-else class="st-panel">今日暂无适合你的悬赏。已掌握的知识点和题目不足三道的知识点会自动跳过。</p>
       </template>
-      <section class="collection st-stack">
-        <div class="st-row spread">
-          <h2>我的悬赏勋章</h2>
-          <span>已点亮 {{ board.badges.length }} / {{ collection.length }}</span>
-        </div>
-        <div class="contracts">
-          <div v-for="info in collection" :key="info.id" class="st-row" :class="{ locked: !info.badge }">
-            <BountyMedal :kind="info.medal" :title="info.title" />
-            <div>
-              <h3>{{ info.title }}</h3>
-              <p>{{ info.badge ? info.badge.name + ' · ' + info.badge.day : info.goal }}</p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <BountyCollection :board="board" />
     </div>
     <p v-else-if="busy" role="status">正在寻找适合你的悬赏…</p>
   </StudyShell>
@@ -116,6 +102,7 @@ import { useRoute } from 'vue-router'
 import StudyShell from './StudyShell.vue'
 import DrillPanel from './DrillPanel.vue'
 import BountyMedal, { medals } from './BountyMedal.vue'
+import BountyCollection from './BountyCollection.vue'
 import ContestSignups from './ContestSignups.vue'
 import { bounties, claimBounty, registerContest, pointLink } from './api'
 const route = useRoute(),
@@ -143,25 +130,6 @@ function selectTab(value) {
   tab.value = value
   notice.value = ''
 }
-const collection = computed(() => {
-  const { contests = [], badges } = board.value
-  return [
-    ...contests.map((c) => ({
-      id: 'contest-' + c.contestId,
-      medal: c.medal,
-      title: c.medalTitle,
-      goal: '报名「' + c.name + '」解锁',
-      badge: badges.find((b) => b.contestId === c.contestId),
-    })),
-    ...['flame', 'blade', 'star'].map((key) => ({
-      id: key,
-      medal: key,
-      title: medals[key].title,
-      goal: medals[key].goal + '悬赏满分解锁',
-      badge: badges.find((b) => !b.contestId && b.medal === key),
-    })),
-  ]
-})
 function timer(end) {
   const sec = Math.max(0, Math.ceil((end - now.value) / 1000))
   return [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60]
@@ -253,15 +221,6 @@ onUnmounted(() => clearInterval(interval))
 .study .tabs button:hover {
   box-shadow: inset 0 0 0 1px #ffdd9e;
 }
-.collection .contracts {
-  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
-}
-.collection .contracts .st-row {
-  gap: 10px;
-}
-.collection .contracts p {
-  font-size: 13px;
-}
 @media (max-width: 600px) {
   .study .tabs button {
     padding: 9px 11px;
@@ -272,8 +231,7 @@ onUnmounted(() => clearInterval(interval))
 
 .wallet,
 .clock,
-.award,
-.collection {
+.award {
   background: linear-gradient(125deg, #42251bed, #181314ee);
   border: 1px solid #a7733c;
   border-radius: 12px;
@@ -328,25 +286,5 @@ onUnmounted(() => clearInterval(interval))
 .contract :is(button, a) {
   margin-top: 12px;
   width: 100%;
-}
-.collection {
-  padding: 16px 24px;
-}
-.collection .st-row {
-  flex-wrap: nowrap;
-}
-.collection .bounty-medal {
-  width: 63px;
-}
-.collection h2,
-.collection h3 {
-  color: #ffdc8b;
-}
-.locked .bounty-medal {
-  filter: grayscale(0.9);
-  opacity: 0.63;
-}
-.locked p {
-  color: #cab9af;
 }
 </style>

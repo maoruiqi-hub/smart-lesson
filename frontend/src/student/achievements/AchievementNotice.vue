@@ -13,22 +13,22 @@ import { useRouter } from 'vue-router'
 import api from '../../api'
 import Stamp from '../camp/Stamp.vue'
 import { destination } from '../tower/navigation'
-import { changesProgress, loadBadges, stamps } from './badges'
+import { changesProgress, loadBadges, stamps, unlockReport } from './badges'
 const props = defineProps({ studentNo: String, courseCode: String })
 const router = useRouter()
 const unlocked = ref([])
-let seen, timer, disposed = false
+let seen, timer, disposed = false, origin = {}
 function clear() {
   clearTimeout(timer)
   unlocked.value = []
 }
 function open() {
   clear()
-  router.push(destination('achievements', {courseId: props.courseCode}))
+  router.push(destination('achievements', { courseId: props.courseCode, ...origin }))
 }
 // The layout keys this component by student and course. Establish a silent historical
 // baseline once and serialize updates so late responses cannot announce old rewards.
-async function refresh() {
+async function refresh(context = {}) {
   if (disposed) return
   const all = await loadBadges(props.studentNo, props.courseCode)
   if (disposed) return
@@ -37,12 +37,16 @@ async function refresh() {
   seen = new Set(earned.map(item => item.id))
   if (!fresh.length) return
   clearTimeout(timer)
+  origin = context
   unlocked.value = fresh
   timer = setTimeout(clear, 5200)
 }
 let queue = refresh().catch(() => {})
 const listener = api.interceptors.response.use(response => {
-  if (changesProgress(response)) queue = queue.then(refresh).catch(() => {})
+  if (changesProgress(response)) {
+    const context = unlockReport(response)
+    queue = queue.then(() => refresh(context)).catch(() => {})
+  }
   return response
 })
 onBeforeUnmount(() => {

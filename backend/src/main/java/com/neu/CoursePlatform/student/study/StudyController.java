@@ -43,6 +43,10 @@ public class StudyController {
     public Result<?> study(HttpSession session,@RequestParam String courseCode) {
         return Result.ok(service.snapshot(student(session),courseCode));
     }
+    @GetMapping("/study/growth")
+    public Result<?> growth(HttpSession session,@RequestParam String courseCode) {
+        return Result.ok(service.growth(student(session),id(courseCode)));
+    }
     @GetMapping("/study/tasks")
     public Result<?> list(HttpSession session,@RequestParam String courseCode) {
         return Result.ok(tasks.list(student(session),id(courseCode),Set.of()));

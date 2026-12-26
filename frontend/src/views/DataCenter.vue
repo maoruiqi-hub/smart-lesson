@@ -11,10 +11,10 @@
     <div v-else class="data-shell">
       <header class="data-header">
         <div class="header-main">
-          <el-button class="back-button" @click="$router.push({name:'DataCenter',query:{courseId}})">返回</el-button>
+          <el-button class="back-button" @click="$router.push(archiveBack)">{{ archiveBack.name === 'TowerMap' ? '‹ 返回战报' : '‹ 返回营地' }}</el-button>
           <p class="kicker">星火营地</p>
-          <h1>成长档案</h1>
-          <p class="header-sub">查看学习进度、成就、能力和已发布成绩。</p>
+          <h1>角色资料</h1>
+          <p class="header-sub">{{ user.name || user.username }}　·　{{ courseName }}</p>
         </div>
         <div class="header-side">
           <div class="course-bar">
@@ -72,6 +72,16 @@
       />
 
       <el-tabs v-model="activeTab" class="guide-tabs" @tab-change="syncTabToRoute">
+        <el-tab-pane label="成长档案" name="profile">
+          <div v-if="activeTab === 'profile'" class="tab-content">
+            <GuideProfileSummary :student-no="studentNo" :course-code="courseId" @achievements="syncTabToRoute('achievements')"
+              :progress="home?.progress" :task-counts="home?.taskCounts" :latest-run="latestRun" />
+            <div class="record-actions">
+              <button v-if="game" @click="navigate({ name:'TowerMap', query:{ courseId, from:'profile', view:'history' } })">翻阅历次战报 ›</button>
+              <button @click="navigate({name:'DataCenter',query:{courseId, panel:'bag'}})">打开背包 ›</button>
+            </div>
+          </div>
+        </el-tab-pane>
         <el-tab-pane label="学习概览" name="home">
           <div v-if="activeTab === 'home'" class="tab-content">
             <div v-if="home" class="home-grid">
@@ -167,19 +177,9 @@
             />
           </div>
         </el-tab-pane>
-        <el-tab-pane label="成就" name="achievements">
-          <AchievementCollection v-if="activeTab==='achievements'" :student-no="studentNo" :course-code="courseId" />
-        </el-tab-pane>
-        <el-tab-pane label="个人记录" name="profile">
-          <div v-if="activeTab === 'profile'" class="tab-content">
-            <GuideProfileSummary :student-no="studentNo" :course-code="courseId"
-              :progress="home?.progress" :task-counts="home?.taskCounts" :latest-run="latestRun" />
-            <div class="record-actions">
-              <button @click="syncTabToRoute('achievements')">查看登塔与学习成就 ›</button>
-              <button v-if="game" @click="navigate({ name:'TowerMap', query:{ courseId, from:'profile', view:'history' } })">翻阅历次战报 ›</button>
-              <button @click="navigate({name:'DataCenter',query:{courseId, panel:'bag'}})">返回角色与背包 ›</button>
-            </div>
-          </div>
+        <el-tab-pane label="成就勋章" name="achievements">
+          <AchievementWall v-if="activeTab==='achievements'" :student="studentNo" :course-id="courseId" :course-name="courseName"
+            :report="archiveBack.name === 'TowerMap' ? archiveBack.query : undefined" />
         </el-tab-pane>
       </el-tabs>
     </div>
@@ -206,7 +206,7 @@ import HomeMetrics from '../student/guide/components/HomeMetrics.vue'
 import ScoreTrend from '../student/guide/components/ScoreTrend.vue'
 import GuideGrades from '../student/guide/components/GuideGrades.vue'
 import GuideProgress from '../student/guide/components/GuideProgress.vue'
-import AchievementCollection from '../student/achievements/AchievementCollection.vue'
+import AchievementWall from '../student/hall/AchievementWall.vue'
 import GuideProfileSummary from '../student/guide/components/GuideProfileSummary.vue'
 
 const VALID_TABS = ['home', 'grades', 'ability', 'progress', 'profile', 'achievements']
@@ -218,6 +218,13 @@ const courseId = computed(() => getCourseId(route))
 const courseName = computed(() => {
   const found = courseOptions.value.find(c => c.courseCode === String(courseId.value))
   return found?.courseName || route.query.courseName || localStorage.getItem('courseName') || ''
+})
+const archiveBack = computed(() => {
+  const { from, runId, reportId } = route.query
+  if (from === 'report' && typeof reportId === 'string' && typeof runId === 'string') {
+    return { name:'TowerMap', query:{ courseId:courseId.value, runId, reportId } }
+  }
+  return { name:'DataCenter', query:{ courseId:courseId.value } }
 })
 const taskNo = computed(() => route.query.taskNo ? String(route.query.taskNo) : '')
 const activeTab = ref(VALID_TABS.includes(String(route.query.tab || '')) ? String(route.query.tab) : 'home')
@@ -332,7 +339,7 @@ const handleCourseChange = value => {
   const next = String(value || '')
   if (!next || next === String(courseId.value)) return
   // The route guard validates membership and asks before changing the saved course.
-  const query = { courseId: next }
+  const query = { courseId: next, tab: activeTab.value }
   router.replace({ path: route.path, query })
 }
 

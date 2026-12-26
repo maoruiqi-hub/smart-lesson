@@ -6,6 +6,7 @@ import com.neu.CoursePlatform.service.CourseService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import java.time.LocalDate;
 import java.util.*;
 import static com.neu.CoursePlatform.student.study.StudySupport.*;
 
@@ -19,6 +20,49 @@ class StudyService {
     private final CurriculumGateway curriculum;
     private final DrillService drills;
     private final CourseService courses;
+
+    // Server calendar days, like the local timestamps stored by the study and tower services.
+    // Replaying a question adds practice, but cannot improve the first-attempt score.
+    ObjectNode growth(String student, String course) {
+        require(courses.getById(course) != null, 404, "课程不存在");
+        LocalDate today = LocalDate.now();
+        var start = today.minusDays(6).atStartOfDay();
+        var end = today.plusDays(1).atStartOfDay();
+        var active = new HashSet<LocalDate>();
+        var result = s.obj().put("courseCode", course).put("answers",0).put("firstAttempts",0).put("firstCorrect",0);
+        s.db.query("""
+                select cast(answered_at as date) as activity_day, count(*),
+                    sum(case when first_attempt and question_order=1 then 1 else 0 end),
+                    sum(case when first_attempt and question_order=1 and correct then 1 else 0 end)
+                from (
+                    select answered_at, first_attempt, correct,
+                        row_number() over (partition by question_id order by answered_at, evidence_id) as question_order
+                    from learning_answer_evidence
+                    where student_no=? and course_code=? and answered_at<?
+                ) ranked
+                where answered_at>=?
+                group by cast(answered_at as date)
+                """, rs -> {
+            active.add(rs.getDate(1).toLocalDate());
+            result.put("answers",result.path("answers").asInt()+rs.getInt(2));
+            result.put("firstAttempts",result.path("firstAttempts").asInt()+rs.getInt(3));
+            result.put("firstCorrect",result.path("firstCorrect").asInt()+rs.getInt(4));
+        },student,course,end,start);
+        s.db.query("""
+                select cast(s.submit_time as date) from task_submission s
+                join learning_task t on t.task_no=s.task_no
+                where s.student_no=? and t.course_code=? and s.submit_time>=? and s.submit_time<?
+                    and s.status in ('submitted','graded','returned','superseded')
+                union
+                select cast(finished_at as date) from t62_study_completion
+                where student_no=? and course_code=? and finished_at>=? and finished_at<?
+                """, rs -> { active.add(rs.getDate(1).toLocalDate()); },student,course,start,end,student,course,start,end);
+        var days = result.putArray("days");
+        for (var day=start.toLocalDate(); !day.isAfter(today); day=day.plusDays(1)) {
+            days.addObject().put("date",day.toString()).put("active",active.contains(day));
+        }
+        return result;
+    }
 
     ObjectNode graphSnapshot(String student,String course) {
         require(courses.getById(id(course))!=null,404,"课程不存在");

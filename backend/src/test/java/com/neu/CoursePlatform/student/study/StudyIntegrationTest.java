@@ -60,6 +60,42 @@ class StudyIntegrationTest {
         session.setAttribute("student",user);
     }
 
+    @Test void growthCountsActiveDaysOnceAndOnlyScoresFirstAttempts() throws Exception {
+        String url="/api/student/study/growth?courseCode=1";
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/student/study/growth?courseCode=missing").session(session)).andExpect(status().isNotFound());
+        db.update("update learning_answer_evidence set first_attempt=false where evidence_id='e101'");
+        db.update("update learning_answer_evidence set answered_at=dateadd('day',-7,current_timestamp) where evidence_id='e104'");
+        // A second source may mark the same question as first again. Only the earliest result counts.
+        db.update("""
+                insert into learning_answer_evidence(evidence_id,student_no,course_code,question_id,knowledge_point_id,
+                    difficulty,attempt_no,first_attempt,correct,source_type,source_id,idempotency_key,formula_version,answered_at)
+                select 'replay',student_no,course_code,question_id,knowledge_point_id,difficulty,1,true,true,
+                    'tower_review','another-run','another-key',formula_version,answered_at
+                from learning_answer_evidence where evidence_id='e102'
+                union all
+                select 'cross-week',student_no,course_code,question_id,knowledge_point_id,difficulty,1,true,true,
+                    'tower','new-run','new-key',formula_version,current_timestamp
+                from learning_answer_evidence where evidence_id='e104'
+                """);
+        db.update("insert into t62_study_completion(student_no,course_code,task_no,finished_at) values " +
+                "('7701','1','503',current_timestamp),('7701','1','504',dateadd('day',-6,current_timestamp))," +
+                "('7701','other','505',dateadd('day',-4,current_timestamp))");
+        mvc.perform(get(url+"&studentNo=7702").session(session))
+                .andExpect(jsonPath("$.data.days.length()").value(7))
+                .andExpect(jsonPath("$.data.days[0].active").value(true))
+                .andExpect(jsonPath("$.data.days[6].active").value(true))
+                .andExpect(jsonPath("$.data.days[?(@.active == true)]").value(org.hamcrest.Matchers.hasSize(2)))
+                .andExpect(jsonPath("$.data.answers").value(4))
+                .andExpect(jsonPath("$.data.firstAttempts").value(1))
+                .andExpect(jsonPath("$.data.firstCorrect").value(0));
+        ((Student)session.getAttribute("student")).setStudentNo("7702");
+        mvc.perform(get(url+"&studentNo=7701").session(session))
+                .andExpect(jsonPath("$.data.days[?(@.active == true)]").isEmpty())
+                .andExpect(jsonPath("$.data.answers").value(0))
+                .andExpect(jsonPath("$.data.firstAttempts").value(0));
+    }
+
     @Test void graphAndSession() throws Exception {
         var data=study.apply("7701","1");
         assertTrue(data.path("unavailable").isEmpty());

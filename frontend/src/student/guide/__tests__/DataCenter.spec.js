@@ -125,6 +125,19 @@ describe('DataCenter 学习驾驶舱', () => {
     guide.refreshTimedOut.value = false
   })
 
+  it('从战报进入角色资料后切换标签，仍可返回原局原战报', async () => {
+    guide.home.value = sampleHome()
+    const { wrapper, router } = await mountCenter('/data-center?courseId=1&tab=profile&from=report&runId=R7&reportId=E4')
+    await wrapper.get('#tab-progress').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.back-button').text()).toContain('返回战报')
+    await wrapper.get('.back-button').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('TowerMap')
+    expect(router.currentRoute.value.query).toEqual({ courseId:'1', runId:'R7', reportId:'E4' })
+    wrapper.unmount()
+  })
+
   it('首页渲染三指标、推荐、最近到期任务与角色属性，不混入课程能力', async () => {
     guide.home.value = sampleHome()
     guide.latestRun.value = { runId: 'R7', status: 'active', currentNodeId: 'N4', nodes: [{ nodeId: 'N4', kpId: '102', kpName: '列表切片' }] }

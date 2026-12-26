@@ -153,7 +153,7 @@ export function context(route, extra = {}) {
   if (out.from === 'ability-radar' && typeof q.abilityId === 'string') out.abilityId = q.abilityId
   if (out.from === 'grades' && typeof q.gradeTaskNo === 'string') out.gradeTaskNo = q.gradeTaskNo
   if (['todo','all','pending','returned','submitted','graded','completed'].includes(q.state)) out.state=q.state
-  if (q.runId && q.nodeId) Object.assign(out, { runId: q.runId, nodeId: q.nodeId })
+  if (q.runId && (q.nodeId || q.reportId)) Object.assign(out, { runId: q.runId, nodeId: q.nodeId })
   return Object.fromEntries(
     Object.entries({ ...out, ...extra }).filter(([, v]) => typeof v === 'string' && v.length > 0)
   )
@@ -224,3 +224,4 @@ export const resumeBounty = (courseCode,id) => unwrap(api.get(url + '/bounties/'
 
 export const registerContest = (courseCode, contestId) =>
   unwrap(api.post(url + '/bounties/contests/' + part(contestId) + '/register', null, { params: { courseCode } }))
+export const growth = courseCode => unwrap(api.get(url + '/study/growth', {params:{courseCode}}))

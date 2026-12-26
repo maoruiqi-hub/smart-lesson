@@ -25,7 +25,7 @@
       </section>
       <BattleReport v-else-if="page==='report'" :key="reportId" :run="reportRun" :evaluation-id="reportId"
         :current-run="currentReport ? run : null" @learn="learn" @mistakes="reviewMistakes"
-        @home="home" @history="showHistory()" @achievements="go('achievements')">
+        @home="home" @history="showHistory()" @achievements="openAchievements">
         <StageActions v-if="currentReport" :flow="finish" :busy="busy" @back="leaveResult" @proceed="proceed"/>
         <StageActions v-else :flow="{back:'返回营地',label:active?'继续本局':'返回登塔入口'}" @back="home" @proceed="backMap"/>
       </BattleReport>
@@ -140,6 +140,9 @@ const reportContext=r=>({courseId:course,from:'report',reportId:r.evaluationId,r
 function learn(kpId=node.value.kpId,report){
   const ctx=report?reportContext(report):mapContext.value
   router.push({name:'KnowledgePointDetail',params:{knowledgePointId:kpId},query:{...ctx,kpId}})
+}
+function openAchievements(){
+  router.push(destination('achievements',{courseId:course,from:'report',runId:reportRun.value.runId,reportId:reportId.value}))
 }
 function reviewMistakes(r){
   const target=destination('mistakes',{courseId:course})

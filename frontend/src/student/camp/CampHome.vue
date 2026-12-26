@@ -44,11 +44,14 @@
       @potion="potion"
     >
       <section v-if="panel==='study'" class="intel">
+        <div class="profile-links">
+          <button @click="go('profile')"><Stamp :id="1" />成长档案　›</button>
+          <button @click="go('achievements')"><Stamp :id="14" />成就勋章墙　›</button>
+        </div>
         <div class="spread">
           <span class="headline"><Stamp :id="15" />学习建议</span
           ><button v-if="focus" class="link" @click="panel = 'why'">为什么推荐</button>
         </div>
-        <button v-if="!exploring" class="link honors" @click="panel='achievements'">✦ 成就勋章墙</button>
         <h2>{{ focus?.kpName || (loading ? '读取学习进度…' : studyIssue ? '学习建议暂不可用' : emptyMap ? '课程准备中' : '从知识图谱出发') }}</h2>
         <p role="status">{{ studyIssue || suggestion || (emptyMap ? '老师还没有发布知识点。你可以先看看课程内容和已有资料。' : '选择想了解的知识点，查看课程资料和练习。') }}</p>
         <div class="spread">
@@ -63,7 +66,7 @@
         </div>
         <div class="metrics">
           <button class="metric" @click="go('progress')">
-            <small title="已掌握知识点">成长档案</small
+            <small title="查看学习进度">已掌握知识点</small
             ><b>{{ emptyMap ? '尚未发布' : home?.progress ? `${home.progress.mastered} / ${home.progress.total}` : '—' }}</b>
             <span class="mini-track" v-if="home?.progress?.total"><i :style="{width:ratio(home.progress.mastered,home.progress.total)}"/></span>
           </button>
@@ -102,7 +105,7 @@
         <div class="spread">
           <button class="link" :aria-pressed="lastFeedback==='helpful'" :disabled="busy" @click="respond('helpful')">有用</button
           ><button class="link" :aria-pressed="lastFeedback==='unhelpful'" :disabled="busy" @click="respond('unhelpful')">不太有用</button
-          ><button class="link" @click="go('progress')">查看成长档案</button>
+          ><button class="link" @click="go('profile')">查看成长档案</button>
         </div></template
       >
     </CampDialog>
@@ -312,6 +315,11 @@ onBeforeUnmount(dispose)
 .ember.home .camp-dialog.honor-dialog {width:min(94vw,920px)}
 .ember.home.exploring :deep(.avatar) {background-image:v-bind(portrait);background-size:auto v-bind(portraitSize);background-position:4.6% 3%}
 .ember.home .camp-dialog .intel {background:none;padding:0}
+.profile-links {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.ember .profile-links button {display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #ccaf754d;background:#edc17b0d;color:#f5d599;border-radius:5px;min-height:48px;font-size:15px}
+.profile-links .stamp {width:22px;height:22px}
+.ember .profile-links button:hover {background:#edc17b21}
+@media(max-width:440px){.ember .profile-links button{font-size:13px;gap:3px}.profile-links{gap:6px}.profile-links .stamp{display:none}}
 .ember.home.exploring, .exploring .ember-screen {height:100dvh;min-height:0;overflow:clip}
 .hall-stage {position:absolute;inset:0}
 .ember .place .bounty-gate{display:flex;width:fit-content;align-items:center;gap:8px;margin-top:16px;padding:6px 20px 6px 9px;background:linear-gradient(100deg,#301814f2,#672f17db);border:1px solid #d9a253;box-shadow:0 5px 28px #0007,inset 0 0 10px #f39d5026;color:#ffe0a2;border-radius:9px;font-size:17px;text-decoration:none;font-weight:bold;position:relative;z-index:3;pointer-events:auto}

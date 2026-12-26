@@ -35,10 +35,10 @@ const links = [
   ['tasks', '课程任务'],
   ['resources', '资源中心'],
   ['mistakes', '错题本'],
-  ['progress', '成长档案'],
+  ['profile', '成长档案'],
 ]
 const active = computed(() => {
-  if (route.name === 'DataCenter') return route.query.tab ? 'progress' : 'home'
+  if (route.name === 'DataCenter') return route.query.tab ? 'profile' : 'home'
   if (route.query.tab === 'mistakes') return 'mistakes'
   if (['TaskList', 'TaskDetail', 'TaskSubmit', 'QuizTake'].includes(route.name)) return 'tasks'
   if (['KnowledgeGraph', 'KnowledgePointDetail'].includes(route.name)) return 'graph'

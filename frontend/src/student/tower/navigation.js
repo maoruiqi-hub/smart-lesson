@@ -19,6 +19,8 @@ export function destination(action, context = {}) {
   if (!['home','map','graph','tasks','resources','report','mistakes'].includes(query.from)) delete query.from
   if (Object.prototype.hasOwnProperty.call(tabs, action)) {
     if (action !== 'home') query.tab = tabs[action]
+    if (action === 'achievements' && query.from === 'report' && query.runId &&
+        typeof context.reportId === 'string' && /^[\w-]+$/.test(context.reportId)) query.reportId = context.reportId
     if (action === 'grades' && context.taskNo) query.taskNo = context.taskNo
     return { name: 'DataCenter', query }
   }
