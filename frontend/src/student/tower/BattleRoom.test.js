@@ -61,6 +61,23 @@ describe('BattleRoom 卡牌对战与 5 态白毛小魔女', () => {
     expect(w.get('.shieldBtn').text()).toContain('已装强盾')
   })
 
+  it('统一首关不消耗背包护盾，暂停时不会自动跳题', async () => {
+    vi.useFakeTimers()
+    const w = mount(BattleRoom, {
+      props: { run: makeRun({ placement: true }), node, busy: false, choosing: false, feed: null, notice: '' },
+    })
+    expect(w.find('.shieldBtn').exists()).toBe(false)
+    await w.setProps({ feed: { correct:true, turnIndex:2, damageDealt:12, answer:['B'], correctOptionIds:['B'] } })
+    await vi.advanceTimersByTimeAsync(400)
+    await w.setProps({ modal:'pause' })
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(w.emitted('next')).toBeUndefined()
+    await w.setProps({ modal:'' })
+    await vi.advanceTimersByTimeAsync(900)
+    expect(w.emitted('next')).toHaveLength(1)
+    w.unmount()
+  })
+
   it('每场限用 1 张护盾：shieldUsed=true 时禁用护盾槽', () => {
     const w = mount(BattleRoom, {
       props: { run: makeRun({ shieldUsed: true }), node, busy: false, choosing: false, feed: null, notice: '' },

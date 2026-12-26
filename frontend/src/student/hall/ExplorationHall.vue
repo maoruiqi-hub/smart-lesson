@@ -33,6 +33,8 @@ function followPlayer() {
   stage.value.style.setProperty('--pan-y',camera.y+'px')
 }
 function resize() {
+  // The shared ResizeObserver debounce can fire once after navigation.
+  if (disposed || !viewport.value || !stage.value) return
   width = viewport.value.clientWidth
   height = viewport.value.clientHeight
   const camera = cameraFor(world,player,width,height)

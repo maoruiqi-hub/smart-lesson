@@ -1,7 +1,7 @@
 <template>
   <section class="battleArena" :class="{ encounter: choosing, fighting: !choosing, practice: drill }">
     <!-- Top Bar: Strictly single-fight context (NO run-wide life/100 in battle!) -->
-    <header v-if="!choosing" class="arenaTop">
+    <div v-if="!choosing" class="arenaTop">
       <div class="roundBadge">
         <span class="phaseTag">{{ b.review ? '独立复习' : drill ? '三题备战' : roomLabel }}</span>
         <strong>{{ run.journey ? `第 ${battleNumber(run)} 关 · ` : '' }}{{ b.title }}</strong>
@@ -11,12 +11,12 @@
         <span v-if="!drill && !b.review && b.combo > 0" class="comboChip">✦ {{ b.combo }} 连击</span>
         <button class="pauser" :disabled="busy" @click="emit('pause')">Ⅱ　暂停</button>
       </div>
-    </header>
-    <header v-else class="screenTop">
+    </div>
+    <div v-else class="screenTop">
       <button class="link" @click="emit('back')">‹ 返回塔图</button>
       <b>{{ run.journey ? `第 ${battleNumber(run)} 关 · ` : '' }}精英备战 · {{ node.kpName }}</b>
       <button class="smallAction" @click="emit('help')">玩法说明</button>
-    </header>
+    </div>
 
     <!-- Main Battle Stage: 5-State White-Haired Witch vs Monster + Live FX -->
     <section
@@ -449,7 +449,9 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 10px clamp(12px, 3vw, 34px) 14px;
   color: #f8eed8;
-  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-y: auto;
+  overflow-x: hidden;
   box-sizing: border-box;
 }
 .battleArena * {
@@ -517,7 +519,7 @@ onBeforeUnmount(() => {
 .arenaField {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) auto minmax(160px, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: end;
   gap: clamp(8px, 2vw, 24px);
   padding: 4px clamp(6px, 2vw, 28px) 6px;
@@ -584,7 +586,8 @@ onBeforeUnmount(() => {
 .actorStage {
   position: relative;
   flex: 1;
-  min-height: 120px;
+  min-height: 0;
+  container-type: size;
   width: min(320px, 100%);
   max-height: 350px;
   display: flex;
@@ -602,18 +605,15 @@ onBeforeUnmount(() => {
   background: radial-gradient(closest-side, rgba(8, 6, 12, 0.62), transparent);
   z-index: -1;
 }
-.witchStage {
-  aspect-ratio: 1;
-  width: auto;
-  height: 100%;
-  max-width: min(340px, 42vw);
+/* Limit the sprite by both axes. Each animation frame is square. */
+.actorStage .witch-actor, .actorStage .rivalSprite {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
 }
-.foeStage {
-  aspect-ratio: 1;
-  width: auto;
-  height: 90%;
-  max-width: min(320px, 40vw);
-}
+.encounter .arenaField { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 8%; }
+.battleArena .pauser { position: static; white-space: nowrap; }
+.screenTop b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screenTop button { flex: none; }
 .rivalSprite {
   width: 100%;
   height: 100%;
@@ -760,6 +760,7 @@ onBeforeUnmount(() => {
   font-size: clamp(15px, 1.35vw, 20px);
   line-height: 1.45;
   color: #fff8e8;
+  overflow-wrap: anywhere;
   max-height: 14vh;
   overflow: auto;
   white-space: pre-wrap;
@@ -783,7 +784,7 @@ onBeforeUnmount(() => {
   align-items: stretch;
   gap: 12px;
   min-height: 140px;
-  max-height: 40dvh;
+  min-width: 0;
   padding: 12px 12px 10px;
   border-radius: 16px;
   background: linear-gradient(180deg, rgba(20, 16, 26, 0.88), rgba(14, 11, 20, 0.96));
@@ -833,7 +834,7 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
   gap: 10px;
   align-items: stretch;
   overflow: visible;
@@ -902,8 +903,8 @@ onBeforeUnmount(() => {
 .cardBody {
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   text-align: center;
   font-size: clamp(14px, 1.25vw, 17px);
   line-height: 1.4;
@@ -1054,8 +1055,66 @@ onBeforeUnmount(() => {
   .meterBox { padding: 4px 8px; }
   .meterLabel { font-size: 11px; }
   .actorPill { font-size: 11px; padding: 2px 10px; }
-  .optionCard { min-width: 112px; padding: 7px 9px; }
+  .optionCard { min-width: 0; padding: 7px 9px; }
   .shieldBtn { width: 82px; }
   .reviewDock { flex-direction: column; align-items: stretch; padding: 10px 12px; }
+}
+@media (max-width: 760px), (max-height: 540px) {
+  .battleArena.encounter { grid-template-rows: auto minmax(100px,1fr) auto; }
+  .battleArena :is(.arenaTop, .screenTop) { gap: 5px; min-height: 36px; }
+  .roundBadge { gap: 6px; padding: 4px 8px 4px 4px; }
+  .roundBadge small { font-size: 12px; }
+  .comboChip { display: none; }
+  .battleArena :is(.pauser, .smallAction) { min-height: 36px; padding-inline: 9px; }
+  .battleArena .screenTop b { font-size: 15px; }
+  .stemBanner { gap: 8px; padding: 7px 10px; }
+  .handDock { min-height: 0; padding: 8px; gap: 7px; }
+  .cardRow { gap: 6px; grid-template-columns: repeat(auto-fit,minmax(min(100%,88px),1fr)); }
+  .optionCard, .shieldBtn { min-height: 86px; gap: 4px; }
+  .actorPill { white-space: normal; text-align: center; }
+  .actorSide { min-width: 0; gap: 3px; }
+  .meterBox { width: 100%; }
+  .meterLabel { gap: 4px; }
+  .eventDeck { padding: 8px 10px; gap: 8px; }
+  .eventCards { gap: 7px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .eventPrompt p { font-size: 14px; }
+  .choiceCard { padding: 7px 10px; gap: 2px; }
+  .choiceIcon, .speakerBadge { display: none; }
+  .reviewDock { gap: 8px; overflow-wrap: anywhere; }
+}
+@media (max-width: 610px) {
+  .battleArena { padding-inline: 8px; }
+  .arenaField { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0,1fr) auto; padding: 0; gap: 6px; }
+  .encounter .arenaField { grid-template-rows: minmax(0,1fr); padding-inline: 0; }
+  .actorSide { justify-content: center; }
+  .signalBanner { grid-area: 2 / 1 / 3 / -1; min-width: 0; max-width: 100%; justify-self: center; padding: 5px 10px; flex-flow: row wrap; gap: 3px 9px; align-items: center; justify-content: center; }
+  .signalBanner strong { font-size: 14px; }
+  .signalBanner span { font-size: 12px; }
+  .handDock { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .cardRow { grid-area: 1 / 1 / 2 / -1; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .optionCard { min-height: 68px; height: auto; max-height: 16dvh; padding: 6px; border-radius: 9px; }
+  .optionCard:is(.selected, .played) { transform: translateY(-2px); }
+  .cardKey { width: 20px; height: 20px; font-size: 12px; }
+  .cardBody { font-size: 14px; }
+  .handDock .playBtn, .shieldBtn { min-height: 44px; padding: 6px; }
+  .handDock .playBtn { grid-column: 1 / -1; }
+  .shieldSlot ~ .playBtn { grid-column: 2; }
+  .shieldBtn { width: 100%; flex-direction: row; flex-wrap: wrap; gap: 2px 5px; }
+  .shieldIcon { width: 19px; height: 19px; }
+  .shieldBtn small { flex-basis: 100%; }
+  .eventCards { grid-template-columns: minmax(0,1fr); }
+  .eventPrompt small { line-height: 1.4; }
+}
+@media (max-height: 540px) and (min-width: 611px) {
+  .battleArena { grid-template-rows: auto minmax(100px,1fr) auto auto; gap: 4px; }
+  .actorPill, .comboChip { display: none; }
+  .arenaField { padding-block: 0; }
+  .handDock { padding: 6px; }
+  .signalBanner { max-width: 27vw; }
+  .signalBanner strong { font-size: 14px; }
+  .shieldBtn, .optionCard { min-height: 72px; }
+  .cardKey { width: 20px; height: 20px; }
+  .cardBody { font-size: 13px; }
+  .reviewDock { flex-direction: row; align-items: center; }
 }
 </style>
