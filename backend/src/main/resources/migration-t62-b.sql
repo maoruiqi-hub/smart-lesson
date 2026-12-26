@@ -46,3 +46,33 @@ CREATE TABLE IF NOT EXISTS t62_submission_key (
   task_no VARCHAR(128) NOT NULL, digest VARCHAR(64) NOT NULL, submission_id VARCHAR(128) NOT NULL,
   PRIMARY KEY(student_no,submission_key)
 );
+
+-- Daily, course-scoped bounties. One row is both the claim and its immutable reward ledger.
+CREATE TABLE IF NOT EXISTS t62_bounty (
+  student_no VARCHAR(128) NOT NULL, course_code VARCHAR(128) NOT NULL,
+  event_day VARCHAR(10) NOT NULL, kp_id VARCHAR(128) NOT NULL, kp_name TEXT NOT NULL,
+  medal VARCHAR(16) NOT NULL, drill_id VARCHAR(64) NOT NULL UNIQUE REFERENCES t62_drill(drill_id),
+  accepted_at BIGINT NOT NULL, expires_at BIGINT NOT NULL, finished_at BIGINT,
+  correct_count INTEGER CHECK (correct_count BETWEEN 0 AND 3),
+  points INTEGER NOT NULL CHECK (points >= 0),
+  PRIMARY KEY(student_no,course_code,event_day,kp_id)
+);
+
+-- A registration is also the permanent award record for one course contest.
+CREATE TABLE IF NOT EXISTS t62_contest (
+  course_code VARCHAR(128) NOT NULL, contest_id VARCHAR(128) NOT NULL,
+  title VARCHAR(180) NOT NULL, description TEXT NOT NULL, venue VARCHAR(180) NOT NULL,
+  opens_at TIMESTAMP WITH TIME ZONE NOT NULL, closes_at TIMESTAMP WITH TIME ZONE NOT NULL,
+  starts_at TIMESTAMP WITH TIME ZONE NOT NULL, medal VARCHAR(24) NOT NULL,
+  medal_title VARCHAR(100) NOT NULL, is_demo BOOLEAN NOT NULL DEFAULT FALSE,
+  PRIMARY KEY (course_code, contest_id),
+  CHECK (opens_at < closes_at AND closes_at <= starts_at),
+  CHECK (medal IN ('cup','quill'))
+);
+CREATE TABLE IF NOT EXISTS t62_contest_registration (
+  student_no VARCHAR(128) NOT NULL, course_code VARCHAR(128) NOT NULL, contest_id VARCHAR(128) NOT NULL,
+  registered_at BIGINT NOT NULL, title VARCHAR(180) NOT NULL, medal VARCHAR(24) NOT NULL,
+  medal_title VARCHAR(100) NOT NULL,
+  PRIMARY KEY (student_no, course_code, contest_id),
+  FOREIGN KEY (course_code, contest_id) REFERENCES t62_contest(course_code, contest_id)
+);

@@ -193,7 +193,7 @@ export const stepTypeLabel = type => ({
   drill: '做练习',
   map: '回地图',
   task: '交任务',
-  graph: '看知识地图'
+  graph: '看知识图谱'
 }[type] || '去学习')
 
 export const normalizeFocus = focus => {

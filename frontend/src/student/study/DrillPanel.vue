@@ -1,6 +1,7 @@
 <template>
   <section ref="panel" class="st-stack drill-session" aria-label="三题专项">
-    <div v-if="!packet && !receipt" class="st-stack">
+    <p v-if="bountyId && !packet && !receipt" role="status">{{ busy ? '正在读取悬赏…' : '' }}</p>
+    <div v-else-if="!packet && !receipt" class="st-stack">
       <div class="field-banner">
         <h2>{{ point.name }} · 三题专项</h2>
         <p>约 2 分钟。想拿备战盾或直接过关，请在塔图中选择「先练三题」。</p>
@@ -28,6 +29,13 @@
       <div class="field-banner" role="status">
         <h2>{{ receipt.correctCount >= 2 ? '训练达标' : '继续巩固' }} · {{ point.name }}</h2>
         <p>本次答对 {{ receipt.correctCount }} / {{ receipt.total }} 题。训练结果已记录，正式成绩不变。</p>
+      </div>
+      <div v-if="receipt.bounty" class="st-panel st-row">
+        <BountyMedal v-if="receipt.bounty.medal" :kind="receipt.bounty.medal"/>
+        <div>
+          <h2>{{ receipt.bounty.medal ? '满分勋章 · '+medals[receipt.bounty.medal].title : receipt.bounty.bonus ? '悬赏成功' : '本次未达标' }}</h2>
+          <p>{{ receipt.bounty.bonus ? '通关奖励 +'+receipt.bounty.bonus+' 星火' : '接取奖励已保留' }}，本次共获得 {{ receipt.bounty.points }} 星火。</p>
+        </div>
       </div>
       <div class="st-panel st-stack">
         <div class="conditions">
@@ -66,7 +74,7 @@
         <div class="st-actions">
           <router-link v-if="route.query.runId" class="primary" :to="{name:'TowerMap',query:context(route)}">回到塔图</router-link>
           <router-link v-else class="primary" :to="{name:'TowerMap',query:context(route,{kpId:point.kpId})}">去塔图挑战</router-link>
-          <button class="secondary" @click="reset">再练一组</button>
+          <button v-if="!bountyId" class="secondary" @click="reset">再练一组</button>
         </div>
         <div class="st-row">
           <router-link v-if="relatedCount" :to="pointLink(route,point.kpId)">查看相关任务（{{relatedCount}}）›</router-link>
@@ -102,7 +110,7 @@
         v-for="(q, i) in packet.questions"
         :data-empty="!answered(q.questionId)"
         :key="q.questionId"
-        :disabled="busy"
+        :disabled="busy || expired"
         class="st-panel"
       >
         <legend>
@@ -127,9 +135,9 @@
           </label>
         </template>
       </fieldset>
-      <button class="primary" :disabled="busy">{{ busy ? '正在判题…' : '提交三题' }}</button>
+      <button class="primary" :disabled="busy || expired">{{ expired ? '悬赏已到期' : busy ? '正在判题…' : '提交三题' }}</button>
     </form>
-    <div v-if="error" class="st-alert" role="alert">{{ error }} <button @click="reset">重新开始</button></div>
+    <div v-if="error" class="st-alert" role="alert">{{ error }} <button v-if="!bountyId" @click="reset">重新开始</button><button v-else-if="!packet" @click="begin">重新读取</button></div>
   </section>
 </template>
 <script setup>
@@ -138,10 +146,11 @@ import { dateLabel } from './presentation'
 import { onMounted, ref, watch, computed, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { parseQuestionOptions } from '../../utils/answerMatcher'
-import { startDrill, submitDrill, context, draftKey, stored, uid, pointLink, unwrap } from './api'
+import BountyMedal, {medals} from './BountyMedal.vue'
+import { resumeBounty, startDrill, submitDrill, context, draftKey, stored, uid, pointLink, unwrap } from './api'
 import { getGuideRecommendation } from '../guide/api'
 import { getStudentId } from '../../utils/authContext'
-const props = defineProps({ point: Object, course: String, relatedCount: Number }),
+const props = defineProps({ point: Object, bountyId: String, expired: Boolean, course: String, relatedCount: Number }),
   emit = defineEmits(['finished'])
 const route = useRoute(),
   { recId } = context(route)
@@ -170,7 +179,7 @@ function solutionText(row) {
   }).join('、')
 }
 const base = { courseCode: props.course, kpId: props.point.kpId, recId }
-const key = draftKey(JSON.stringify(base), 'drill')
+const key = draftKey(JSON.stringify({...base,bountyId:props.bountyId}), 'drill')
 const packet = ref(),
   answers = ref({}),
   receipt = ref(),
@@ -212,11 +221,13 @@ async function begin() {
   error.value = ''
   const draft = stored(key)
   try {
-    const data = await startDrill({ ...base, actionId: action })
+    const data = props.bountyId ? await resumeBounty(props.course, props.bountyId) : await startDrill({ ...base, actionId: action })
     if (data.attemptId) {
       receipt.value = data
+      if (props.bountyId && props.point.status === 'active') emit('finished')
       return
     }
+    if (!Array.isArray(data.questions) || data.questions.length !== 3) throw new Error('题目不完整，请重新读取。')
     packet.value = data
     answers.value = Object.fromEntries(
       data.questions.map((q) => [
@@ -232,7 +243,7 @@ async function begin() {
   }
 }
 async function submit() {
-  if (busy.value) return
+  if (busy.value || props.expired) return
   const list = packet.value.questions.map((q) => ({
     questionId: q.questionId,
     studentAnswer: answers.value[q.questionId],
@@ -256,7 +267,7 @@ async function submit() {
   }
 }
 onMounted(async () => {
-  if (stored(key)) await begin()
+  if (props.bountyId || stored(key)) await begin()
 })
 </script>
 

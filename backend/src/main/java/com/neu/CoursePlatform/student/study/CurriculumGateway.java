@@ -108,6 +108,13 @@ class CurriculumGateway {
         return s.array().addAll(items.values());
     }
 
+    Set<String> masteredIds(String student,String course) {
+        var ids=new HashSet<String>();
+        for (var row:mastery.listByStudentAndCourse(student,course))
+            if ("mastered".equals(state(row.getMasteryScore()))) ids.add(row.getKnowledgePointId());
+        return ids;
+    }
+
     Set<String> taskKps(String value, Set<String> known) {
         Set<String> result = new LinkedHashSet<>();
         if (value == null || value.isBlank()) return result;
@@ -116,7 +123,7 @@ class CurriculumGateway {
                 for (var entry : s.parse(value)) result.add(entry.path("knowledgePointId").asText(entry.asText()).trim());
             } else for (String part : value.split("[,，]")) result.add(part.trim());
         } catch (IllegalArgumentException ignored) { return Set.of(); }
-        result.retainAll(known);
+        if (known!=null) result.retainAll(known);
         return result;
     }
 

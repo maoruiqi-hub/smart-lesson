@@ -6,6 +6,14 @@
       </div></template
     >
     <div class="st-stack">
+      <PersonalPath v-if="!loading && !term && !chapter && !media && !filter" library :data="data" :history="history" :focus="kp"/>
+      <details v-if="!loading && archive.length && !term && !chapter && !media && !filter" class="st-panel archive">
+        <summary>已掌握或已复习的错题切片 · {{ archive.length }} 个知识点</summary>
+        <router-link v-for="entry in archive" :key="entry.point.kpId" :to="materialLink(route,entry.clip.video,entry.point.kpId)">
+          <Icon name="play"/> {{entry.point.name}} · {{entry.clip.video.title}}　{{segmentText(entry.clip.segment)}}
+        </router-link>
+      </details>
+      <h2 v-if="all.length">全部资源</h2>
       <div v-if="all.length" class="library-filters">
         <input type="search" v-model.trim="term" class="st-input" placeholder="搜索材料名称" aria-label="搜索材料名称" />
         <select v-if="chapters.length" class="st-input" v-model="chapter" aria-label="选择章节">
@@ -30,7 +38,7 @@
       <p v-else-if="!error && !visible.length" class="st-panel">
         {{ all.length ? '没有符合条件的材料。' : '本课还没有发布材料。' }}
         <button v-if="all.length" @click="clearFilters">清空筛选</button>
-        <router-link v-else :to="{name:'KnowledgeGraph',params:{code:route.params.code}}">去知识地图看看</router-link>
+        <router-link v-else :to="{name:'KnowledgeGraph',params:{code:route.params.code}}">去知识图谱看看</router-link>
       </p>
       <div class="library">
         <article v-for="r in visible" :key="r.kind + r.id" class="st-panel supply">
@@ -102,10 +110,13 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { timeLabel, dateLabel, progress, materialGroups } from './presentation'
+import { timeLabel, dateLabel, progress, materialGroups,segmentText } from './presentation'
 import Icon from './TrailIcon.vue'
 import StudyShell from './StudyShell.vue'
 import { context, materialLink, snapshot } from './api'
+import {mistakeHistory,clipFor,recommendations} from './personal'
+import PersonalPath from './PersonalPath.vue'
+const history=ref({rows:[]})
 const route = useRoute(),
   kp = ref(route.query.kpId || ''),
   term = ref(''), chapter = ref(''),
@@ -114,6 +125,12 @@ const route = useRoute(),
   error = ref(''),
   loading = ref(true)
 const data = ref({ nodes: [], resources: [] })
+const archive=computed(()=>{
+  const active=new Set(recommendations(data.value,history.value.rows).map(x=>x.point.kpId))
+  const mistakes=new Set(history.value.rows.map(row=>String(row.knowledgePointId)))
+  return data.value.nodes.filter(n=>(!kp.value||n.kpId===kp.value)&&!active.has(n.kpId)&&mistakes.has(n.kpId))
+    .map(point=>({point,clip:clipFor(data.value.resources,point.kpId)})).filter(row=>row.clip)
+})
 const segment = (r) => r.segments?.find((s) => s.kpId === kp.value)
 const replayed = (r) =>
   data.value.behavior?.filter((w) => w.id === r.id && w.kind === r.kind && w.replays > 0).length
@@ -144,7 +161,9 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    data.value = await snapshot(route.params.code)
+    const [record,mistakes]=await Promise.all([snapshot(route.params.code),mistakeHistory(route.params.code)])
+    data.value=record
+    history.value=mistakes
     if (data.value.unavailable?.includes('resources')) error.value = '课程资源服务暂不可用'
     if (data.value.unavailable?.includes('graph')) kp.value = ''
   } catch (e) {
@@ -157,6 +176,8 @@ onMounted(load)
 </script>
 
 <style scoped>
+.archive summary {cursor:pointer;font-weight:bold}
+.archive a {display:block;margin-top:10px}
 .library-filters {display:grid;grid-template-columns:1.6fr repeat(4,minmax(0,1fr));gap:12px}
 .library-filters .st-input {width:100%;min-width:0}
 .source-list {border-block:1px solid #b097603d;padding:10px 0;line-height:1.8;font-size:14px}
@@ -180,7 +201,7 @@ onMounted(load)
   display: grid;
   place-items: center;
   color: #fff9e4;
-  background: linear-gradient(#07362d33, #072b2d5c), url('./valley.webp') center 26% / cover;
+  background: linear-gradient(#381a1166, #190b06aa), url('../../assets/game/backgrounds/generated/bg-route-map-act1.jpg') center 40% / cover;
 }
 .supply .cover.lesson {
   background-position: center 90%;

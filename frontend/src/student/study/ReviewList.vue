@@ -1,10 +1,27 @@
 <template>
   <section class="st-stack">
     <div class="field-banner">
-      <h2>{{attempt?'本场错题':'本课错题回顾'}}</h2>
+      <h2>{{ attempt ? '本场错题' : '本课错题回顾' }}</h2>
       <p>共 {{ scopedItems.length }} 次答错，涉及 {{ counts.size }} 个知识点。</p>
+      <div v-if="!loading && review" class="review-tip">
+        <h3>建议先复习「{{ review.point.name }}」</h3>
+        <p>{{ review.reason }}</p>
+        <router-link
+          v-if="review.clip"
+          class="secondary"
+          :to="materialLink(route, review.clip.video, review.point.kpId)"
+        >
+          <Icon name="play" /> 回看错题切片 {{ segmentText(review.clip.segment) }}
+        </router-link>
+        <router-link v-else class="secondary" :to="pointLink(route, review.point.kpId)"
+          >查看知识点</router-link
+        >
+      </div>
+      <p v-else-if="!loading && visible.length">当前没有需要优先复习的关联知识点，历史错题仍可查阅。</p>
     </div>
-    <div v-if="attempt" class="st-row"><strong>仅显示本场错题</strong><button class="secondary" @click="showAll">查看全部错题</button></div>
+    <div v-if="attempt" class="st-row">
+      <strong>仅显示本场错题</strong><button class="secondary" @click="showAll">查看全部错题</button>
+    </div>
     <div class="st-row spread">
       <div class="filters">
         <button
@@ -37,6 +54,11 @@
           >{{ item.source }}</span
         >
         <strong>{{ item.knowledgePointName }}</strong>
+        <span
+          v-if="pointById.has(String(item.knowledgePointId))"
+          :class="['st-tag', pointById.get(String(item.knowledgePointId)).state]"
+          >{{ states[pointById.get(String(item.knowledgePointId)).state] }}</span
+        >
         <small v-if="counts.has(String(item.knowledgePointId))"
           >累计答错 {{ counts.get(String(item.knowledgePointId)).count }} 次</small
         >
@@ -52,16 +74,21 @@
           >查看知识点与讲解</router-link
         >
         <router-link
-          v-if="pointById.get(String(item.knowledgePointId))?.canDrill"
+          v-if="
+            pointById.get(String(item.knowledgePointId))?.canDrill &&
+            pointById.get(String(item.knowledgePointId)).state !== 'mastered'
+          "
           class="primary"
           :to="pointLink(route, String(item.knowledgePointId), true)"
           >再练三题</router-link
         >
         <router-link
           v-if="videoFor(item)"
-          :to="materialLink(route, videoFor(item), String(item.knowledgePointId))"
-          ><Icon name="play" /> 回看视频 {{ videoFor(item).title }}</router-link
+          :to="materialLink(route, videoFor(item).video, String(item.knowledgePointId))"
+          ><Icon name="play" /> 回看切片 {{ segmentText(videoFor(item).segment) }} ·
+          {{ videoFor(item).video.title }}</router-link
         >
+        <small v-else>暂无匹配的视频切片</small>
       </div>
       <small v-else>此题尚未关联知识点</small>
     </article>
@@ -70,11 +97,10 @@
 <script setup>
 import { onMounted, ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { getStudentWrongQuestions } from '../../api'
-import { getStudentId } from '../../utils/authContext'
+import { mistakeHistory, clipFor, recommendations } from './personal'
 import Icon from './TrailIcon.vue'
-import { dateLabel } from './presentation'
-import { practiceErrors, pointLink, unwrap, snapshot, materialLink } from './api'
+import { dateLabel, segmentText } from './presentation'
+import { pointLink, snapshot, materialLink, states } from './api'
 const props = defineProps({ course: String })
 const current = useRoute(),
   route = { params: { courseCode: props.course }, query: { ...current.query, from: 'mistakes' } }
@@ -86,10 +112,18 @@ const items = ref([]),
 const attempt = ref(current.query.attempt || '')
 const focus = ref(current.query.reviewPoint || ''),
   pointById = ref(new Map()),
-  videos = ref([])
-const scopedItems = computed(() => attempt.value ? items.value.filter(r =>
-  [attempt.value, current.query.practice].filter(Boolean).includes(r.eventId)) : items.value)
-function showAll(){attempt.value='';focus.value='';source.value='全部';search.value=''}
+  data = ref()
+const scopedItems = computed(() =>
+  attempt.value
+    ? items.value.filter((r) => [attempt.value, current.query.practice].filter(Boolean).includes(r.eventId))
+    : items.value
+)
+function showAll() {
+  attempt.value = ''
+  focus.value = ''
+  source.value = '全部'
+  search.value = ''
+}
 const counts = computed(() => {
   const map = new Map()
   for (const item of scopedItems.value) {
@@ -99,7 +133,8 @@ const counts = computed(() => {
   }
   return map
 })
-const videoFor = (item) => videos.value.find((r) => r.kpIds.includes(String(item.knowledgePointId)))
+const videoFor = (item) => clipFor(data.value?.resources, item.knowledgePointId)
+const review = computed(() => recommendations(data.value, visible.value).find((x) => x.count))
 const visible = computed(() =>
   scopedItems.value.filter(
     (r) =>
@@ -111,33 +146,33 @@ const visible = computed(() =>
 async function load() {
   loading.value = true
   error.value = ''
-  const [formal, practice, courseData] = await Promise.allSettled([
-    unwrap(getStudentWrongQuestions(getStudentId(), { courseCode: props.course })),
-    practiceErrors(props.course),
-    snapshot(props.course),
+  const [history, courseData] = await Promise.all([
+    mistakeHistory(props.course),
+    snapshot(props.course).catch(() => null),
   ])
-  if (formal.status === 'rejected' || practice.status === 'rejected') error.value = '部分错题暂时未能加载'
-  pointById.value = new Map((courseData.value?.nodes || []).map((p) => [p.kpId, p]))
-  videos.value = (courseData.value?.resources || []).filter((r) => r.canOpen && r.media === 'video')
-  const all = new Map()
-  for (const row of [...(formal.value?.wrongList || []), ...(practice.value || [])]) {
-    const category = !row.sourceType ? '正式测验' : ['study_drill', 'tower_drill'].includes(row.sourceType) ? '专项练习' : '塔内挑战'
-    const key = JSON.stringify([row.questionId, row.sourceType || 'quiz', row.eventId || row.submissionId])
-    all.set(key, {
-      ...row,
-      key,
-      source: category,
-      knowledgePointName:
-        row.knowledgePointName || pointById.value.get(String(row.knowledgePointId))?.name || '',
-    })
-  }
-  items.value = [...all.values()].sort((a, b) => String(b.createTime).localeCompare(String(a.createTime)))
+  data.value = courseData
+  if (history.partial) error.value = '部分错题暂时未能加载'
+  else if (!courseData || courseData.unavailable.some((k) => ['graph', 'resources'].includes(k)))
+    error.value = '部分课程资料暂时无法读取'
+  pointById.value = new Map((courseData?.nodes || []).map((p) => [p.kpId, p]))
+  items.value = history.rows.map((row) => ({
+    ...row,
+    knowledgePointName:
+      row.knowledgePointName || pointById.value.get(String(row.knowledgePointId))?.name || '',
+  }))
   if (!counts.value.has(focus.value)) focus.value = ''
   loading.value = false
 }
 onMounted(load)
 </script>
 <style scoped>
+.study .review-tip h3 {
+  margin-top: 12px;
+  color: #ffe3a4;
+}
+.review-tip a {
+  margin-top: 10px;
+}
 .response {
   white-space: pre-wrap;
   max-width: 100%;

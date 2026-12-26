@@ -1,7 +1,7 @@
 <template>
   <section class="hall-guide" aria-label="大厅指引">
     <h3>大厅里的六个入口</h3>
-    <p>靠近后按 <kbd>F</kbd>，或直接点按场景里的摆件。</p>
+    <p>靠近后按 <kbd>F</kbd>，或直接点按场景里的摆件。右上角的奖杯可进入限时悬赏。</p>
     <ul>
       <li v-for="item in entries" :key="item.id">
         <svg v-if="item.sprite.type==='baked'" :viewBox="bounds(item)" aria-hidden="true">

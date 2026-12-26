@@ -40,7 +40,7 @@ public class GuideActionResolver {
             } else if (drill) {
                 steps.add(drillStep(kpId, "start", "专项练习：练 3 题"));
             } else {
-                steps.add(mapStep(kpId, "回到知识地图"));
+                steps.add(mapStep(kpId, "回到知识图谱"));
             }
         } else if ("cold_start".equals(category) || "new".equals(category)) {
             if (drill) {
@@ -62,7 +62,7 @@ public class GuideActionResolver {
             } else if (drill) {
                 steps.add(drillStep(kpId, "s0", "专项练习：练 3 题"));
             } else {
-                steps.add(mapStep(kpId, "回到知识地图"));
+                steps.add(mapStep(kpId, "回到知识图谱"));
             }
             if (drill && steps.stream().noneMatch(s -> "drill".equals(s.type()))) {
                 steps.add(drillStep(kpId, "s1", "专项练习：练 3 题"));
@@ -70,7 +70,7 @@ public class GuideActionResolver {
         } else {
             if (recentGood != null) {
                 // 刚完成专项（>=2/3）：不再推同段视频，优先回原关/错因复习
-                steps.add(mapStep(kpId, "查看知识地图"));
+                steps.add(mapStep(kpId, "查看知识图谱"));
                 if (drill) {
                     steps.add(drillStep(kpId, "s1", "再练三题"));
                 } else if (task != null) {
@@ -81,24 +81,24 @@ public class GuideActionResolver {
                 if (drill) {
                     steps.add(drillStep(kpId, "s1", "专项练习：练 3 题"));
                 }
-                steps.add(mapStep(kpId, "查看知识地图"));
+                steps.add(mapStep(kpId, "查看知识图谱"));
             } else if (doc != null) {
                 steps.add(resourceStep(kpId, doc, null));
                 if (drill) {
                     steps.add(drillStep(kpId, "s1", "专项练习：练 3 题"));
                 }
-                steps.add(mapStep(kpId, "查看知识地图"));
+                steps.add(mapStep(kpId, "查看知识图谱"));
             } else if (drill) {
                 steps.add(drillStep(kpId, "s0", "专项练习：练 3 题"));
-                steps.add(mapStep(kpId, "查看知识地图"));
+                steps.add(mapStep(kpId, "查看知识图谱"));
             } else if (task != null) {
                 steps.add(taskStep(kpId, task, "完成任务：" + taskName(task)));
-                steps.add(mapStep(kpId, "查看知识地图"));
+                steps.add(mapStep(kpId, "查看知识图谱"));
             } else {
-                steps.add(mapStep(kpId, "回到知识地图"));
+                steps.add(mapStep(kpId, "回到知识图谱"));
             }
             if (steps.isEmpty()) {
-                steps.add(drill ? drillStep(kpId, "s0", "专项练习：练 3 题") : mapStep(kpId, "回到知识地图"));
+                steps.add(drill ? drillStep(kpId, "s0", "专项练习：练 3 题") : mapStep(kpId, "回到知识图谱"));
             }
         }
         // 统一重排 stepId，避免遗漏/重复

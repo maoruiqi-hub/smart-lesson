@@ -37,14 +37,14 @@
         <p v-else>每局有 100 点生命。沿着塔图向上挑战，途中可以随时回营地。只有确认开局才会保存进度。</p>
         <p v-if="preview?.adaptive && preview.battles">首关是「{{preview.first}}」，所有人题目相同，答错不扣体力。答完后选择简单、中等或困难，途中可在塔图切换。</p>
         <p v-else-if="preview?.battles">从「{{preview.first || '第一关'}}」出发，本章共 {{preview.battles}} 场挑战，最后一场由守关骑士把守。</p>
-        <p v-else-if="preview">{{preview.warnings.length?'这门课暂时没有可用的练习，先去看看课程资料吧。':'当前没有待挑战的关卡。知识地图中已开放的内容可以随时复习。'}}</p>
+        <p v-else-if="preview">{{preview.warnings.length?'这门课暂时没有可用的练习，先去看看课程资料吧。':'当前没有待挑战的关卡。知识图谱中已开放的内容可以随时复习。'}}</p>
         <button v-if="active && run.nodes.length" class="btn" @click="legacy=true">打开旧局地图</button>
         <button v-for="r of run?.pendingRewards" :key="r.nodeId" class="btn" :disabled="busy" @click="openReward(r.nodeId)">查看待领奖励</button>
         <button v-for="opt in reward?.options" :key="opt.optionId" class="btn" :disabled="busy" @click="claim(opt)">{{opt.title}} · {{opt.description}}</button>
         <button v-if="!run?.pendingRewards?.length && preview?.battles!==0" class="primary" :disabled="busy" @click="startOrConfirm">{{active?'归档旧局并开始登塔':'确认登塔'}}</button>
         <button v-if="preview?.battles===0" class="btn" @click="go('resources')">查看课程资料</button>
         <p v-if="notice" role="alert">{{notice}}</p>
-        <div class="spread"><button class="link" @click="go('graph')">知识地图</button><button class="link" @click="showHistory()">历次战报</button></div>
+        <div class="spread"><button class="link" @click="go('graph')">知识图谱</button><button class="link" @click="showHistory()">历次战报</button></div>
       </div>
       <BattleRoom v-else-if="immersive" :run="run" :node="node" :feed="feed" :choosing="page==='event'" :busy="busy" :modal="panel" :notice="notice"
         @back="backMap" @pause="panel='pause'" @help="panel='help'" @path="path" @turn="turn" @next="next" @repair="send('repair')"/>

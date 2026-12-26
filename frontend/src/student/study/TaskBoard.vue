@@ -25,7 +25,7 @@
           请优先处理「{{ visibleUrgent.taskName || visibleUrgent.taskType }}」，截止时间
           {{ dateLabel(visibleUrgent.deadline) }}。
         </p>
-        <p v-else>测验和作业单独提交，视频与阅读按学习记录完成。</p>
+        <p v-else>当任务关联的知识点都已掌握（85% 及以上），它会自动移出待办。已有提交和退回修改记录保留。</p>
       </div>
       <div v-if="items.length" class="filters" aria-label="筛选任务">
         <button

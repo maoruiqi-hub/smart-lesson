@@ -18,6 +18,7 @@ public class StudyController {
     private final StudyTasks tasks;
     private final StudyEvents events;
     private final DrillService drills;
+    private final BountyService bounties;
     private final SubmissionKeys keys;
 
     private String student(HttpSession session) {
@@ -66,8 +67,25 @@ public class StudyController {
     public Result<?> record(HttpSession session,@RequestBody StudyEvents.Batch batch) {
         return Result.ok(events.record(student(session),batch));
     }
+    @GetMapping("/bounties")
+    public Result<?> bounties(HttpSession session,@RequestParam String courseCode) {
+        return Result.ok(bounties.board(student(session),courseCode));
+    }
+    @PostMapping("/bounties")
+    public Result<?> claim(HttpSession session,@RequestBody BountyService.Claim input) {
+        return Result.ok(bounties.claim(student(session),input));
+    }
+    @PostMapping("/bounties/contests/{contestId}/register")
+    public Result<?> register(HttpSession session,@PathVariable String contestId,@RequestParam String courseCode) {
+        return Result.ok(bounties.register(student(session),courseCode,contestId));
+    }
+    @GetMapping("/bounties/{drillId}")
+    public Result<?> resume(HttpSession session,@PathVariable String drillId,@RequestParam String courseCode) {
+        return Result.ok(drills.resumeBounty(student(session),id(courseCode),id(drillId)));
+    }
     @PostMapping("/drills")
     public Result<?> start(HttpSession session,@RequestBody DrillService.Start start) {
+        require(!id(start.actionId()).startsWith(BountyService.PREFIX),400,"请从悬赏板接取");
         return Result.ok(drills.start(student(session),start));
     }
     @PostMapping("/drills/{drillId}/submit")

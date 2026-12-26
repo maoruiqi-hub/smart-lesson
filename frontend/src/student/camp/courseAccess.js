@@ -2,8 +2,8 @@ import { explicitCourse, destination } from '../tower/navigation'
 import { cacheCourseNames, getCurrentUser, rememberCourse, getStudentId } from '../../utils/authContext'
 
 const labels = {
-  TowerMap: '塔图', KnowledgeGraph: '知识地图', KnowledgePointDetail: '知识点',
-  CourseDetail: '课程概览', CourseResources: '资源中心', CourseResourcePreview: '课程资料',
+  TowerMap: '塔图', KnowledgeGraph: '知识图谱', KnowledgePointDetail: '知识点',
+  Bounties: '限时悬赏', CourseDetail: '课程内容', CourseResources: '资源中心', CourseResourcePreview: '课程资料',
   LessonDetail: '课程视频', TaskList: '课程任务', TaskDetail: '任务详情', TaskSubmit: '提交作业',
   QuizTake: '正式测验', DataCenter: '营地', FloorView: '战报',
 }

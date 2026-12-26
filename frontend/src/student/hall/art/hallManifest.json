@@ -122,7 +122,7 @@
     {
       "id": "board-tasks",
       "name": "课程任务",
-      "prompt": "查看悬赏任务",
+      "prompt": "查看课程任务",
       "triggerKey": "F",
       "layer": "wall",
       "target": { "kind": "route", "action": "tasks" },
@@ -165,7 +165,7 @@
     },
     {
       "id": "board-graph",
-      "name": "知识地图",
+      "name": "知识图谱",
       "prompt": "查看立体知识沙盘",
       "triggerKey": "F",
       "layer": "ground",

@@ -65,7 +65,7 @@ public class GuideStudyReader {
             for (JsonNode failure : node.path("unavailable")) {
                 if ("graph".equals(failure.asText())) {
                     return new ReadResult(node.path("tasks").isArray() ? snapshot : null, false,
-                            "暂时无法加载知识地图，请稍后重试。");
+                            "暂时无法加载知识图谱，请稍后重试。");
                 }
             }
             return new ReadResult(snapshot, true, null);

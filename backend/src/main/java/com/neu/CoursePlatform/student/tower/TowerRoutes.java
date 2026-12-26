@@ -58,7 +58,7 @@ public class TowerRoutes {
                 student,course).isEmpty()) return;
         var plan=preview(student,course,focus);
         if (plan.nodes().isEmpty()) throw new ResponseStatusException(CONFLICT,
-                plan.warnings().isEmpty() ? "暂无待挑战知识点，请查看知识地图" : "本课程暂缺有效练习");
+                plan.warnings().isEmpty() ? "暂无待挑战知识点，请查看知识图谱" : "本课程暂缺有效练习");
         String run = UUID.randomUUID().toString();
         Integer version = db.queryForObject("select coalesce(max(version),0)+1 from student_tower_run where student_no=? and course_code=?",
                 Integer.class,student,course);

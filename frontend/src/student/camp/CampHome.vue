@@ -2,9 +2,9 @@
   <div class="ember home" :class="{ exploring }" data-testid="camp">
     <div v-if="!exploring" class="backdrop" />
     <div class="ember-screen">
-      <HallStatus v-if="exploring" :game="game" :course-name="courseName" @show="panel=$event" />
+      <HallStatus v-if="exploring" :bounty-route="bountyRoute" :game="game" :course-name="courseName" @show="panel=$event" />
       <CampHeader v-else :game="game" :course-name="courseName" @show="panel = $event">
-        <button class="link records" @click="panel='study'">学习档案</button>
+        <button class="link records" @click="panel='study'">角色资料</button>
       </CampHeader>
       <div :class="exploring ? 'hall-stage' : 'stage'">
         <ExplorationHall v-if="exploring" :manifest="hall" :student="student" :course-id="courseId"
@@ -15,6 +15,9 @@
             <div class="eyebrow">第 {{ game?.section || 1 }} 章　·　{{ courseName }}</div>
             <h1>星火营地</h1>
             <button class="link" @click="panel = 'tour'">新手指引　›</button>
+            <router-link class="bounty-gate" :to="bountyRoute">
+              <BountyMedal kind="cup"/><span>限时悬赏<small>竞赛报名 · 每日挑战 ›</small></span>
+            </router-link>
           </div>
           <div class="ground" />
           <div class="hero" />
@@ -33,7 +36,7 @@
       :key="panel"
       :kind="panel"
       :class="{ 'honor-dialog': panel==='achievements' }"
-      :title="{ study:'学习档案', achievements:'成就勋章墙', bag: '角色与背包', tour:'新手指引', help: '玩法手册', why: '学习建议' }[panel]"
+      :title="{ study:'角色资料', achievements:'成就勋章墙', bag: '角色与背包', tour:'新手指引', help: '玩法手册', why: '学习建议' }[panel]"
       :game="game"
       :ended="ended"
       :busy="busy"
@@ -46,11 +49,11 @@
           ><button v-if="focus" class="link" @click="panel = 'why'">为什么推荐</button>
         </div>
         <button v-if="!exploring" class="link honors" @click="panel='achievements'">✦ 成就勋章墙</button>
-        <h2>{{ focus?.kpName || (loading ? '读取学习进度…' : studyIssue ? '学习建议暂不可用' : emptyMap ? '课程准备中' : '从知识地图出发') }}</h2>
-        <p role="status">{{ studyIssue || suggestion || (emptyMap ? '老师还没有发布知识点。你可以先看看课程概览和已有资料。' : '选择想了解的知识点，查看课程资料和练习。') }}</p>
+        <h2>{{ focus?.kpName || (loading ? '读取学习进度…' : studyIssue ? '学习建议暂不可用' : emptyMap ? '课程准备中' : '从知识图谱出发') }}</h2>
+        <p role="status">{{ studyIssue || suggestion || (emptyMap ? '老师还没有发布知识点。你可以先看看课程内容和已有资料。' : '选择想了解的知识点，查看课程资料和练习。') }}</p>
         <div class="spread">
           <button v-if="studyIssue" class="link" @click="go('tasks')">查看课程任务</button>
-          <button v-else-if="emptyMap" class="link" @click="openOverview">查看课程概览</button>
+          <button v-else-if="emptyMap" class="link" @click="openOverview">查看课程内容</button>
           <button v-else class="link" @click="follow(first)">
             <Stamp :id="first?.type === 'resource' ? 3 : 1" />{{ label(first) }}
           </button>
@@ -106,6 +109,7 @@
   </div>
 </template>
 <script setup>
+import BountyMedal from '../study/BountyMedal.vue'
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -134,6 +138,7 @@ const portraitSize = hall ? Object.keys(hall.hero.directions).length*145+'%' : '
 const courseId = getCourseId(useRoute()),
   student = getStudentId(),
   router = useRouter()
+const bountyRoute = { name:'Bounties', params:{code:courseId}, query:{courseId,from:'home'} }
 const courseName = ref(
   (localStorage.getItem('courseId') === courseId && localStorage.getItem('courseName')) || `课程 ${courseId}`
 )
@@ -228,8 +233,8 @@ function label(step) {
       resource: step?.startSec != null ? '观看推荐片段' : '查看课程资料',
       task: '查看任务',
       drill: '练习三题',
-      map: game.value && !ended.value ? '查看塔图' : '查看知识地图',
-    }[step?.type] || '查看知识地图'
+      map: game.value && !ended.value ? '查看塔图' : '查看知识图谱',
+    }[step?.type] || '查看知识图谱'
   )
 }
 function continueRun() {
@@ -264,7 +269,7 @@ async function respond(event) {
     if (event!=='skip') panel.value=''
     if (event==='skip') {
       await loadHome()
-      if (!focus.value || focus.value.recId===recId) ElMessage.info('暂时没有其他建议，可以去知识地图看看。')
+      if (!focus.value || focus.value.recId===recId) ElMessage.info('暂时没有其他建议，可以去知识图谱看看。')
     } else ElMessage.success(event==='helpful'?'已记下这条建议对你有用。':'已记下你的反馈。')
   } finally {busy.value=false}
 }
@@ -309,4 +314,8 @@ onBeforeUnmount(dispose)
 .ember.home .camp-dialog .intel {background:none;padding:0}
 .ember.home.exploring, .exploring .ember-screen {height:100dvh;min-height:0;overflow:clip}
 .hall-stage {position:absolute;inset:0}
+.ember .place .bounty-gate{display:flex;width:fit-content;align-items:center;gap:8px;margin-top:16px;padding:6px 20px 6px 9px;background:linear-gradient(100deg,#301814f2,#672f17db);border:1px solid #d9a253;box-shadow:0 5px 28px #0007,inset 0 0 10px #f39d5026;color:#ffe0a2;border-radius:9px;font-size:17px;text-decoration:none;font-weight:bold;position:relative;z-index:3;pointer-events:auto}
+.ember .bounty-gate svg{width:46px}.ember .bounty-gate small{display:block;color:#fce2bf;font-size:12px;font-weight:400}
+.ember .place .bounty-gate:hover{border-color:#fff6b0;background:#6c371d}
+@media(max-width:700px){.ember .place .bounty-gate{margin-top:6px;font-size:14px;padding:3px 8px}.ember .bounty-gate svg{width:30px}.ember .bounty-gate small{display:none}}
 </style>

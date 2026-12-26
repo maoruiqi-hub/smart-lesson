@@ -20,17 +20,15 @@ class StudyService {
     private final DrillService drills;
     private final CourseService courses;
 
-    ObjectNode snapshot(String student,String course) {
+    ObjectNode graphSnapshot(String student,String course) {
         require(courses.getById(id(course))!=null,404,"课程不存在");
         var result=s.obj().put("courseCode",course);
         var unavailable=result.putArray("unavailable");
-        var known=new HashSet<String>();
         Set<String> trainable=Set.of();
         try { trainable=drills.trainable(student,course); }
         catch (RuntimeException ex) { unavailable.add("drills"); log.warn("Practice pool unavailable",ex); }
         try {
             result.setAll(curriculum.graph(student,course,trainable));
-            for (var item:result.path("nodes")) known.add(item.path("kpId").asText());
         } catch (RuntimeException ex) {
             unavailable.add("graph");
             result.putArray("nodes");
@@ -38,6 +36,14 @@ class StudyService {
             result.putNull("graphVersion");
             log.warn("Course graph unavailable",ex);
         }
+        return result;
+    }
+
+    ObjectNode snapshot(String student,String course) {
+        var result=graphSnapshot(student,course);
+        var unavailable=result.withArray("unavailable");
+        var known=new HashSet<String>();
+        for (var item:result.path("nodes")) known.add(item.path("kpId").asText());
         // Assignment visibility is always calculated locally, independent of the graph or model.
         result.set("tasks",tasks.list(student,course,known));
         try { result.set("abilities",curriculum.abilityMap(course,known)); }

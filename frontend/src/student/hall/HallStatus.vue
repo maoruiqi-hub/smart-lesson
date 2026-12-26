@@ -1,9 +1,9 @@
 <template>
   <div class="hall-status">
     <div class="identity">
-      <button class="portrait avatar" aria-label="学习档案" title="学习档案与退出登录" @click="emit('show','study')" />
+      <button class="portrait avatar" aria-label="角色资料" title="角色资料与退出登录" @click="emit('show','study')" />
       <div class="account">
-        <button class="student" title="学习档案与退出登录" @click="emit('show','study')">
+        <button class="student" title="角色资料与退出登录" @click="emit('show','study')">
           <b>{{ user.name || user.username }}</b><Stamp :id="15" />
         </button>
         <button class="subject" title="切换课程" @click="router.push({name:'CourseList'})">
@@ -16,6 +16,9 @@
       </div>
     </div>
     <div class="tools">
+      <router-link class="bounty-link" :to="bountyRoute" aria-label="限时悬赏" title="限时悬赏 · 竞赛报名和每日挑战">
+        <BountyMedal kind="cup"/><span>限时悬赏</span>
+      </router-link>
       <button class="round" aria-label="背包" title="背包" @click="emit('show','bag')"><Stamp :id="6" /></button>
       <button class="round" aria-label="玩法手册" title="大厅指引与玩法手册" @click="emit('show','help')">?</button>
     </div>
@@ -25,7 +28,8 @@
 import { useRouter } from 'vue-router'
 import { getCurrentUser } from '../../utils/authContext'
 import Stamp from '../camp/Stamp.vue'
-defineProps({ game:Object, courseName:String })
+import BountyMedal from '../study/BountyMedal.vue'
+defineProps({ game:Object, courseName:String, bountyRoute:Object })
 const emit = defineEmits(['show'])
 const user = getCurrentUser(), router = useRouter()
 </script>
@@ -58,6 +62,11 @@ const user = getCurrentUser(), router = useRouter()
   font:bold 25px Georgia,serif;
 }
 .hall-status .round .ic {width:59%;height:59%}
+.bounty-link {pointer-events:auto;display:flex;align-items:center;gap:6px;padding:0 16px 0 8px;color:#ffebbb;text-decoration:none;font-size:16px;font-weight:600;
+  height:var(--size);border-radius:30px;border:2px solid #ffe4aa;background:linear-gradient(#744423,#422213);box-shadow:inset 0 0 0 2px #321d17,0 3px 7px #12203263}
+.bounty-link svg {width:calc(var(--size) * .69);height:auto}
+.bounty-link:hover {filter:brightness(1.15)}
+@media(max-width:620px){.bounty-link{width:var(--size);justify-content:center;padding:0}.bounty-link span{display:none}}
 @media(max-height:540px),(max-width:760px) {
   .hall-status {--size:36px;inset:5px 8px auto}
   .identity {gap:6px;padding:2px 10px 2px 2px}

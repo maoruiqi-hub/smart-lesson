@@ -31,7 +31,7 @@ function location(key) {
 }
 const links = [
   ['home', '营地'],
-  ['graph', '知识地图'],
+  ['graph', '知识图谱'],
   ['tasks', '课程任务'],
   ['resources', '资源中心'],
   ['mistakes', '错题本'],

@@ -57,7 +57,7 @@
       </footer>
     </template>
     <template v-else>
-      <p class="reason">暂时没有新的建议，可以先查看知识地图。</p>
+      <p class="reason">暂时没有新的建议，可以先查看知识图谱。</p>
     </template>
   </section>
 </template>

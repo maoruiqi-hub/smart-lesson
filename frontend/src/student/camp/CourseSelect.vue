@@ -42,7 +42,7 @@
               <span v-else>{{ reading ? '正在读取学习进度…' : '暂时读不到进度，仍可进入课程。' }}</span>
             </div>
             <footer>
-              <button @click="open(true)">课程概览</button>
+              <button @click="open(true)">课程内容</button>
               <button class="gold" @click="open(false)">{{ deepLink ? '继续访问' : current === code ? '返回营地' : '进入营地' }}　›</button>
             </footer>
           </section>
@@ -110,7 +110,7 @@ watch(selected, async (course, _, cleanup) => {
     if (!active) return
     const pending = data.tasks.filter(t => !done(t)).length
     summary.value = {
-      progress: data.unavailable.includes('graph') ? '知识地图暂不可用' : data.nodes.length
+      progress: data.unavailable.includes('graph') ? '知识图谱暂不可用' : data.nodes.length
         ? `已掌握 ${data.nodes.filter(n => n.state === 'mastered').length} / ${data.nodes.length} 个知识点` : '尚未发布知识点',
       todo: data.unavailable.includes('tasks') ? '任务暂不可用' : !data.tasks.length ? '暂无任务' : pending ? `还有 ${pending} 项任务` : '任务已全部完成',
     }
