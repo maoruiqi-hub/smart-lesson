@@ -9,10 +9,12 @@ final class Battle {
                     boolean correct, int damageDealt, int damageTaken, int shieldAbsorbed, int lifeRecovered) {}
 
     public String phase = "map", outcome, reason, nodeId, eventId, evaluationId, packId, roomType, title;
+    static final int MAX_SHIELDS = 4;
+    static final int MAX_POTIONS = 2;
     public long revision;
     public int life = 100, coins, winStreak, stamina, enemyHp, maxEnemyHp, combo, maxCombo, correctCount;
     public int baseGold, rushGold, killGold, lifeBefore, drillScore = -1;
-    public boolean rush, drill, review, resumedLegacy;
+    public boolean rush, drill, review, resumedLegacy, shieldUsed;
     public int potions;
     // Persist the first choice per event. Re-entering cannot create another practice reward.
     public Map<String,String> strategies = new LinkedHashMap<>();
@@ -22,10 +24,28 @@ final class Battle {
     public List<Map<String,Object>> practiceTurns = new ArrayList<>();
 
     void clearPractice() {
-        if (practiceShield!=null) shields.remove(practiceShield);
         practiceShield=practiceId=null;
         practiceTurns.clear();
         lastDrillAnswer=null;
+    }
+
+    void grantPracticeShield() {
+        if (shields.size() < MAX_SHIELDS) {
+            practiceShield = UUID.randomUUID().toString();
+            shields.put(practiceShield, 12);
+            return;
+        }
+        var weakId = shields.entrySet().stream()
+                .filter(e -> e.getValue() < 12)
+                .map(Map.Entry::getKey)
+                .findFirst().orElse(null);
+        if (weakId != null) {
+            shields.remove(weakId);
+            practiceShield = UUID.randomUUID().toString();
+            shields.put(practiceShield, 12);
+            return;
+        }
+        coins += 10;
     }
 
     // A report may contain only cards that have already been graded.
@@ -75,6 +95,12 @@ final class Battle {
         Product product;
         try { product = Product.valueOf(choice); }
         catch (IllegalArgumentException unknown) { throw new IllegalArgumentException("商品不存在"); }
+        if (product == Product.potion && potions >= MAX_POTIONS) {
+            throw new IllegalArgumentException("恢复药已达上限（最多 " + MAX_POTIONS + " 瓶）");
+        }
+        if (product != Product.potion && shields.size() >= MAX_SHIELDS) {
+            throw new IllegalArgumentException("护盾已达上限（最多 " + MAX_SHIELDS + " 张）");
+        }
         if (coins < product.price) throw new IllegalArgumentException("金币不足");
         coins -= product.price;
         if (product == Product.potion) potions++;
@@ -102,6 +128,7 @@ final class Battle {
         masteryChanges.clear();
         reason = outcome = null;
         correctCount = combo = maxCombo = baseGold = rushGold = killGold = 0;
+        shieldUsed = false;
         lifeBefore = life;
         stamina = 30;
         int target = switch(roomType) { case "boss" -> 8; case "elite" -> 6; default -> 5; };
@@ -113,6 +140,7 @@ final class Battle {
         Card card = pack.get(answers.size());
         int dealt = 0, taken = 0, absorbed = 0, healed = 0;
         int power = shield == null ? 0 : shields.remove(shield);
+        if (shield != null && !drill) shieldUsed = true;
         if (correct) correctCount++;
         if (!drill) {
             combo = correct ? combo+1 : 0;
@@ -156,7 +184,10 @@ final class Battle {
         rushGold = rush && !skip ? 10 : 0;
         killGold = !skip && enemyHp==0 ? 5 : 0;
         coins += baseGold + rushGold + killGold;
-        if (!skip && ++winStreak%3==0) life = Math.min(100,life+10);
+        if (!skip) {
+            if (++winStreak % 3 == 0) life = Math.min(100, life + 10);
+            if ("boss".equals(roomType)) life = 100;
+        }
     }
 
     // Explicit allowlist: never serialize a private pack into an HTTP response.
@@ -170,6 +201,8 @@ final class Battle {
         v.put("winStreak",winStreak);
         v.put("shields",shields);
         v.put("potions",potions);
+        v.put("maxShields",MAX_SHIELDS);
+        v.put("maxPotions",MAX_POTIONS);
         v.put("rested",rested);
         v.put("strategies",strategies);
         if (practiceShield!=null && shields.containsKey(practiceShield)) v.put("practiceShield",practiceShield);
@@ -191,6 +224,7 @@ final class Battle {
         v.put("combo",combo);
         v.put("maxCombo",maxCombo);
         v.put("stamina",stamina);
+        v.put("shieldUsed",shieldUsed);
         v.put("enemyHp",enemyHp);
         v.put("maxEnemyHp",maxEnemyHp);
         v.put("total",pack.size());

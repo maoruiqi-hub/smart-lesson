@@ -71,12 +71,20 @@ class TowerBattleTest {
         assertThat(b.answers).extracting(Battle.Feedback::damageDealt).containsExactly(10,12,0,10);
     }
 
-    @Test void cappedComboAndStreakRecovery() {
+    @Test void cappedComboAndBossFullHeal() {
         var b=start("boss",54,8);
         b.winStreak=2;
         for (int i=0;i<8;i++) b.answer(List.of("A"),null,true);
         assertThat(b.answers).extracting(Battle.Feedback::damageDealt).containsExactly(10,12,14,16,2,0,0,0);
         assertThat(b.winStreak).isEqualTo(3);
-        assertThat(b.life).isEqualTo(95);
+        assertThat(b.life).isEqualTo(100);
+    }
+
+    @Test void nonBossThreeWinStreakRecoversTenLife() {
+        var b=start("battle",30,5);
+        b.winStreak=2;
+        for (int i=0;i<5;i++) b.answer(List.of("A"),null,true);
+        assertThat(b.winStreak).isEqualTo(3);
+        assertThat(b.life).isEqualTo(90);
     }
 }

@@ -1,7 +1,7 @@
 <template>
   <section class="report-scene" :class="{boss:report?.roomType==='boss', lost:report?.outcome==='failed' && !report.review}" aria-label="关卡结算">
     <div class="scene-art" aria-hidden="true">
-      <div class="hero-sprite"/>
+      <div class="hero-sprite"><WitchActor :pose="report?.outcome==='failed' ? 'hurt' : report ? 'cheer' : 'idle'"/></div>
       <div class="foe-sprite" :class="[report?.roomType, {defeated:report?.outcome==='defeated'}]"/>
     </div>
     <nav class="report-tools" aria-label="其他去向">
@@ -78,6 +78,7 @@ import { getStudentId } from '../../utils/authContext'
 import { getKnowledgePointDetail } from '../../api'
 import Stamp from '../camp/Stamp.vue'
 import ReportReview from './ReportReview.vue'
+import WitchActor from './WitchActor.vue'
 import { battleReport } from './api'
 import { battleNumber, reportSummary, reportQuestions, settledReport } from './model'
 
@@ -175,7 +176,7 @@ onBeforeUnmount(() => {
   content:'';background:radial-gradient(ellipse 45% 90% at 50% 51%,#081011fa 5%,#081011de 52%,#080d0f33 93%),linear-gradient(0deg,#04080991,transparent 40%);
 }
 .hero-sprite,.foe-sprite {position:absolute;filter:drop-shadow(0 12px 7px #07050491);transform:translateX(-50%)}
-.hero-sprite {left:15%;width:min(23vw,43svh);height:49%;bottom:20%;background:var(--me) center bottom/contain no-repeat;transform:translateX(-50%) scaleX(-1)}
+.hero-sprite {left:15%;width:min(23vw,43svh);aspect-ratio:1;bottom:24%}
 .foe-sprite {left:85%;width:min(24vw,41svh);aspect-ratio:1;bottom:28%;background:var(--foes) left center/300% 100% no-repeat}
 .foe-sprite.elite,.foe-sprite.event {background-position:center;bottom:23%;width:min(21vw,35svh)}
 .foe-sprite.boss {background-position:right;bottom:20%}
@@ -234,7 +235,7 @@ onBeforeUnmount(() => {
   .report-scene {--body:min(92vw,570px);--space:clamp(14px,3.4svh,35px);padding:76px 0 max(30px,6svh)}
   .report-tools {left:5vw;right:5vw}.report-tools button {font-size:14px}
   .scene-art::after {background:linear-gradient(#080c0f33,#060e11a6 21%,#060e11ef 44%,#060f11e8 77%,#090e10a1)}
-  .hero-sprite,.foe-sprite,.foe-sprite.elite,.foe-sprite.boss,.foe-sprite.event {bottom:auto;top:10%;width:23vw;height:20svh}
+  .hero-sprite,.foe-sprite,.foe-sprite.elite,.foe-sprite.boss,.foe-sprite.event {bottom:auto;top:14%;width:min(23vw,20svh);height:auto}
   .hero-sprite {left:12%}
   .scene-art .foe-sprite {left:88%;height:auto;top:15%;width:22vw}
   .outcome {width:var(--body)}.outcome h1 {font-size:clamp(31px,8vw,50px);line-height:1.55}

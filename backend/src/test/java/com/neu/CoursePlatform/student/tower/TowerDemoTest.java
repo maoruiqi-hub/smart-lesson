@@ -329,7 +329,7 @@ class TowerDemoTest {
         assertThat(state.get("question").has("key")).isFalse();
         String id=state.get("evaluationId").asText();
         var settled=act("abandon",action(state,"leave"));
-        assertThat(settled.path("shields").size()).isZero();
+        assertThat(settled.path("shields").size()).isOne();
         var report=json.valueToTree(service.report("7701","1","R7",id));
         assertThat(report.get("turns").size()).isZero();
         assertThat(report.at("/practiceTurns/0/options/B").asText()).isEqualTo("[4, 6]");
@@ -348,7 +348,7 @@ class TowerDemoTest {
         assertThatThrownBy(()->act("event",mapAction("N3",rev,"rush"))).isInstanceOf(ResponseStatusException.class);
         var retry=act("event",mapAction("N3",rev,"drill"));
         assertThat(retry.get("phase").asText()).isEqualTo("answering");
-        assertThat(retry.path("shields").size()).isZero();
+        assertThat(retry.path("shields").size()).isOne();
         assertThat(retry.path("practiceTurns").size()).isZero();
     }
 
@@ -404,7 +404,7 @@ class TowerDemoTest {
         state=act("abandon",action(state,"failed"));
         state=act("dismiss",action(state,"continue"));
         state=act("event",mapAction("N3",state.path("revision").asInt(),"drill"));
-        assertThat(state.path("shields").size()).isZero();
+        assertThat(state.path("shields").size()).isOne();
     }
 
     @Test void nextChapterRetainsProgressAndCanBeAcknowledgedOnlyOnce() throws Exception {
@@ -426,7 +426,7 @@ class TowerDemoTest {
         var state=act("dismiss",ack);
         assertThat(act("dismiss",ack)).isEqualTo(state);
         assertThat(state.path("coins").asInt()).isEqualTo(25);
-        assertThat(state.path("life").asInt()).isEqualTo(75);
+        assertThat(state.path("life").asInt()).isEqualTo(100);
         assertThat(state.path("potions").asInt()).isOne();
         var row=db.queryForMap("select status,ai_snapshot_json,current_node_id from student_tower_run where run_id='R7'");
         assertThat(row.get("status")).isEqualTo("active");
@@ -436,6 +436,50 @@ class TowerDemoTest {
         assertThat(row.get("current_node_id")).isEqualTo(next.nodes().get(0).nodeId());
         assertThat(db.queryForObject("select count(*) from student_tower_node where run_id='R7'",Integer.class)).isEqualTo(3+next.nodes().size());
         assertThat(db.queryForObject("select count(*) from student_tower_node where run_id='R7' and status='cleared'",Integer.class)).isEqualTo(3);
+    }
+
+    @Test void inventoryCapsAndSingleShieldPerBattleEnforced() throws Exception {
+        // Seed 200 coins and open shop on R7
+        var rich=new Battle();
+        rich.revision=1; rich.coins=200; rich.life=80;
+        db.update("insert into tower_v2_action(run_id,revision,action_id,request_json,snapshot_json) values('R7',1,'seed','{}',?)",json.writeValueAsString(rich));
+        db.update("insert into student_tower_node(node_id,run_id,node_order,row_no,col_no,room_type,knowledge_point_id,status) values('S1','R7',9,2,2,'shop','102','available')");
+        var raw=(ObjectNode)json.readTree(db.queryForObject("select ai_snapshot_json from student_tower_run where run_id='R7'",String.class));
+        ((com.fasterxml.jackson.databind.node.ArrayNode)raw.get("nodes")).addObject()
+                .put("nodeId","S1").put("kpId","102").put("kpName","商店").put("roomType","shop")
+                .put("row",2).put("col",2).put("optional",true).putArray("requires");
+        db.update("update student_tower_run set ai_snapshot_json=? where run_id='R7'",raw.toString());
+
+        int rev=1;
+        for (int i=1;i<=2;i++) {
+            var res=act("actions",mapAction("S1",rev,"potion"));
+            rev=res.get("revision").asInt();
+            assertThat(res.get("potions").asInt()).isEqualTo(i);
+        }
+        int capRev=rev;
+        assertThatThrownBy(()->act("actions",mapAction("S1",capRev,"potion")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("恢复药已达上限");
+
+        for (int i=1;i<=4;i++) {
+            var res=act("actions",mapAction("S1",rev,"weak"));
+            rev=res.get("revision").asInt();
+            assertThat(res.get("shields").size()).isEqualTo(i);
+        }
+        int shieldCapRev=rev;
+        assertThatThrownBy(()->act("actions",mapAction("S1",shieldCapRev,"strong")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("护盾已达上限");
+
+        // Unlock N5 and enter battle with 4 shields: first turn uses 1 shield -> allowed; second turn tries 2nd shield -> rejected!
+        db.update("update student_tower_node set status='cleared' where run_id='R7' and node_id in ('N3','N4')");
+        var battle=act("enter",mapAction("N5",rev,null));
+        var it=battle.get("shields").fieldNames();
+        String firstShield=it.next();
+        String secondShield=it.next();
+        var t1=act("turns",action(battle,"t1").put("nodeId","N5").put("studentAnswer","B").put("shieldItemId",firstShield));
+        assertThat(t1.get("shieldUsed").asBoolean()).isTrue();
+        assertThat(t1.get("shields").size()).isEqualTo(3);
+        assertThatThrownBy(()->act("turns",action(t1,"t2").put("nodeId","N5").put("studentAnswer","B").put("shieldItemId",secondShield)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("本场战斗已使用过护盾");
     }
 
     @Test void historyPagesExcludeActiveAndIntermediatePracticeAttempts() throws Exception {

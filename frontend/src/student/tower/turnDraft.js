@@ -68,10 +68,12 @@ export function loadoutFor(student,run) {
       } catch {return false}
     },
     take(battle) {
-      if (battle.turnIndex!==1 || battle.review || battle.phase!=='answering') return null
+      if (battle.turnIndex!==1 || battle.review || battle.shieldUsed || battle.phase!=='answering') return null
       const mode=this.read()
       if (!mode) return null
-      const match=Object.entries(battle.shields || {}).find(([id,p])=>id!==battle.practiceShield && p===(mode==='strong'?12:8))
+      const target = mode==='strong'?12:8
+      const entries = Object.entries(battle.shields || {})
+      const match = entries.find(([id,p])=>id!==battle.practiceShield && p===target) || entries.find(([,p])=>p===target)
       this.set('')
       return match?.[0] || null
     }

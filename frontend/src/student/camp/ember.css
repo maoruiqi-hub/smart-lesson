@@ -5,10 +5,10 @@
   --room:url('../../assets/game/backgrounds/generated/bg-rest-site-study-campfire.jpg');
   --boss:url('../../assets/game/backgrounds/generated/bg-boss-python-core.jpg');
   --shop:url('../../assets/game/backgrounds/generated/bg-shop-mystic-bookstore.jpg');
-  --me:url('../../assets/game/characters/player-knight-idle.png');
-  --head:url('../../assets/game/characters/player-knight-avatar.png');
-  --guard:url('../../assets/game/characters/player-knight-guard.png');
-  --cast:url('../../assets/game/characters/player-knight-casting.png');
+  --me:url('../tower/art/battle-witch-idle.png');
+  --head:url('../tower/art/witch-avatar-256.png');
+  --guard:url('../tower/art/battle-witch-guard.png');
+  --cast:url('../tower/art/battle-witch-casting.png');
   --atlas:url('../../assets/game/camp-stamps.png');
   --foes:url('../../assets/game/characters/guardians.png');
 }
@@ -315,7 +315,7 @@
   width: 37%;
   transform: translateX(-50%);
   z-index: -1;
-  background: var(--me) center bottom/contain no-repeat;
+  background: var(--me) 0% bottom/400% 100% no-repeat;
   filter: drop-shadow(6px 15px 7px #05070aab);
   pointer-events: none;
 }
@@ -2005,7 +2005,7 @@
 .ember .actors > div {
   position: absolute;
   bottom: 1%;
-  background: var(--me) center bottom/contain no-repeat;
+  background: var(--me) 0% bottom/400% 100% no-repeat;
   filter: drop-shadow(0 10px 7px #0a050578);
 }
 .ember .actors > div:before {

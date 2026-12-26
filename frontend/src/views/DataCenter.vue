@@ -11,7 +11,7 @@
     <div v-else class="data-shell">
       <header class="data-header">
         <div class="header-main">
-          <el-button class="back-button" @click="$router.push({name:'DataCenter',query:{courseId}})">‹ 回营地</el-button>
+          <el-button class="back-button" @click="$router.push({name:'DataCenter',query:{courseId}})">返回</el-button>
           <p class="kicker">星火营地</p>
           <h1>成长档案</h1>
           <p class="header-sub">查看学习进度、成就、能力和已发布成绩。</p>
@@ -410,7 +410,7 @@ onBeforeUnmount(() => {
 .grade-spread > * {min-width:0}
 @media(min-width:930px){.grade-spread.has-trend{grid-template-columns:minmax(0,1fr) minmax(0,1.16fr)}}
 @media(max-width:929px){.grade-spread:has(.result-card.highlighted) .guide-grades{grid-row:1}}
-.data-center { min-height: 100vh; margin: 0; padding: 24px 28px 110px; color: #f8edcf; background-position: center; background-size: cover; background-attachment: fixed; }
+.data-center { min-height: 100vh; margin: 0; padding: 24px 28px; color: #f8edcf; background-position: center; background-size: cover; background-attachment: fixed; }
 .data-shell { width: min(1180px, 100%); margin: 0 auto; }
 .data-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 8px 22px 22px; border-bottom: 1px solid rgba(232, 184, 91, .28); }
 .header-main { min-width: 0; }
@@ -459,7 +459,7 @@ h1 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: clamp(32
 :deep(.el-collapse) { border: none; background: transparent; }
 :deep(.el-collapse-item__header), :deep(.el-collapse-item__wrap) { background: transparent; color: #f5dfb8; border-color: rgba(232, 184, 91, .2); }
 @media (max-width: 820px) {
-  .data-center { margin: 0; padding: 20px 16px 110px; }
+  .data-center { margin: 0; padding: 20px 16px; }
   .data-header { flex-direction: column; padding-inline: 6px; }
   .header-side { justify-items: stretch; width: 100%; }
   .course-bar { justify-content: flex-start; }

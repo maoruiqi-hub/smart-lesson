@@ -82,14 +82,16 @@ export function battleNumber(run) {
 export function campGame(run) {
   const b = run?.battle
   if (!b) return null
-  const powers = Object.entries(b.shields || {}).filter(([id]) => id !== b.practiceShield).map(([,v]) => v)
+  const powers = Object.values(b.shields || {})
   return {
     courseCode:run.courseCode,runId:run.runId,
     shop:run.nodes?.find(n=>n.roomType==='shop'),
     hp:b.life, gold:b.coins, streak:b.winStreak || 0, revision:b.revision,
     section:run.section || 1, strategy:b.strategies || {},
+    maxShields:b.maxShields ?? 4, maxPotions:b.maxPotions ?? 2,
+    shieldCount:powers.length, shieldUsed:!!b.shieldUsed,
     inventory:{light:powers.filter(v=>v<=8).length,strong:powers.filter(v=>v>8).length,potion:b.potions||0},
-    shields:b.practiceShield ? [b.nodeId] : [],
+    shields:[],
     fight:['answering','bonus'].includes(b.phase) ? {nodeId:b.nodeId,index:b.turnIndex-1,total:b.total} : null,
     training:b.phase==='drill', settled:b.phase==='settled',
     nextSection:b.phase==='settled' && b.roomType==='boss' && b.outcome!=='failed' && !!run.remaining?.length,

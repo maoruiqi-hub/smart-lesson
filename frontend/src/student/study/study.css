@@ -555,12 +555,9 @@
 }
 
 .study .trail-bar {background:#171a18;border-bottom:1px solid #af9362}
-.study .trail-bar .trail-brand {color:#f3ddb2;text-decoration:none}
+.study .trail-bar .trail-brand {color:#f3ddb2;text-decoration:none;font-size:17px;min-height:44px}
 .study .trail-bar .trail-width {justify-content:space-between}
-.study .trail-body {padding-bottom:105px}
-
-html:has(.dock-wrap.pinned) {scroll-padding-bottom:105px}
-.study :is(input,select,textarea,a,button,fieldset) {scroll-margin-block:24px 96px}
+.study :is(input,select,textarea,a,button,fieldset) {scroll-margin-block:24px}
 
 .el-message-box.study-confirm {--el-color-primary:#1b6153;--el-border-radius-small:5px;max-width:min(425px,93vw);background:#fffcf4;border:1px solid #bba37c;overflow-wrap:anywhere}
 .study-confirm .el-message-box__title {font-family:'STZhongsong','SimSun',serif;font-weight:700;color:#233f39;line-height:1.6}

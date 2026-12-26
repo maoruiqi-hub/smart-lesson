@@ -2,7 +2,7 @@
   <div class="study">
     <header class="trail-bar">
       <div class="trail-width">
-        <router-link class="trail-brand" :to="{name:'DataCenter',query:{courseId:code}}"><Icon name="home"/>星火营地</router-link>
+        <router-link class="trail-brand" :to="{name:'DataCenter',query:{courseId:code}}">返回</router-link>
         <router-link v-if="code && ctx.from==='grades' && !ctx.reportId" class="tower-return" :to="{name:'DataCenter',query:{courseId:code,tab:'grades',taskNo:ctx.gradeTaskNo || route.params.taskNo}}">返回课程成绩 <Icon name="arrow"/></router-link>
         <router-link v-else-if="code && ctx.from==='ability-radar' && !ctx.reportId" class="tower-return" :to="{name:'DataCenter',query:{courseId:code,tab:'ability',abilityId:ctx.abilityId}}">返回能力雷达 <Icon name="arrow"/></router-link>
         <router-link v-else-if="code && ctx.from==='progress' && !ctx.reportId" class="tower-return" :to="{name:'DataCenter',query:{courseId:code,tab:'progress'}}">返回学习进度 <Icon name="arrow"/></router-link>
@@ -30,7 +30,6 @@
       <slot />
     </div>
   </div>
-  <CampDock v-if="code" :context="ctx" pinned/>
 </template>
 <script setup>
 import { computed, ref, watch, onMounted } from 'vue'
@@ -38,7 +37,6 @@ import { useRoute } from 'vue-router'
 import { getCourseByCode } from '../../api'
 import { context, unwrap } from './api'
 import Icon from './TrailIcon.vue'
-import CampDock from '../camp/CampDock.vue'
 import './study.css'
 const props = defineProps({ title: String, course: String, error: String, point: String })
 defineEmits(['retry'])

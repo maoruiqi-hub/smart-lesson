@@ -1,7 +1,6 @@
 <template>
   <section class="route-stage" aria-label="登塔路线图">
     <div class="act-header">
-      <button class="return" @click="emit('home')">‹　回营地</button>
       <div>
         <span class="kicker">{{ run.journey ? placement ? '第一关' : `${modeNames[run.journey.difficulty]} · 第 ${battleNumber(run)} 关` : `第 ${run.section || 1} 章` }}</span>
         <h1>{{ placement ? '首关试炼' : '登塔路线' }}</h1>
@@ -48,7 +47,8 @@
         <div v-if="node.roomType!=='boss' && node.mastery!=null"><dt>出发时掌握度</dt><dd>{{ node.mastery }}%</dd></div>
         <div><dt>{{node.roomType==='event'?'直攻题量':'题量'}}</dt><dd>{{fight.total}} 题</dd></div>
         <div><dt>敌方生命</dt><dd>{{fight.enemyHp}}</dd></div>
-        <div v-if="node.status!=='cleared'"><dt>过关奖励</dt><dd>{{ reward }} 金币</dd></div>
+        <div v-if="node.status!=='cleared'"><dt>预计金币</dt><dd>{{ reward }}</dd></div>
+        <div v-if="node.status!=='cleared' && !placement"><dt>护盾</dt><dd>每场限用 1 张</dd></div>
       </dl>
       <div v-if="node.missing.length" class="prereqs">
         <button v-for="id of node.missing" :key="id" @click="emit('select',board.resolve(id))">先去 {{ title(byId[id]) }} ›</button>
@@ -69,7 +69,7 @@ import { battleNumber, modeNames, nextRoom } from './model'
 import { roomTitle } from './rooms'
 import { routeBoard } from './routeBoard'
 const props = defineProps({ run: Object, node: Object, busy: Boolean })
-const emit = defineEmits(['select', 'home', 'history', 'learn', 'open', 'difficulty'])
+const emit = defineEmits(['select', 'history', 'learn', 'open', 'difficulty'])
 const scroll = ref()
 const icons = {battle:mapLegendIcons.enemy,elite:mapLegendIcons.elite,boss:referenceTokenIcons.bossHeartFlame,
   event:mapLegendIcons.elite,rest:mapLegendIcons.rest,shop:mapLegendIcons.merchant,diagnosis:referenceTokenIcons.magicOrb}
@@ -83,27 +83,32 @@ const byId = computed(()=>Object.fromEntries(props.run.nodes.map(n=>[n.nodeId,n]
 const fight = computed(()=>byId.value[props.node.boundEliteId] || props.node)
 const label = n => props.run.journey && n.level===1 ? '第 1 关 · 试炼' : n.level ? `第 ${n.level} 关 · ${n.roomType==='event'?'精英战':roomTitle[n.roomType]}` : roomTitle[n.roomType]
 const title = n => n.optional ? roomTitle[n.roomType] : n.roomType==='boss'?'守关骑士':n.kpName
-const reward = computed(()=>({boss:20,elite:15}[fight.value.roomType] || 10))
+const reward = computed(()=>{
+  if (fight.value.roomType==='boss') return '25 金'
+  if (fight.value.roomType!=='elite') return '10–15 金'
+  if (strategy.value==='rush') return '25–30 金'
+  return strategy.value==='drill' ? '15–20 金' : '15–30 金'
+})
 const branchChoice = computed(()=>props.run.nodes.filter(n=>!n.optional && n.row===props.node.row && ['available','failed'].includes(n.status)).length>1)
 const strategy = computed(()=>props.run.battle.strategies?.[props.node.nodeId])
 const action = computed(()=>{
   const n=props.node
   if (n.status==='cleared') return '复习本关'
   if (n.roomType==='event') return strategy.value?'重试精英战':'选择打法'
-  return n.optional?'进入'+roomTitle[n.roomType]:'准备挑战'
+  return n.optional?'进入'+roomTitle[n.roomType]:'进入挑战'
 })
 const description = computed(()=>{
   const n=props.node
   if (awaitingChoice.value) return '首关已完成。选好难度后，从第二关继续。'
   if (placement.value) return '大家从同一组题出发。答错不扣体力，答完后选择登塔难度。'
-  if (n.status==='failed' && props.run.journey) return '可以重试本关，也可以切换难度。已消耗的生命和道具不会返还。'
+  if (n.status==='failed' && props.run.journey && !strategy.value) return '可以重试本关，也可以切换难度。已消耗的生命和道具不会返还。'
   if (n.missing.length) return '通过前面的关卡后，这里就会开放。'
   if (n.status==='cleared') return n.enemyHp?'复习会更新学习记录，不消耗道具，也不重复发放奖励。':'此处已经完成。'
   if (strategy.value==='drill') return '已完成备战。重试时直接进入精英战，不重复发放护盾。'
   if (strategy.value==='rush') return '已选择直攻。首次通过额外获得 10 金币，失败后可重试。'
   return {
-    event:n.total>=3?'备战三题，全对直接过关，答对两题获得护盾。直接迎战可多得 10 金币。':'可以先看资料，再直接迎战。',
-    rest:'恢复 20 生命。每处篝火只能使用一次，满血时保留机会。',
+    event:n.total>=3?'备战三题，全对直接过关，答对两题获得通用强盾。直接迎战可多得 10 金币。':'可以先看资料，再直接迎战。',
+    rest:'恢复 20 生命。也能复习已通过的关卡。每处篝火只能恢复一次。',
     shop:'用金币购买轻盾、强盾或恢复药。',
     boss:'综合本局知识，答完所有题并击败守关骑士。',
   }[n.roomType] || '答错扣 12 体力。答完所有题且体力大于零即可过关。'
@@ -177,7 +182,7 @@ watch(picked,()=>{
 }
 @media(max-width:570px){
   .route-stage{gap:6px;padding:6px 3vw 14px}.act-header{gap:0}.route-stage button:not(.route-node):not(.spire-button){font-size:14px;min-height:34px}
-  .route-tools{justify-content:space-between;width:100%;gap:6px}.act-header .return{order:0}.act-header div:nth-child(2){order:-1}
+  .route-tools{justify-content:space-between;width:100%;gap:6px}
   .map-stage{height:clamp(245px,36dvh,335px)}.node-panel{padding:13px}.node-panel p,.intel-list div{font-size:13px}.intel-list div {padding:5px 7px}
   .node-icon,.future img{width:49px;height:49px}.route-node.boss .node-icon{width:58px;height:58px}.route-node strong,.future span{font-size:12px}
   .route-stage .route-node,.future{min-height:72px;width:96px}.route-map{height:max(100%,calc(var(--rows) * 80px + 18px))}
