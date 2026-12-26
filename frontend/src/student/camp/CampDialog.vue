@@ -21,13 +21,13 @@
         </div>
         <h3>从营地出发</h3>
         <p>
-          看学习建议或先做任务。进入塔图后，沿实线完成前置关卡，虚线通往商店和篝火。查看课程内容无需解锁。
+          首关答错不扣体力。点「下一关」选择难度，选好后直接开战。之后每次过关都可以继续挑战，或返回塔图切换难度、逛商店、在篝火旁休息。
         </p>
         <h3>遇到守书鸮</h3>
         <p>先练三题，全对可直接过关，答对两题可得一张备战盾。也能直接迎战，过关多得 10 金币。确认后本关不能换打法。</p>
         <h3>对战与备战</h3>
         <p>
-          每场 30 体力，答错扣 12，连续命中造成 10、12、14、16
+          首关之后每场 30 体力，答错扣 12，连续命中造成 10、12、14、16
           点伤害。普通与精英战答完且存活即可通过，首领战必须击败对手。击败后继续答题，每答对一题恢复 5 生命。
         </p>
         <p>
@@ -63,6 +63,7 @@
         >
         <div class="spread">
           <button class="link" @click="router.push({name:'DataCenter',query:{courseId,tab:'profile'}})">个人记录 ›</button>
+          <button class="link" @click="router.push({name:'DataCenter',query:{courseId,tab:'achievements'}})">我的成就 ›</button>
           <button v-if="!ended && game?.shop && !game.fight && !game.training && !game.settled" class="link"
             @click="locateShop">在塔图定位商店 ›</button>
         </div>

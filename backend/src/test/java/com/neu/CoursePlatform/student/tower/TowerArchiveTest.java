@@ -81,9 +81,28 @@ class TowerArchiveTest {
         String prefix="/api/students/7701/tower-run/v2/";
         for(int i=0;i<2;i++) mvc.perform(post(prefix+"runs").session(session).contentType("application/json")
                 .content("{\"courseCode\":\"1\",\"focusKpId\":\"105\"}"))
-                .andExpect(jsonPath("$.data.rulesVersion").value("0.2"));
+                .andExpect(jsonPath("$.data.rulesVersion").value("journey-1"))
+                .andExpect(jsonPath("$.data.nodes.length()").value(1))
+                .andExpect(jsonPath("$.data.nodes[0].kpId").value("102"))
+                .andExpect(jsonPath("$.data.journey.packs").doesNotExist())
+                .andExpect(jsonPath("$.data.journey.seed").doesNotExist());
+        mvc.perform(get(prefix+"achievements?course_id=1")).andExpect(status().isUnauthorized());
+        mvc.perform(get(prefix.replace("7701","7702")+"achievements?course_id=1").session(session)).andExpect(status().isForbidden());
+        mvc.perform(get(prefix+"achievements?course_id=1").session(session)).andExpect(jsonPath("$.data.length()").value(10));
         assertThat(db.queryForObject("select count(*) from student_tower_run where status='active'",Integer.class)).isOne();
         String run = db.queryForObject("select run_id from student_tower_run where status='active'",String.class);
+        // A saved pre-journey branch must still honour all prerequisites and support card repair.
+        var old=new TowerPlanner().build(studies.read("7701","1"),studies.counts("7701","1"),"105");
+        var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
+        db.update("delete from student_tower_node where run_id=?",run);
+        db.update("update student_tower_run set ai_snapshot_json=?, current_node_id=? where run_id=?",
+                mapper.writeValueAsString(old),old.nodes().get(0).nodeId(),run);
+        int index=0;
+        for (var room:old.nodes()) db.update("""
+            insert into student_tower_node(node_id,run_id,node_order,row_no,col_no,room_type,status,knowledge_point_id)
+            values(?,?,?,?,?,?,'locked',?)
+            """,room.nodeId(),run,++index,room.row(),room.col(),room.roomType(),room.kpId());
+        mvc.perform(get(url).session(session)).andExpect(jsonPath("$.data.rulesVersion").value("0.2"));
         String target = db.queryForObject("select node_id from student_tower_node where run_id=? and knowledge_point_id='105' and room_type='battle'",String.class,run);
         String visit=prefix+run+"/nodes/"+target+"/visit?course_id=1";
         db.update("update student_tower_node set status='cleared' where run_id=? and knowledge_point_id in ('101','104') and room_type='battle'",run);
@@ -91,7 +110,6 @@ class TowerArchiveTest {
         db.update("update student_tower_node set status='cleared' where run_id=? and knowledge_point_id='102' and room_type='battle'",run);
         mvc.perform(post(visit).session(session)).andExpect(jsonPath("$.data.currentNodeId").value(target));
         String battle=prefix+run+"/nodes/"+target+"/";
-        var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
         var entry=mapper.createObjectNode().put("actionId","enter").put("nodeId",target).put("revision",0);
         var started=mvc.perform(post(battle+"enter?course_id=1").session(session).contentType("application/json")
                 .content(entry.toString())).andExpect(jsonPath("$.data.question.answer").doesNotExist())

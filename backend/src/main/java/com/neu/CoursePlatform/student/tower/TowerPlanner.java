@@ -8,7 +8,12 @@ final class TowerPlanner {
                 List<String> requires, boolean optional, String boundEliteId, String reason,
                 Integer mastery, int total, int enemyHp) {}
     record Plan(String graphVersion, String rulesVersion, String focusKpId, List<Room> nodes,
-                List<String> remaining, List<String> warnings, int section, List<String> remainingIds) {
+                List<String> remaining, List<String> warnings, int section, List<String> remainingIds,
+                TowerJourney.State journey) {
+        Plan(String version,String rules,String focus,List<Room> nodes,List<String> remaining,
+             List<String> warnings,int section,List<String> remainingIds) {
+            this(version,rules,focus,nodes,remaining,warnings,section,remainingIds,null);
+        }
         Plan {
             section=Math.max(1,section);
             if (focusKpId==null) focusKpId=nodes==null || nodes.isEmpty()?"":nodes.get(0).kpId();

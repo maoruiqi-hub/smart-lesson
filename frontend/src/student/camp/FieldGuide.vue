@@ -2,14 +2,14 @@
   <section class="walkthrough">
     <div class="spread"><small>演练 {{step+1}} / 3　不消耗道具，不计入成绩</small><button class="link" @click="emit('finish')">跳过</button></div>
     <template v-if="step===0">
-      <h3>先挑一条路</h3>
-      <p>塔图上，实线连接必经关卡，虚线通往补给。试着点一点首领，看看它前面还缺哪一关。</p>
+      <h3>从首关出发</h3>
+      <p>通过首关后，点「下一关」选择难度。之后可直接挑战下一关，也能返回塔图补给。试着点一点第二关。</p>
       <div class="sample-path">
         <button class="btn" :class="{trail:target==='boss'}" @click="target='first'"><Stamp :id="7"/> 第一关</button>
         <span>━━</span>
-        <button class="btn" @click="target='boss'"><Stamp :id="13"/> 首领</button>
+        <button class="btn" @click="target='boss'"><Stamp :id="13"/> 第二关</button>
       </div>
-      <p role="status">{{ target==='boss'?'先通过第一关，首领才会开放。点亮的地方就是前置关卡。':target==='first'?'找到了！选中关卡只会查看信息，点确认才会开战。':'不登塔也能看视频、做练习、交作业。' }}</p>
+      <p role="status">{{ target==='boss'?'通过第一关并选好难度，第二关才会开放。点亮的地方就是前置关卡。':target==='first'?'找到了！选中关卡只会查看信息，点确认才会开战。':'不登塔也能看视频、做练习、交作业。' }}</p>
     </template>
     <template v-else-if="step===1">
       <h3>试着挡住一次攻击</h3>
@@ -25,7 +25,7 @@
     </template>
     <template v-else>
       <h3>打完之后，去哪儿看？</h3>
-      <p>战报会逐题记下你的选择、正确答案和护盾挡掉的伤害。点「查看本场错题」，可以回到知识点再练一次。</p>
+      <p>答完后自动结算。点题号看答案，点「查看错题」可以回到知识点再练一次。</p>
       <p>暂停后回营地，下次从原题继续。想找更早的战报，就打开「成长档案」。</p>
     </template>
     <div class="spread">

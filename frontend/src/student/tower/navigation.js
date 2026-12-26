@@ -1,6 +1,6 @@
 import { getCourseId, getStudentId, getCurrentUser } from '../../utils/authContext'
 
-const tabs = { home: 'home', ability: 'ability', grades: 'grades', progress: 'progress', profile: 'profile' }
+const tabs = { home: 'home', ability: 'ability', grades: 'grades', progress: 'progress', profile: 'profile', achievements: 'achievements' }
 export const oldPages = new Map([
   ['/dashboard', 'home'], ['/profile', 'ability'], ['/stats', 'grades'],
   ['/learning-analysis', 'grades'], ['/progress', 'progress'], ['/wrong-book', 'mistakes']

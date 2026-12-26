@@ -14,7 +14,7 @@
           <el-button class="back-button" @click="$router.push({name:'DataCenter',query:{courseId}})">‹ 回营地</el-button>
           <p class="kicker">星火营地</p>
           <h1>成长档案</h1>
-          <p class="header-sub">查看学习进度、能力和已发布成绩。</p>
+          <p class="header-sub">查看学习进度、成就、能力和已发布成绩。</p>
         </div>
         <div class="header-side">
           <div class="course-bar">
@@ -39,7 +39,8 @@
             <small v-if="latestRunError" class="run-error">闯关进度：{{ latestRunError }}</small>
           </div>
           <div v-if="game" class="expedition-hud" data-testid="run-status">
-            <b>第 {{ game.section }} 章</b>
+            <b v-if="latestRun.journey">{{modeNames[latestRun.journey.difficulty] || '首关试炼'}}</b>
+            <b v-else>第 {{ game.section }} 章</b>
             <span>生命 <strong>{{ game.hp }} / 100</strong></span>
             <span>金币 <strong>{{ game.gold }}</strong></span>
             <span>连胜 <strong>{{ game.streak }}</strong></span>
@@ -166,11 +167,15 @@
             />
           </div>
         </el-tab-pane>
+        <el-tab-pane label="成就" name="achievements">
+          <AchievementCollection v-if="activeTab==='achievements'" :student-no="studentNo" :course-code="courseId" />
+        </el-tab-pane>
         <el-tab-pane label="个人记录" name="profile">
           <div v-if="activeTab === 'profile'" class="tab-content">
             <GuideProfileSummary :student-no="studentNo" :course-code="courseId"
               :progress="home?.progress" :task-counts="home?.taskCounts" :latest-run="latestRun" />
             <div class="record-actions">
+              <button @click="syncTabToRoute('achievements')">查看登塔与学习成就 ›</button>
               <button v-if="game" @click="navigate({ name:'TowerMap', query:{ courseId, from:'profile', view:'history' } })">翻阅历次战报 ›</button>
               <button @click="navigate({name:'DataCenter',query:{courseId, panel:'bag'}})">返回角色与背包 ›</button>
             </div>
@@ -182,7 +187,7 @@
 </template>
 
 <script setup>
-import { battleNumber, campGame, resumeRoom } from '../student/tower/model'
+import { battleNumber, campGame, resumeRoom, modeNames } from '../student/tower/model'
 import { ElCollapse, ElCollapseItem } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -201,9 +206,10 @@ import HomeMetrics from '../student/guide/components/HomeMetrics.vue'
 import ScoreTrend from '../student/guide/components/ScoreTrend.vue'
 import GuideGrades from '../student/guide/components/GuideGrades.vue'
 import GuideProgress from '../student/guide/components/GuideProgress.vue'
+import AchievementCollection from '../student/achievements/AchievementCollection.vue'
 import GuideProfileSummary from '../student/guide/components/GuideProfileSummary.vue'
 
-const VALID_TABS = ['home', 'grades', 'ability', 'progress', 'profile']
+const VALID_TABS = ['home', 'grades', 'ability', 'progress', 'profile', 'achievements']
 const route = useRoute()
 const router = useRouter()
 const user = getCurrentUser()

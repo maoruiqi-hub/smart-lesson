@@ -1,5 +1,6 @@
 <template>
   <main v-if="isStudent" :class="['student-page-shell', `student-${visualMode}-shell`]">
+    <AchievementNotice v-if="courseId && route.name!=='CourseList'" :key="JSON.stringify([getStudentId(user),courseId])" :student-no="getStudentId(user)" :course-code="courseId"/>
     <CampHome v-if="route.name==='DataCenter' && !route.query.tab" :key="route.fullPath"/>
     <router-view v-else :key="route.name === 'KnowledgeGraph' ? `graph-${courseId}` : route.fullPath" />
     <CampDock v-if="courseId && route.name==='DataCenter' && route.query.tab" pinned/>
@@ -50,10 +51,11 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { DataAnalysis, DocumentChecked, HomeFilled, Reading, Setting, TrendCharts, User } from '@element-plus/icons-vue'
+import AchievementNotice from '../student/achievements/AchievementNotice.vue'
 import CampHome from '../student/camp/CampHome.vue'
 import CampDock from '../student/camp/CampDock.vue'
 import { logout as endSession } from '../student/tower/api'
-import { getCourseId, getCurrentUser } from '../utils/authContext'
+import { getStudentId, getCourseId, getCurrentUser } from '../utils/authContext'
 import { resolveVisualMode, VISUAL_MODE } from '../utils/visualMode'
 
 const route = useRoute()

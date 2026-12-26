@@ -20,7 +20,10 @@ public class TowerArchiveController {
     private final TowerRoutes routes;
     private final BattleService battles;
 
-    public TowerArchiveController(JdbcTemplate db, Auth auth, TowerRoutes routes, BattleService battles) {
+    private final JourneyAchievements achievements;
+
+    public TowerArchiveController(JdbcTemplate db, Auth auth, TowerRoutes routes, BattleService battles, JourneyAchievements achievements) {
+        this.achievements=achievements;
         this.db = db;
         this.auth = auth;
         this.routes = routes;
@@ -60,6 +63,14 @@ public class TowerArchiveController {
         return Result.ok(battles.report(studentNo,course,runId,evaluationId));
     }
 
+    @GetMapping("/students/{studentNo}/tower-run/v2/achievements")
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public Result<List<JourneyAchievements.Badge>> achievements(@PathVariable String studentNo,
+            @RequestParam("course_id") String course,HttpServletRequest request) {
+        check(studentNo,course,request);
+        return Result.ok(achievements.read(studentNo,course));
+    }
+
     @GetMapping("/students/{studentNo}/tower-run/v2/preview")
     @Transactional(readOnly = true)
     public Result<Map<String,Object>> preview(@PathVariable String studentNo, @RequestParam("course_id") String course,
@@ -67,7 +78,7 @@ public class TowerArchiveController {
         check(studentNo, course, request);
         var plan = routes.preview(studentNo, course, focus);
         long battlesCount = plan.nodes().stream().filter(n -> n.enemyHp() > 0 && !n.optional()).count();
-        return Result.ok(Map.of("battles", battlesCount, "remaining", plan.remaining(), "warnings", plan.warnings(),
+        return Result.ok(Map.of("adaptive",true,"battles", battlesCount, "remaining", plan.remaining(), "warnings", plan.warnings(),
                 "first",plan.nodes().isEmpty()?"":plan.nodes().get(0).kpName()));
     }
 
@@ -122,7 +133,7 @@ public class TowerArchiveController {
         return Result.ok(read(studentNo,course));
     }
 
-    @PostMapping("/students/{studentNo}/tower-run/v2/{runId}/nodes/{nodeId}/{op:enter|event|turns|repair|abandon|dismiss|actions|review}")
+    @PostMapping("/students/{studentNo}/tower-run/v2/{runId}/nodes/{nodeId}/{op:enter|event|turns|repair|abandon|dismiss|actions|review|difficulty}")
     public Result<Map<String,Object>> battle(@PathVariable String studentNo, @PathVariable String runId,
             @PathVariable String nodeId, @PathVariable String op, @RequestParam("course_id") String course,
             @RequestBody BattleService.Action action,HttpServletRequest request) {

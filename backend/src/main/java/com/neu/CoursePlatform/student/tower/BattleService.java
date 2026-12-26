@@ -94,6 +94,7 @@ public class BattleService {
         entry.put("outcome",b.outcome);
         entry.put("reason",b.reason);
         entry.put("review",b.review);
+        entry.put("placement",b.placement);
         entry.put("correctCount",b.correctCount);
         entry.put("answeredCount",b.answers.size());
         entry.put("coinsEarned",b.baseGold+b.rushGold+b.killGold);
@@ -127,7 +128,6 @@ public class BattleService {
         return Map.of("items",items,"page",page,"hasNext",rows.size()>size);
     }
 
-    // The only possible action after a settlement for the same attempt is dismiss.
     // Read committed history only. Never generate rewards or expose unplayed cards.
     Map<String,Object> report(String student, String course, String run, String evaluation) {
         var snapshots = db.queryForList("""
@@ -194,7 +194,19 @@ public class BattleService {
                 .orElseThrow(()->new ResponseStatusException(NOT_FOUND));
         String receipt=null;
         boolean supply = op.equals("actions");
-        if (supply || op.equals("review") || op.equals("enter") || op.equals("event")) {
+        boolean first=plan.journey()!=null && plan.journey().difficulty().isEmpty();
+        String newTarget=null;
+        if (op.equals("difficulty")) {
+            require(plan.journey()!=null && !b.review);
+            if (first) {
+                require("settled".equals(b.phase) && !"failed".equals(b.outcome) && b.placement
+                        && Objects.equals(b.nodeId,a.nodeId()) && Objects.equals(b.evaluationId,a.evaluationId()));
+            } else require("map".equals(b.phase) && Objects.equals(a.nodeId(),routes.next(run,plan,null)));
+            newTarget=routes.choose(student,course,run,plan,a.choice(),first?b.correctCount==b.pack.size():plan.journey().firstPerfect());
+            require(newTarget!=null);
+            b.strategies.keySet().retainAll(db.queryForList("select node_id from student_tower_node where run_id=? and status='cleared'",String.class,run));
+            b.phase="map";
+        } else if (supply || op.equals("review") || op.equals("enter") || op.equals("event")) {
             require("map".equals(b.phase));
             b.clearPractice();
             var parents=new HashSet<>(room.requires());
@@ -251,6 +263,7 @@ public class BattleService {
                     }
                 } else {
                     b.begin(target,packs.select(student,course,plan,target,false,Set.of()),false);
+                    b.placement=first;
                     if (event && b.legacyPracticeShields.remove(target.nodeId())) {
                         b.practiceShield=UUID.randomUUID().toString();
                         b.shields.put(b.practiceShield,12);
@@ -261,7 +274,7 @@ public class BattleService {
             require(Objects.equals(b.nodeId,a.nodeId()) && Objects.equals(b.evaluationId,a.evaluationId()));
             switch(op) {
                 case "dismiss" -> {
-                    require("settled".equals(b.phase));
+                    require("settled".equals(b.phase) && (!first || "failed".equals(b.outcome)));
                     b.phase="map";
                 }
                 case "repair" -> {
@@ -304,7 +317,8 @@ public class BattleService {
         }
         if (!reviewing && !supply) {
             String destination="drill".equals(b.phase) ? b.eventId : b.nodeId;
-            if ("dismiss".equals(op) && "boss".equals(b.roomType) && !"failed".equals(b.outcome)
+            if (newTarget!=null) destination=newTarget;
+            else if ("dismiss".equals(op) && "boss".equals(b.roomType) && !"failed".equals(b.outcome)
                     && !plan.remaining().isEmpty()) {
                 destination=routes.advance(student,course,run,plan);
             } else if ("settled".equals(b.phase) || "dismiss".equals(op)) {
@@ -372,6 +386,8 @@ public class BattleService {
         boolean failed="failed".equals(b.outcome);
         if (b.eventId!=null) updateNode(run,b.eventId,failed?"failed":"cleared");
         updateNode(run,b.nodeId,failed ? b.eventId==null?"failed":"locked" : "cleared");
+        String mark=failed?null:JourneyAchievements.mark(b,plan);
+        if (mark!=null) db.update("update student_tower_node set payload_json=? where run_id=? and node_id=? and payload_json is null",mark,run,b.nodeId);
         if (b.life==0 || (!failed && "boss".equals(b.roomType) && plan.remaining().isEmpty()))
             db.update("update student_tower_run set status=? where run_id=?",b.life==0?"failed":"completed",run);
     }

@@ -94,6 +94,19 @@ class BattlePack {
         throw new IllegalArgumentException("暂无替补题，进度已保留，请联系教师补充题库");
     }
 
+    Map<String,List<TowerJourney.QuestionRef>> catalog(String student,String course) {
+        var ids=studies.candidates(student,course).values().stream().flatMap(Collection::stream).toList();
+        var bank=new HashMap<String,List<TowerJourney.QuestionRef>>();
+        for (int i=0;i<ids.size();i+=500) {
+            for (var q:questions.selectByIds(ids.subList(i,Math.min(i+500,ids.size())))) {
+                if (card(q)==null) continue;
+                bank.computeIfAbsent(q.getKnowledgePointId(),key->new ArrayList<>())
+                        .add(new TowerJourney.QuestionRef(q.getQuestionId(),q.getDifficulty()==null?1:q.getDifficulty()));
+            }
+        }
+        return bank;
+    }
+
     List<Card> select(String student,String course,TowerPlanner.Plan plan,TowerPlanner.Room room,
                       boolean drill, Set<String> exclude) {
         var ranked = studies.ranked(student,course);
@@ -107,6 +120,13 @@ class BattlePack {
         // Merge knowledge points without letting earlier rooms crowd out unseen variants.
         ids.sort(Comparator.<String,Boolean>comparing(exclude::contains).thenComparingInt(ranked.priority()::get));
         int limit = drill ? 3 : boss ? 8 : room.roomType().equals("elite") ? 6 : 5;
+        if (plan.journey()!=null) {
+            var frozen=plan.journey().packs().getOrDefault(room.nodeId(),List.of());
+            limit=drill?3:room.total();
+            // Prefer the saved pack. Eligibility is still checked live, including formal exams.
+            ids.sort(Comparator.<String,Boolean>comparing(exclude::contains)
+                    .thenComparingInt(id->frozen.contains(id)?frozen.indexOf(id):Integer.MAX_VALUE));
+        }
         var cards = new ArrayList<Card>();
         for (String id:ids) {
             var candidate = card(questions.selectById(id));

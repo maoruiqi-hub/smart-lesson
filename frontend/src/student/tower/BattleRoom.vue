@@ -8,17 +8,17 @@
       </div>
       <div class="roundName">
         <b>{{ b.review ? '复习 · ' : drill ? '备战 · ' : '' }}{{ b.title }}</b>
-        <small>第 {{ feed?.turnIndex || b.turnIndex }} 题　/　共 {{ drill ? 3 : b.total }} 题</small>
+        <small>{{ run.journey ? `第 ${battleNumber(run)} 关　·　` : '' }}第 {{ feed?.turnIndex || b.turnIndex }} / {{ drill ? 3 : b.total }} 题</small>
       </div>
       <div class="battleHud foe">
         <div class="meter"><strong>{{ who }}</strong><span>{{ drill ? `答对 ${drillCount} / 3` : `生命 ${b.enemyHp} / ${b.maxEnemyHp}` }}</span></div>
         <div class="rail enemy"><i :style="{width:(drill ? drillCount/3 : b.enemyHp/Math.max(1,b.maxEnemyHp))*100+'%'}" /></div>
-        <small>{{drill ? '三题全对，直接过关' : !b.enemyHp ? '已击败' : feed ? '本题已结算' : b.shields?.[shield]>=12 ? '护盾可挡下本次攻击' : `答错扣 ${12 - (b.shields?.[shield] || 0)} 体力`}}</small>
+        <small>{{b.placement ? '首关答错不扣体力' : drill ? '三题全对，直接过关' : !b.enemyHp ? '已击败' : feed ? '本题已结算' : b.shields?.[shield]>=12 ? '护盾可挡下本次攻击' : `答错扣 ${12 - (b.shields?.[shield] || 0)} 体力`}}</small>
       </div>
       <button class="pauser" :disabled="busy" @click="emit('pause')">Ⅱ　暂停</button>
     </div>
     <div v-else class="screenTop">
-      <button class="link" @click="emit('back')">‹ 返回塔图</button><b>{{ node.kpName }}　·　精英备战</b>
+      <button class="link" @click="emit('back')">‹ 返回塔图</button><b>{{ run.journey ? `第 ${battleNumber(run)} 关 · ` : '' }}{{ node.kpName }}　·　精英备战</b>
       <button class="smallAction" @click="emit('help')">玩法说明</button>
     </div>
     <div class="actors" :class="[node.roomType==='boss'?'warden':node.roomType==='battle'?'grimoire':'professor', {defeated: !choosing && !drill && b.enemyHp===0, hit:feed?.damageDealt, hurt:feed?.damageTaken}]" aria-hidden="true">
@@ -56,7 +56,7 @@
           <div class="battleNote"><small>正确答案</small><b v-for="id in feed.correctOptionIds" :key="id">{{id}}　{{feed.options?.[id]}}</b>
             <small v-if="afterPractice">{{ b.drillScore===2 ? '答对两题，已获得一张本场可用的备战盾。' : '已完成备战，下一题开始正式迎战。' }}</small>
           </div>
-          <button class="sendAnswer" :disabled="busy" @click="emit('next')">{{b.phase==='settled'?'查看战报':afterPractice?'开始精英战':'下一题'}}　›</button>
+          <button class="sendAnswer" :disabled="busy" @click="emit('next')">{{afterPractice?'开始精英战':'下一题'}}　›</button>
         </template>
         <template v-else-if="invalid">
           <button class="sendAnswer" :disabled="busy" @click="emit('repair')">更换题目</button>
@@ -76,6 +76,7 @@
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { getCurrentUser, getStudentId } from '../../utils/authContext'
 import Stamp from '../camp/Stamp.vue'
+import { battleNumber } from './model'
 import { draftFor, loadoutFor } from './turnDraft'
 const props=defineProps({node:Object,run:Object,busy:Boolean,modal:String,feed:Object,choosing:Boolean,notice:String})
 const emit=defineEmits(['back','path','pause','turn','help','next','repair'])
@@ -86,6 +87,7 @@ const drillCount=computed(()=>afterPractice.value ? b.value.drillScore : b.value
 const who=computed(()=>({boss:'守关骑士',battle:'书页精灵'}[props.node.roomType] || '守书鸮'))
 const invalid=computed(()=>/题目已变更|替换失效题|替补题/.test(props.notice))
 const instruction=computed(()=>{
+  if(b.value.placement) return '首关试炼，答完所有题就能选择登塔难度。'
   if(drill.value) return '全对直接过关，答对两题可得一张备战盾。'
   if(b.value.review) return '复习只更新掌握度，生命和金币保持不变。'
   if(!b.value.enemyHp) return '追击答对可恢复 5 点生命，答错不受伤。'

@@ -16,13 +16,13 @@
     <el-alert v-if="error" :title="error" type="warning" show-icon :closable="false" />
     <div class="summary-grid">
       <article>
-        <h4>我的成就</h4>
+        <h4>历史徽章</h4>
         <div v-if="achievements.length" class="achievement-list">
           <span v-for="item in achievements" :key="item.id || item.name" class="achievement-chip">
             {{ item.name }}
           </span>
         </div>
-        <p v-else class="empty">暂无成就</p>
+        <p v-else class="empty">暂无历史徽章</p>
       </article>
       <article>
         <h4>历史奖励</h4>

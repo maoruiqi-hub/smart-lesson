@@ -86,7 +86,10 @@ final class Battle {
     public List<Card> pack = new ArrayList<>();
     public List<Feedback> answers = new ArrayList<>();
 
+    public boolean placement;
+
     void begin(TowerPlanner.Room room, List<Card> cards, boolean practice) {
+        placement = false;
         drill = practice;
         phase = practice ? "drill" : "answering";
         evaluationId = UUID.randomUUID().toString();
@@ -123,7 +126,7 @@ final class Battle {
                 if (enemyHp==0) phase = "bonus";
             } else {
                 absorbed = Math.min(power,12);
-                taken = Math.min(stamina,12-absorbed);
+                taken = placement ? 0 : Math.min(stamina,12-absorbed);
                 stamina -= taken;
             }
         }
@@ -176,6 +179,7 @@ final class Battle {
             return v;
         }
         v.put("review",review);
+        v.put("placement",placement);
         v.put("evaluationId",evaluationId);
         v.put("packId",packId);
         v.put("nodeId",nodeId);
@@ -206,7 +210,7 @@ final class Battle {
             var card = pack.get(answers.size());
             v.put("turnIndex",answers.size()+1);
             v.put("question",Map.of("questionId",card.questionId(),"stem",card.stem(),
-                    "options",card.options(),"type",card.type(),"intentDamage",enemyHp==0 || drill ? 0 : 12));
+                    "options",card.options(),"type",card.type(),"intentDamage",enemyHp==0 || drill || placement ? 0 : 12));
         }
         return v;
     }

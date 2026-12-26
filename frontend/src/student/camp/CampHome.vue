@@ -120,7 +120,7 @@ import { resolveStepLocation } from '../guide/destinations'
 import { destination } from '../tower/navigation'
 import { battleAction, newActionId, previewRoute } from '../tower/api'
 import { unwrap } from '../study/api'
-import { campGame, resumeRoom } from '../tower/model'
+import { campGame, resumeRoom, settlementActions } from '../tower/model'
 import { feedbackFor } from '../tower/turnDraft'
 import { roomTitle } from '../tower/rooms'
 import CampHeader from './CampHeader.vue'
@@ -193,6 +193,8 @@ const trend = computed(() =>
     .map((p) => p.scorePct + '%')
     .join(' → ')
 )
+const pendingFeedback = computed(() => run.value?.battle && feedbackFor(student,run.value).read(run.value.battle))
+const awaitingDifficulty = computed(() => !pendingFeedback.value && settlementActions(run.value)?.action === 'difficulty')
 const cta = computed(() => {
   const f = game.value?.fight
   if (loading.value) return '正在读取进度…'
@@ -201,10 +203,10 @@ const cta = computed(() => {
   if (run.value && !game.value && !ended.value) return '继续旧局'
   if (!run.value && emptyMap.value) return '切换课程'
   if (!run.value && preview.value?.battles === 0) return preview.value.warnings?.length ? '查看课程资料' : '选择复习目标'
-  const pending = run.value?.battle && feedbackFor(student,run.value).read(run.value.battle)
-  if (pending) return `查看第 ${pending.turnIndex} 题结果`
+  if (pendingFeedback.value) return `查看第 ${pendingFeedback.value.turnIndex} 题结果`
   if (f) return `继续第 ${f.index + 1} / ${f.total} 题`
   if (game.value?.training) return '继续备战专项'
+  if (awaitingDifficulty.value) return '选择登塔难度'
   if (game.value?.settled) return ended.value ? '查看结局与战报' : game.value.nextSection ? '查看章末战报' : '查看本场战报'
   return ended.value ? '再来一局' : run.value ? '继续登塔' : '开始登塔'
 })
@@ -225,6 +227,9 @@ function continueRun() {
   if (latestRunError.value) return loadHome()
   if (!run.value && emptyMap.value) return router.push({ name: 'CourseList' })
   if (!run.value && preview.value?.battles === 0) return go(preview.value.warnings?.length ? 'resources' : 'graph')
+  if (awaitingDifficulty.value) {
+    return router.push({name:'TowerMap',query:{courseId,from:'home',view:'difficulty'}})
+  }
   go('map')
 }
 function follow(step) {

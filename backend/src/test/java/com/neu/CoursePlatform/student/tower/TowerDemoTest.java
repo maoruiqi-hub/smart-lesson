@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.*;
 @SpringBootTest(properties={
     "spring.datasource.url=jdbc:h2:mem:tower_d5;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
     "spring.datasource.driver-class-name=org.h2.Driver","spring.sql.init.mode=always",
-    "spring.sql.init.schema-locations=classpath:profile-projection-chain-schema.sql,classpath:migration-t62-a.sql",
+    "spring.sql.init.schema-locations=classpath:profile-projection-chain-schema.sql,classpath:migration-t62-a.sql,classpath:migration-t62-b.sql",
     "spring.main.allow-bean-definition-overriding=true",
     "app.performance-indexes.enabled=false"})
 @Import(TowerDemoTest.Sample.class)
@@ -146,6 +146,78 @@ class TowerDemoTest {
     }
 
     @Autowired TowerRoutes routes;
+    @Autowired JourneyAchievements achievements;
+
+    private JsonNode move(String run,String op,ObjectNode body) throws Exception {
+        return json.valueToTree(service.apply("7701","1",run,op,json.treeToValue(body,BattleService.Action.class)));
+    }
+
+    @ParameterizedTest @ValueSource(booleans={true,false})
+    void placementAndSwitching(boolean perfect) throws Exception {
+        db.update("update student_tower_run set status='completed' where run_id='R7'");
+        routes.start("7701","1","103");
+        String run=db.queryForObject("select run_id from student_tower_run where status='active'",String.class);
+        String room=db.queryForObject("select current_node_id from student_tower_run where run_id=?",String.class,run);
+        var state=move(run,"enter",mapAction(room,0,"enter"));
+        assertThatThrownBy(()->move(run,"difficulty",mapAction(room,1,"easy"))).isInstanceOf(ResponseStatusException.class);
+        for(int i=0;i<5;i++) {
+            String id=state.at("/question/questionId").asText();
+            assertThat(id).isEqualTo("S0"+(i+1));
+            var turn=action(state,"turn"+i).put("nodeId",room);
+            String answer=db.queryForObject("select answer from question where question_id=?",String.class,id);
+            if (answer.contains(",")) turn.putArray("studentAnswer").add("A").add(perfect?"C":"B");
+            else turn.put("studentAnswer",perfect?answer:"D");
+            state=move(run,"turns",turn);
+        }
+        assertThat(state.path("phase").asText()).isEqualTo("settled");
+        assertThat(state.path("stamina").asInt()).isEqualTo(30);
+        assertThat(service.report("7701","1",run,state.path("evaluationId").asText()))
+                .containsEntry("placement",true).containsEntry("correctCount",perfect ? 5 : 0);
+        var earned=achievements.read("7701","1");
+        assertThat(earned.get(0).earnedAt()).isNotNull();
+        assertThat(earned.get(1).earnedAt()!=null).isEqualTo(perfect);
+        assertThat(achievements.read("7702","1")).allMatch(b->b.earnedAt()==null);
+        var choose=action(state,"choose").put("nodeId",room).put("choice","medium");
+        assertThatThrownBy(()->move(run,"dismiss",choose)).isInstanceOf(ResponseStatusException.class);
+        var map=move(run,"difficulty",choose);
+        assertThat(move(run,"difficulty",choose)).isEqualTo(map);
+        String raw=db.queryForObject("select ai_snapshot_json from student_tower_run where run_id=?",String.class,run);
+        var plan=routes.plan(raw);
+        assertThat(plan.journey().firstPerfect()).isEqualTo(perfect);
+        assertThat(plan.journey().packs().size()).isBetween(7,9);
+        String next=routes.next(run,plan,null);
+        int revision=map.path("revision").asInt();
+        assertThatThrownBy(()->move(run,"difficulty",mapAction(next,revision,"medium"))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(()->move(run,"enter",mapAction(plan.nodes().get(plan.nodes().size()-1).nodeId(),revision,"skip"))).isInstanceOf(ResponseStatusException.class);
+        var switched=move(run,"difficulty",mapAction(next,revision,"hard"));
+        assertThat(switched.get("coins")).isEqualTo(map.get("coins"));
+        assertThat(db.queryForObject("select count(*) from student_tower_node where run_id=? and room_type in ('battle','boss','elite')",Integer.class,run)).isBetween(10,12);
+        assertThat(achievements.read("7701","1")).isEqualTo(earned);
+        String second=db.queryForObject("select current_node_id from student_tower_run where run_id=?",String.class,run);
+        var entered=move(run,"enter",mapAction(second,switched.path("revision").asInt(),"retry"));
+        var failed=move(run,"abandon",action(entered,"leave").put("nodeId",second));
+        var back=move(run,"dismiss",action(failed,"back").put("nodeId",second));
+        var easy=move(run,"difficulty",mapAction(second,back.path("revision").asInt(),"easy"));
+        assertThat(easy.path("life").asInt()).isEqualTo(75);
+        assertThat(easy.path("coins").asInt()).isEqualTo(map.path("coins").asInt());
+        assertThat(service.report("7701","1",run,failed.path("evaluationId").asText())).containsEntry("outcome","failed");
+    }
+
+    @Test void onlyCompletedLearningCountsForThisStudentAndCourse() {
+        db.update("insert into t62_study_completion(student_no,course_code,task_no) values ('7701','1','v1')");
+        db.update("insert into learning_task(task_no,course_code) values ('hw1','1')");
+        db.update("insert into task_submission(submission_id,task_no,student_no,status,submit_time) values ('s1','hw1','7701','submitted',current_timestamp)");
+        for (int i=0;i<4;i++) db.update("""
+            insert into t62_drill(drill_id,student_no,course_code,kp_id,action_id,digest,question_ids,version_hash,expires_at,finished_at)
+            values (?,'7701','1','102',?,'d','[]','v',3000,?)
+            ""","d"+i,"a"+i,i==0?null:1000L*i);
+        var list=achievements.read("7701","1");
+        assertThat(list.stream().filter(b->b.earnedAt()!=null).map(JourneyAchievements.Badge::id).toList())
+                .containsExactly("practice","habit","study","task");
+        assertThat(list.get(7).earnedAt()).isEqualTo(3000L);
+        assertThat(achievements.read("7701","2")).allMatch(b->b.progress()==0);
+        assertThat(achievements.read("7702","1")).allMatch(b->b.progress()==0);
+    }
 
     ObjectNode mapAction(String node, int revision, String choice) {
         return json.createObjectNode().put("nodeId",node).put("revision",revision)
