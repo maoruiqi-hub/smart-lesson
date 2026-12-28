@@ -1,6 +1,5 @@
 <template>
   <StudyShell v-if="userRole==='student'" title="提交作业" :error="taskError" @retry="loadTask">
-   <template #summary><router-link :to="{name:'TaskDetail',params:{taskNo},query:context(route)}">← 返回任务详情</router-link></template>
    <div class="page-form">
      <el-skeleton v-if="taskState==='loading'" :rows="5" animated/>
      <article v-if="taskState==='ready' && task" class="st-panel st-stack">

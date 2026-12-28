@@ -95,20 +95,21 @@
   </section>
 </template>
 <script setup>
-import { onMounted, ref, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { onMounted, ref, computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { mistakeHistory, clipFor, recommendations } from './personal'
 import Icon from './TrailIcon.vue'
 import { dateLabel, segmentText } from './presentation'
 import { pointLink, snapshot, materialLink, states } from './api'
 const props = defineProps({ course: String })
+const router = useRouter()
 const current = useRoute(),
   route = { params: { courseCode: props.course }, query: { ...current.query, from: 'mistakes' } }
 const items = ref([]),
   loading = ref(true),
   error = ref(''),
-  source = ref('全部'),
-  search = ref('')
+  source = ref(current.query.reviewSource || '全部'),
+  search = ref(current.query.reviewSearch || '')
 const attempt = ref(current.query.attempt || '')
 const focus = ref(current.query.reviewPoint || ''),
   pointById = ref(new Map()),
@@ -118,6 +119,15 @@ const scopedItems = computed(() =>
     ? items.value.filter((r) => [attempt.value, current.query.practice].filter(Boolean).includes(r.eventId))
     : items.value
 )
+watch([source, search, focus, attempt], () => {
+  router.replace({ query: {
+    ...current.query,
+    reviewSource: source.value === '全部' ? undefined : source.value,
+    reviewSearch: search.value || undefined,
+    reviewPoint: focus.value || undefined,
+    attempt: attempt.value || undefined
+  } })
+})
 function showAll() {
   attempt.value = ''
   focus.value = ''

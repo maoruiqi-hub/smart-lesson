@@ -1,8 +1,7 @@
 <template>
-  <StudyShell :title="title || '学习材料'" :course="course" :point="kp" :error="error" @retry="load">
+  <StudyShell :title="title || '学习材料'" :course="course" :error="error" @retry="load">
     <template #summary>
-      <router-link v-if="originTask" :to="taskLink(local, originTask.taskNo)">← 返回任务「{{ originTask.taskName || '任务详情' }}」</router-link>
-      <span v-else-if="route.query.recId && point" class="muted">学习建议　›　{{ point.name }}</span>
+      <span v-if="route.query.recId && point" class="muted">学习建议　›　{{ point.name }}</span>
     </template>
     <div class="st-stack">
       <p v-if="type==='video' && mediaLength && endRequested && !range" class="st-alert">推荐时间与当前视频不符，已从头打开整课。</p>
@@ -151,7 +150,6 @@ const bound = ref([]),
   unique = ref(0),
   duration = ref(0),
   kp = ref(route.query.kpId)
-const originTask = computed(() => bound.value.find(t => String(t.taskNo) === route.query.taskNo))
 const start = Number(route.query.startSec),
   end = Number(route.query.endSec)
 const current = ref(0),

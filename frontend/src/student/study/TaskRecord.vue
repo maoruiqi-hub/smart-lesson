@@ -52,10 +52,6 @@
           <a v-if="task.records.length" :class="done(task) ? 'primary' : 'secondary'" href="#my-records"
             >查看记录</a
           >
-          <router-link
-            :to="{ name: 'TaskList', params: { courseCode: task.courseCode }, query: context(local) }"
-            >返回任务列表</router-link
-          >
         </div>
       </article>
       <article class="st-panel st-stack" v-if="task.records.length" id="my-records">

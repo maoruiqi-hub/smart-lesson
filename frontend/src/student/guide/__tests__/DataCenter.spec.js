@@ -45,6 +45,7 @@ vi.mock('../../../data/gameAssetManifest', () => ({
 
 import { useGuideData } from '../useGuideData'
 import { getProfileSummary } from '../../../api/profile'
+import StudentProfilePanel from '../components/StudentProfilePanel.vue'
 import DataCenter from '../../../views/DataCenter.vue'
 
 const sampleHome = () => ({
@@ -86,9 +87,10 @@ const makeRouter = async path => {
   return router
 }
 
-const mountCenter = async path => {
+const mountCenter = async (path, modal = false) => {
   const router = await makeRouter(path)
-  const wrapper = mount(DataCenter, {
+  const wrapper = mount(modal ? StudentProfilePanel : DataCenter, {
+    props: modal ? { mode: 'modal' } : {},
     global: {
       plugins: [ElementPlus, router],
       stubs: {
@@ -128,7 +130,7 @@ describe('DataCenter 学习驾驶舱', () => {
   it('从战报进入角色资料后切换标签，仍可返回原局原战报', async () => {
     guide.home.value = sampleHome()
     const { wrapper, router } = await mountCenter('/data-center?courseId=1&tab=profile&from=report&runId=R7&reportId=E4')
-    await wrapper.get('#tab-progress').trigger('click')
+    await wrapper.get('#tab-ability').trigger('click')
     await flushPromises()
     expect(wrapper.get('.back-button').text()).toContain('返回战报')
     await wrapper.get('.back-button').trigger('click')
@@ -138,17 +140,15 @@ describe('DataCenter 学习驾驶舱', () => {
     wrapper.unmount()
   })
 
-  it('首页渲染三指标、推荐、最近到期任务与角色属性，不混入课程能力', async () => {
+  it('学习建议仅保留推荐和关键待办', async () => {
     guide.home.value = sampleHome()
     guide.latestRun.value = { runId: 'R7', status: 'active', currentNodeId: 'N4', nodes: [{ nodeId: 'N4', kpId: '102', kpName: '列表切片' }] }
     const { wrapper } = await mountCenter('/data-center?courseId=1&tab=home')
     expect(guide.loadHome).toHaveBeenCalled()
     expect(wrapper.text()).toContain('列表切片')
     expect(wrapper.text()).toContain('最近到期任务')
-    expect(wrapper.text()).toContain('已完成 2/3')
-    expect(wrapper.text()).toContain('继续第 1 关')
-    expect(wrapper.find('[data-testid="role-card"]').text()).toContain('不参与课程能力')
-    expect(wrapper.find('[data-testid="trend-stub"]').exists()).toBe(true)
+    expect(wrapper.find('.role-card, .area-metrics, [data-testid="trend-stub"]').exists()).toBe(false)
+    expect(getProfileSummary).not.toHaveBeenCalled()
     wrapper.unmount()
     expect(guide.dispose).toHaveBeenCalled()
   })
@@ -161,12 +161,12 @@ describe('DataCenter 学习驾驶舱', () => {
     expect(router.currentRoute.value.query.taskNo).toBe('502')
   })
 
-  it('route.query.tab=progress 展示进度与远征，不渲染能力雷达', async () => {
+  it('route.query.tab=progress 兼容成长足迹，不渲染能力雷达', async () => {
     guide.home.value = sampleHome()
     guide.latestRun.value = { runId: 'R7', status: 'active', currentNodeId: 'N4', nodes: [{ nodeId: 'N4', kpId: '102', kpName: '列表切片' }] }
     const { wrapper } = await mountCenter('/data-center?courseId=1&tab=progress')
-    expect(wrapper.text()).toContain('课程与登塔进度')
-    expect(wrapper.text()).toContain('继续第 1 关')
+    expect(wrapper.text()).toContain('翻阅历次战报')
+    expect(wrapper.get('#tab-profile').attributes('aria-selected')).toBe('true')
     expect(wrapper.find('[data-testid="ability-stub"]').exists()).toBe(false)
   })
 
@@ -177,59 +177,43 @@ describe('DataCenter 学习驾驶舱', () => {
     guide.latestRunError.value = '闯关进度暂未获取'
     const { wrapper } = await mountCenter('/data-center?courseId=1&tab=home')
     expect(wrapper.text()).toContain('学习驾驶舱数据暂不可用')
-    expect(wrapper.text()).toContain('闯关进度暂未获取')
+    expect(wrapper.text()).not.toContain('闯关进度暂未获取')
     expect(wrapper.text()).not.toContain('0%')
   })
 
   it('点击 tab 同步 route.query.tab（不刷新整页）', async () => {
     guide.home.value = sampleHome()
     const { wrapper, router } = await mountCenter('/data-center?courseId=1&tab=home')
-    const progressTab = wrapper.find('#tab-progress')
+    const progressTab = wrapper.find('#tab-ability')
     expect(progressTab.exists()).toBe(true)
     await progressTab.trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.query.tab).toBe('progress')
-    expect(wrapper.text()).toContain('课程与登塔进度')
+    expect(router.currentRoute.value.query.tab).toBe('ability')
+    expect(wrapper.findAll('[data-testid="ability-stub"]')).toHaveLength(1)
   })
 
-  it('切课后旧课程的角色属性响应晚到不会覆盖新课程', async () => {
-    const deferred = () => {
-      let resolve
-      const promise = new Promise(r => { resolve = r })
-      return { promise, resolve }
-    }
-    const p1 = deferred()
-    const p2 = deferred()
-    getProfileSummary.mockImplementationOnce(() => p1.promise).mockImplementationOnce(() => p2.promise)
-    const { wrapper, router } = await mountCenter('/data-center?courseId=1&tab=home')
-    await flushPromises()
-    expect(getProfileSummary).toHaveBeenNthCalledWith(1, '7701', '1')
-    await router.push('/data-center?courseId=2&tab=home')
-    await flushPromises()
-    expect(getProfileSummary).toHaveBeenNthCalledWith(2, '7701', '2')
-    p2.resolve({ data: { code: 200, data: { profile: { level: 5, atk: 88, def: 77, hp: 66 } } } })
-    await flushPromises()
-    const card = wrapper.find('[data-testid="role-card"]')
-    expect(card.text()).toContain('Lv.5')
-    expect(card.text()).toContain('88')
-    p1.resolve({ data: { code: 200, data: { profile: { level: 9, atk: 11, def: 22, hp: 33 } } } })
-    await flushPromises()
-    expect(card.text()).toContain('Lv.5')
-    expect(card.text()).toContain('88')
-    expect(card.text()).not.toContain('Lv.9')
-    expect(card.text()).not.toContain('11')
-    wrapper.unmount()
-  })
-  it('使用本局生命金币，点击薄弱项后进入已筛选的本课地图', async () => {
+  it('弹窗四栏互斥，选择和清空成绩均不写大厅路由，切课只带课程号', async () => {
     guide.home.value = sampleHome()
-    guide.latestRun.value = { runId:'R', status:'active', currentNodeId:'n', nodes:[], battle:{life:65,coins:17,winStreak:3} }
-    const {wrapper, router} = await mountCenter('/data-center?courseId=1&tab=progress')
-    expect(wrapper.find('[data-testid="run-status"]').text()).toContain('65 / 100')
-    expect(wrapper.find('[data-testid="run-status"]').text()).toContain('17')
-    expect(wrapper.find('[data-testid="role-card"]').exists()).toBe(false)
-    await wrapper.find('.state-tags .weak').trigger('click')
+    const { wrapper, router } = await mountCenter('/data-center?courseId=1', true)
+    const replace = vi.spyOn(router, 'replace')
+    expect(wrapper.findAll('[role="tab"]').map(t => t.text())).toEqual(['成长足迹','学习建议','成绩反馈','课程能力雷达'])
+    expect(wrapper.text()).not.toMatch(/成就|历史角色|勋章/)
+    const select = wrapper.getComponent({ name:'ElSelect' })
+    expect(select.props('teleported')).toBe(false)
+    await wrapper.get('#tab-grades').trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.name).toBe('KnowledgeGraph')
-    expect(router.currentRoute.value.query).toEqual({courseId:'1',filter:'weak',from:'progress'})
+    expect(wrapper.findAll('[data-testid="trend-stub"]')).toHaveLength(1)
+    wrapper.getComponent({ name:'ScoreTrend' }).vm.$emit('select', '502')
+    await flushPromises()
+    const grades = wrapper.getComponent({ name:'GuideGrades' })
+    expect(grades.props('taskNo')).toBe('502')
+    grades.vm.$emit('clear')
+    await flushPromises()
+    expect(grades.props('taskNo')).toBe('')
+    expect(replace).not.toHaveBeenCalled()
+    select.vm.$emit('change', '2')
+    await flushPromises()
+    expect(replace).toHaveBeenCalledWith({ name:'DataCenter', query:{courseId:'2'} })
+    wrapper.unmount()
   })
 })

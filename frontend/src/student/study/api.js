@@ -168,11 +168,11 @@ export const pointLink = (route, kpId, practice = false) => ({
   params: { knowledgePointId: kpId },
   query: context(route, { kpId, mode: practice ? 'drill' : undefined }),
 })
-export const taskLink = (route, taskNo, state = route.query?.state) => ({
-  name: 'TaskDetail',
-  params: { taskNo },
-  query: context(route, { from: 'tasks', state }),
-})
+export function taskLink(route, taskNo, state = route.query?.state) {
+  const query = context(route, { state })
+  if (route.name === 'TaskList' && !sources.includes(route.query?.from)) query.from = 'tasks'
+  return { name: 'TaskDetail', params: { taskNo }, query }
+}
 export function materialLink(route, item, kpId, resume = false, taskNo) {
   const seg = item.segments?.find((x) => x.kpId === kpId)
   const seek = resume ? item.lastSec : seg?.startSec

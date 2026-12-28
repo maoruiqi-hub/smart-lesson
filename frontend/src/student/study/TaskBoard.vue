@@ -92,7 +92,7 @@
 import Icon from './TrailIcon.vue'
 import { taskIcon, dateLabel, dueSoon, progress } from './presentation'
 import { computed, onMounted, ref, onBeforeUnmount } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import StudyShell from './StudyShell.vue'
 import WrongBook from '../../views/WrongBook.vue'
 import { taskList, labels, taskLink, done, typeName, reason } from './api'
@@ -100,7 +100,12 @@ const route = useRoute(),
   course = route.params.courseCode
 const filters = ['todo', 'returned', 'submitted', 'graded', 'completed', 'all']
 const matches = (task, state) => state === 'all' || (state === 'todo' ? !done(task) : task.state === state)
-const filter = ref(filters.includes(route.query.state) ? route.query.state : 'todo'),
+const router = useRouter()
+const filter = computed({
+  get: () => filters.includes(route.query.state) ? route.query.state : 'todo',
+  set: state => router.replace({ query: { ...route.query, state } })
+})
+const
   items = ref([]),
   error = ref(''),
   loading = ref(false)

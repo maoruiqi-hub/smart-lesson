@@ -2,7 +2,6 @@
   <StudyShell
     :title="practice ? '专项训练' : detail ? '知识点详情' : '知识图谱'"
     :course="course"
-    :point="focus"
     :error="error"
     @retry="load"
   >
@@ -12,15 +11,6 @@
         <div class="meter"><i :style="{ width: (mastered * 100) / data.nodes.length + '%' }" /></div>
       </div>
       <div v-else-if="detail" class="st-row">
-        <router-link
-          v-if="route.query.from === 'mistakes'"
-          :to="{
-            name: 'TaskList',
-            params: { courseCode: course },
-            query: context(local, { tab: 'mistakes' }),
-          }"
-          >返回错题本</router-link
-        >
         <router-link v-if="course" :to="graphLink(local, focus)"><Icon name="back" /> 全课图谱</router-link>
       </div>
     </template>

@@ -23,6 +23,6 @@ it('学习任务实际完成后检查成就',()=>{
 it('登塔解锁提示和结算按钮带上原局，学习解锁不带上次战报', () => {
   const response = { config:{url:'/api/students/1/tower-run/v2/R7/nodes/N4/event'}, data:{data:{evaluationId:'E4'}} }
   const target = destination('achievements', {courseId:'1', ...unlockReport(response)})
-  expect(target.query).toEqual({courseId:'1',tab:'achievements',from:'report',runId:'R7',reportId:'E4'})
+  expect(target.query).toEqual({courseId:'1',panel:'achievements',from:'report',runId:'R7',reportId:'E4'})
   expect(unlockReport({config:{url:'/api/student/drills/1/submit'},data:response.data})).toEqual({})
 })

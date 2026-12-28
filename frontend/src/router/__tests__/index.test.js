@@ -66,3 +66,10 @@ it('拒绝外部链接、无权限链接及过期上下文', () => {
   expect(guard('/tower-map').name).toBe('CourseList')
   expect(localStorage.getItem('courseId')).toBeNull()
 })
+
+it('旧成就链接替换为大厅勋章墙，保留原战报', () => {
+  expect(guard('/data-center?tab=achievements&courseId=1&from=report&reportId=E4&runId=R7')).toEqual({
+    name: 'DataCenter', replace: true,
+    query: { courseId:'1', panel:'achievements', from:'report', reportId:'E4', runId:'R7' }
+  })
+})

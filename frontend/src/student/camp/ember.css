@@ -3246,7 +3246,7 @@
 .ember.dock-wrap.pinned {position:fixed;inset:auto 0 0;z-index:35}
 .ember .camp-dialog {margin:auto;width:min(92vw,530px);max-height:86dvh;color:var(--paper);padding:0}
 .ember .camp-dialog::backdrop {background:#060a0bbd}
-.ember .camp-dialog article,.ember .quest-panel {display:flex;flex-direction:column;gap:16px;padding:clamp(20px,3vw,42px)}
+.ember .camp-dialog > article,.ember .quest-panel {display:flex;flex-direction:column;gap:16px;padding:clamp(20px,3vw,42px)}
 .ember .quest-panel {width:min(92vw,760px);margin:auto;overflow-wrap:anywhere}
 .ember .quest-panel label,.ember .quest-panel summary,.ember .mapinfo summary {display:block;padding:8px 0;cursor:pointer}
 .ember .quest-panel label:hover {color:var(--gold)}
@@ -3266,7 +3266,7 @@
 .ember .quest-panel .tray {display:grid;gap:8px}
 .ember .mapinfo details {max-height:106px;overflow:auto}
 @media(max-width:950px){.ember .scroll-map {height:43dvh;min-height:300px;max-height:510px}.ember .stageMap {min-width:0;grid-template-columns:minmax(0,1fr)}.ember .map-board .token b {font-size:12px}}
-@media(max-width:620px){.ember .quest-panel {margin:14px auto}.ember .dock a{min-width:0;padding:4px 0}.ember .course{max-width:40vw;overflow:hidden}.ember .camp-dialog article{padding:18px}}
+@media(max-width:620px){.ember .quest-panel {margin:14px auto}.ember .dock a{min-width:0;padding:4px 0}.ember .course{max-width:40vw;overflow:hidden}.ember .camp-dialog > article{padding:18px}}
 
 .ember .dock a { display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer; }
 .ember .dock a:hover {color:#fff0cc;background-color:#f1cd9010}

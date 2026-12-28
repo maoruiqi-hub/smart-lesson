@@ -1,7 +1,8 @@
 <template>
-  <ReviewList v-if="course" :key="$route.fullPath" :course="course"/>
+  <ReviewList v-if="course" :course="course"/>
   <template v-else>
   <div class="wrong-book">
+    <el-button @click="studyBack(router, route, getCourseId(route))">‹ 返回</el-button>
     <div class="page-head">
       <div>
         <h3>错题本</h3>
@@ -121,6 +122,10 @@
 </template>
 
 <script setup>
+import { useRoute, useRouter } from 'vue-router'
+import { studyBack } from '../student/study/studyBack'
+import { getCourseId } from '../utils/authContext'
+const route = useRoute(), router = useRouter()
 import ReviewList from '../student/study/ReviewList.vue'
 const {course}=defineProps({course:String})
 

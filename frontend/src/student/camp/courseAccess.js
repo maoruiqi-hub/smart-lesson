@@ -32,7 +32,8 @@ export async function confirmCourseChange(to, from) {
     const label = to.name === 'DataCenter' && to.query.tab ? '成长档案' : labels[to.name] || '课程页面'
     try {
       await ElMessageBox.confirm(`即将打开「${course.courseName}」的${label}。当前课程的登塔进度会保留，未交的文字草稿留在本标签页，附件需重新选择。`,
-        '切换课程', { confirmButtonText: '切换课程', cancelButtonText: '留在这里', customClass: 'study-confirm' })
+        '切换课程', { confirmButtonText: '切换课程', cancelButtonText: '留在这里', customClass: 'study-confirm',
+          appendTo: document.querySelector('dialog.profile-dialog[open]') || document.body })
     } catch {
       if (!sameUser()) return { name: 'Login' }
       return from.meta.requiresAuth ? false : destination('home', { courseId: chosen })

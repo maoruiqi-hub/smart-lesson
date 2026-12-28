@@ -65,7 +65,6 @@
         >
         <div class="spread">
           <button class="link" @click="router.push({name:'DataCenter',query:{courseId,tab:'profile'}})">成长档案 ›</button>
-          <button class="link" @click="router.push({name:'DataCenter',query:{courseId,tab:'achievements'}})">我的成就 ›</button>
           <button v-if="!ended && game?.shop && !game.fight && !game.training && !game.settled" class="link"
             @click="locateShop">在塔图定位商店 ›</button>
         </div>
@@ -77,7 +76,7 @@
   </dialog>
 </template>
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { logout } from '../tower/api'
@@ -106,6 +105,7 @@ function prepare(mode) {
 const modal = ref(),
   router = useRouter()
 onMounted(() => modal.value.showModal())
+onBeforeUnmount(() => modal.value?.close())
 function startTour() {
   modal.value.scrollTop = 0
   tour.value = true

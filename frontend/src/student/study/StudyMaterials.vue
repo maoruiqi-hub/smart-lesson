@@ -1,5 +1,5 @@
 <template>
-  <StudyShell title="资源中心" :point="kp" :error="error" @retry="load">
+  <StudyShell title="资源中心" :error="error" @retry="load">
     <template #summary
       ><div class="st-stat" v-if="all.length">
         学习材料 <strong>{{ visible.length }} / {{ all.length }}</strong>

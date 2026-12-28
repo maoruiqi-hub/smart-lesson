@@ -280,7 +280,7 @@ describe('B learning flow', () => {
     expect(w.text()).toContain('10:32')
     expect(w.text()).toContain('切片')
     expect(w.text()).not.toContain('三题练习')
-    expect(w.get('a[href="DataCenter"]').text()).toBe('返回')
+    expect(w.get('button.trail-brand').text()).toBe('返回')
     w.unmount()
     api.get.mockResolvedValueOnce(ok([{ taskNo: '502', taskName: '报告', state: 'pending' }]))
     const board = render(TaskBoard, { params: { courseCode: '1' }, query: {} })
@@ -294,7 +294,7 @@ describe('B learning flow', () => {
     const w = render(StudyPlayer, { params: { resourceId: '701' }, query: { courseId: '1' } })
     await flushPromises()
     expect(w.text()).toContain('材料已下架')
-    expect(w.get('a[href="DataCenter"]').text()).toBe('返回')
+    expect(w.get('button.trail-brand').text()).toBe('返回')
     expect(w.find('video').exists()).toBe(false)
     w.unmount()
   })
@@ -313,18 +313,13 @@ describe('B learning flow', () => {
 })
 
 describe('B study navigation and feedback', () => {
-  it('uses the selected point in navigation and forgets a cleared filter without losing the run', async () => {
+  it('keeps a single back action and a plain course label', async () => {
     const w = render(StudyShell, course, { title: '地图', point: '104' })
     await flushPromises()
     expect(w.find('.dock').exists()).toBe(false)
-    expect(w.get('a[href="DataCenter"]').text()).toBe('返回')
-    const link = w.get('a[href="CourseDetail"]')
-    expect(link.attributes('data-kp')).toBe('104')
-    expect(w.get('.trail-course[href="CourseDetail"]').text()).toBe('示例课')
-    expect(w.get('.trail-nav a[href="Bounties"]').text()).toContain('限时悬赏')
-    await w.setProps({ point: '' })
-    expect(link.attributes('data-kp')).toBeUndefined()
-    expect(link.attributes('data-run')).toBe('R7')
+    expect(w.get('button.trail-brand').text()).toBe('返回')
+    expect(w.get('.trail-course').text()).toBe('示例课')
+    expect(w.find('.trail-course[href], .trail-bar a, .trail-nav').exists()).toBe(false)
     w.unmount()
   })
   it('keeps all 17 real nodes distinct from graph extents', () => {

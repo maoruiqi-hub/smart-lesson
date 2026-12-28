@@ -50,6 +50,10 @@ const routes = [
 
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(to, from, saved) {
+    if (saved) return saved
+    if (to.path !== from.path && !to.hash) return { top: 0 }
+  },
   routes
 })
 
@@ -61,6 +65,9 @@ export function entryGuard(to) {
   const owner = localStorage.getItem('courseStudentNo')
   if (owner && owner !== getStudentId(user)) clearCourse()
   const courseId = getCourseId(to)
+  if (to.name === 'DataCenter' && to.query.tab === 'achievements' && courseId) {
+    return { ...destination('achievements', { ...to.query, courseId }), replace: true }
+  }
   const action = oldPages.get(to.path) || (to.name === 'TowerMap' && oldRooms.get(to.query.room))
   if (action) {
     if (!courseId) return { name: 'CourseList', query: { redirect: to.fullPath } }

@@ -1,11 +1,19 @@
 import { createApp } from 'vue'
 import './student/camp/display'
 
-// 修复 Element Plus ResizeObserver 报错
-const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms) } }
-const _ResizeObserver = window.ResizeObserver
-window.ResizeObserver = class extends _ResizeObserver {
-  constructor(cb) { super(debounce(cb, 100)) }
+// Element Plus 弹窗关闭后，不能再对已卸载的下拉框执行延迟测量。
+const NativeResizeObserver = window.ResizeObserver
+window.ResizeObserver = class extends NativeResizeObserver {
+  constructor(callback) {
+    super((entries, observer) => {
+      clearTimeout(this.timer)
+      this.timer = setTimeout(() => callback(entries, observer), 100)
+    })
+  }
+  disconnect() {
+    clearTimeout(this.timer)
+    super.disconnect()
+  }
 }
 
 import 'element-plus/dist/index.css'

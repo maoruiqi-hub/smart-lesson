@@ -1,16 +1,15 @@
 <template>
   <StudyShell title="正式测验" :course="task?.courseCode">
-    <template #summary><router-link :to="{name:'TaskDetail',params:{taskNo},query:context(route)}">← 返回任务详情</router-link></template>
     <div class="page-form" v-loading="loading">
 
     <el-result v-if="pageState === 'not_found'" icon="warning" title="测验不存在" :sub-title="pageError || '请检查测验编号是否正确。'">
-      <template #extra><el-button type="primary" @click="backToTasks">返回任务列表</el-button></template>
+      <template #extra><el-button type="primary" @click="backToTasks">返回</el-button></template>
     </el-result>
     <el-result v-else-if="pageState === 'forbidden'" icon="warning" title="无权访问该测验" :sub-title="pageError || '该测验未分配给当前学生。'">
-      <template #extra><el-button type="primary" @click="backToTasks">返回任务列表</el-button></template>
+      <template #extra><el-button type="primary" @click="backToTasks">返回</el-button></template>
     </el-result>
     <el-result v-else-if="pageState === 'error'" icon="error" title="测验加载失败" :sub-title="pageError || '请稍后重试。'">
-      <template #extra><el-button @click="backToTasks">返回任务列表</el-button><el-button type="primary" @click="loadQuiz">重新加载</el-button></template>
+      <template #extra><el-button @click="backToTasks">返回</el-button><el-button type="primary" @click="loadQuiz">重新加载</el-button></template>
     </el-result>
     <template v-else-if="pageState === 'ready'">
       <p class="st-alert" v-if="expired" role="alert">测验已截止，无法继续交卷。草稿仍保留在当前标签页。</p>
@@ -63,6 +62,7 @@
 </template>
 
 <script setup>
+import { studyBack } from '../student/study/studyBack'
 import StudyShell from '../student/study/StudyShell.vue'
 import { ref, reactive, onMounted, onBeforeUnmount, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -119,10 +119,7 @@ const loadQuiz = async () => {
   } finally { loading.value = false }
 }
 
-const backToTasks = () => {
-  const courseCode = context(route).courseId
-  router.replace(courseCode ? {name:'TaskList',params:{courseCode},query:context(route)} : {name:'CourseList'})
-}
+const backToTasks = () => studyBack(router, route, context(route).courseId)
 onMounted(loadQuiz)
 
 const submitQuiz = async () => {

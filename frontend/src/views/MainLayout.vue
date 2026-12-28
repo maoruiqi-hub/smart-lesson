@@ -2,7 +2,7 @@
   <main v-if="isStudent" :class="['student-page-shell', `student-${visualMode}-shell`]">
     <AchievementNotice v-if="courseId && route.name!=='CourseList'" :key="JSON.stringify([getStudentId(user),courseId])" :student-no="getStudentId(user)" :course-code="courseId"/>
     <CampHome v-if="route.name==='DataCenter' && !route.query.tab" :key="route.fullPath"/>
-    <router-view v-else :key="route.name === 'KnowledgeGraph' ? `graph-${courseId}` : route.fullPath" />
+    <router-view v-else :key="studentViewKey" />
   </main>
 
   <el-container v-else>
@@ -58,6 +58,12 @@ import { resolveVisualMode, VISUAL_MODE } from '../utils/visualMode'
 
 const route = useRoute()
 const router = useRouter()
+// 筛选时保留列表实例和输入焦点。
+const studentViewKey = computed(() => {
+  if (route.name === 'KnowledgeGraph') return 'graph-' + courseId.value
+  if (route.name === 'TaskList') return JSON.stringify([route.path, route.query.tab, route.query.attempt, route.query.practice])
+  return route.fullPath
+})
 const user = getCurrentUser()
 const isAdmin = computed(() => user.role === 'admin')
 const isStudent = computed(() => user.role === 'student')

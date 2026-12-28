@@ -2,7 +2,7 @@
   <aside v-if="unlocked.length" class="achievement-notice" role="status" aria-live="polite">
     <button class="reveal" @click="open">
       <Stamp :id="stamps[unlocked[0].id]"/>
-      <span><small>获得成就　·　查看成长档案 ›</small><b>{{ unlocked.map(item=>item.name).join('、') }}</b></span>
+      <span><small>获得成就　·　查看勋章墙 ›</small><b>{{ unlocked.map(item=>item.name).join('、') }}</b></span>
     </button>
     <button class="dismiss" aria-label="关闭成就提示" @click="clear">×</button>
   </aside>
