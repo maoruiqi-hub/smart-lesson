@@ -82,16 +82,14 @@ export function battleNumber(run) {
 export function campGame(run) {
   const b = run?.battle
   if (!b) return null
-  const powers = Object.values(b.shields || {})
+  const small = b.smallPotions ?? b.potions ?? 0, large = b.largePotions ?? 0
   return {
     courseCode:run.courseCode,runId:run.runId,
     shop:run.nodes?.find(n=>n.roomType==='shop'),
     hp:b.life, gold:b.coins, streak:b.winStreak || 0, revision:b.revision,
     section:run.section || 1, strategy:b.strategies || {},
-    maxShields:b.maxShields ?? 4, maxPotions:b.maxPotions ?? 2,
-    shieldCount:powers.length, shieldUsed:!!b.shieldUsed,
-    inventory:{light:powers.filter(v=>v<=8).length,strong:powers.filter(v=>v>8).length,potion:b.potions||0},
-    shields:[],
+    maxPotions:b.maxPotions ?? 3, potionCount:small + large,
+    inventory:{small_potion:small, large_potion:large},
     fight:['answering','bonus'].includes(b.phase) ? {nodeId:b.nodeId,index:b.turnIndex-1,total:b.total} : null,
     training:b.phase==='drill', settled:b.phase==='settled',
     nextSection:b.phase==='settled' && b.roomType==='boss' && b.outcome!=='failed' && !!run.remaining?.length,
@@ -110,7 +108,7 @@ export function reportSummary(report, currentRun) {
       : { title: '本局结束', note: `生命耗尽，本局通过 ${cleared} 场挑战。` }
   }
   if (outcome === 'failed') {
-    const why = { abandoned: '已退出本次挑战', stamina_depleted: '本场体力耗尽', boss_alive: '未击败守关骑士' }
+    const why = { abandoned: '已退出本次挑战', stamina_depleted: '本场体力耗尽', enemy_alive:'题目已答完，未击败对手', boss_alive: '未击败守关骑士' }
     return { title: reason === 'abandoned' ? '已撤退' : '挑战失败', note: `${why[reason] || '本关未通过'}${currentRun?.journey ? '，可以重试本关' : ''}。` }
   }
   if (currentRun?.battle.placement || report.placement) {
@@ -123,7 +121,7 @@ export function reportSummary(report, currentRun) {
     const name = next.roomType === 'boss' ? '守关骑士' : next.kpName
     return { title: '挑战成功', note: `下一关　${name}${next.roomType === 'event' ? ' · 精英战' : ''}` }
   }
-  return { title: '挑战成功', note: outcome === 'defeated' ? '击败对手，获得额外金币。' : '答完全部题目且体力有余，顺利过关。' }
+  return { title: '挑战成功', note: outcome === 'defeated' ? '击败对手，获得额外金币。' : '本次试炼已完成。' }
 }
 
 // Each phase starts at question 1. Keep the selected question stable through AI refreshes.

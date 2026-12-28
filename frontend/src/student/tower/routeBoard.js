@@ -17,13 +17,16 @@ export function routeBoard(run) {
   const level = n => levels.get(n.boundEliteId || n.nodeId)
   const row = n => run.journey ? level(n) || (levels.get(n.requires[0]) || 0)+1 : n.row
   const rows = Math.max(...visible.map(row),1)
-  const counts = new Map()
-  for (const n of visible) counts.set(row(n), (counts.get(row(n)) || 0)+1)
-  const columns = Math.max(1,...counts.values())
+  const lanes = new Map()
+  for (const n of visible) {
+    if (!lanes.has(row(n))) lanes.set(row(n), [])
+    lanes.get(row(n)).push(n)
+  }
+  for (const lane of lanes.values()) lane.sort((a,b) => a.col - b.col)
+  const columns = Math.max(1,...Array.from(lanes.values(), lane => lane.length))
   const markers = visible.map(n => {
-    const r = row(n), count = counts.get(r)
-    const x = count > 1 ? (100 * (n.col - .5)) / count :
-      n.roomType === 'boss' ? 50 : [46,36,58,33,61,44,66,43][(r-1)%8]
+    const r = row(n), lane = lanes.get(r)
+    const x = 100 * (lane.indexOf(n) + .5) / lane.length
     const y = rows === 1 ? 70 : 100 * (rows - r + .68) / (rows + .36)
     return {...n,level:level(n),x,y}
   })

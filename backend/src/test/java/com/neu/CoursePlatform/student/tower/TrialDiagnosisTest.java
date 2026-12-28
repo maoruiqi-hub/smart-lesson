@@ -9,7 +9,7 @@ class TrialDiagnosisTest {
     private final Battle.Card card = new Battle.Card("1","single","哪个表达式可以反转序列？",
             Map.of("A","a[1:]","B","a[::-1]"),List.of("B"),"102");
     private Battle.Feedback turn(int i, boolean right) {
-        return new Battle.Feedback(i,card.stem(),List.of(right?"B":"A"),card.key(),right,0,0,0,0);
+        return new Battle.Feedback(i,card.stem(),List.of(right?"B":"A"),card.key(),right,0,0,0,0,0);
     }
     private TrialDiagnosis.Request play(boolean firstHit) {
         return new TrialDiagnosis.Request("test","1","102","normal",true,

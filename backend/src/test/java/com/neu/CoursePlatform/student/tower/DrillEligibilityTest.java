@@ -16,7 +16,7 @@ class DrillEligibilityTest {
         var now = start.plusMinutes(7);
         for (var test : fixture.get("receiptTests")) {
             var award = policy.evaluate(test.get("receipt"),now,test.path("consumed").asBoolean());
-            assertThat(award).as(test.get("name").textValue()).isEqualTo(test.get("eligible").asBoolean() ? SHIELD : NONE);
+            assertThat(award).as(test.get("name").textValue()).isEqualTo(test.get("eligible").asBoolean() ? SMALL_POTION : NONE);
         }
         ObjectNode receipt = fixture.at("/base/receipt").deepCopy();
         assertThat(policy.evaluate(receipt,start,false)).isEqualTo(NONE);

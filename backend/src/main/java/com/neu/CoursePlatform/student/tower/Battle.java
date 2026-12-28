@@ -2,50 +2,49 @@ package com.neu.CoursePlatform.student.tower;
 
 import java.util.*;
 
+@com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
 final class Battle {
     record Card(String questionId, String type, String stem, Map<String,String> options,
                 List<String> key, String kpId) {}
     record Feedback(int turnIndex, String stem, List<String> answer, List<String> correctOptionIds,
-                    boolean correct, int damageDealt, int damageTaken, int shieldAbsorbed, int lifeRecovered) {}
+                    boolean correct, int damageDealt, int damageTaken, int shieldAbsorbed, int lifeRecovered, int goldEarned) {}
 
     public String phase = "map", outcome, reason, nodeId, eventId, evaluationId, packId, roomType, title;
-    static final int MAX_SHIELDS = 4;
-    static final int MAX_POTIONS = 2;
+    static final int MAX_POTIONS = 3;
     public long revision;
-    public int life = 100, coins, winStreak, stamina, enemyHp, maxEnemyHp, combo, maxCombo, correctCount;
+    public int life = 100, coins, winStreak, stamina, enemyHp, maxEnemyHp, maxStamina = 30, bonusGold, correctCount;
     public int baseGold, rushGold, killGold, lifeBefore, drillScore = -1;
-    public boolean rush, drill, review, resumedLegacy, shieldUsed;
-    public int potions;
+    public boolean rush, drill, review, resumedLegacy;
+    public int smallPotions, largePotions;
+    @com.fasterxml.jackson.annotation.JsonAlias("potion")
+    public int potions; // 旧档字段，加载后清零
+
+    void migrate() {
+        if (maxStamina <= 0) maxStamina = 30;
+        if (potions > 0) {
+            smallPotions += potions;
+            potions = 0;
+        }
+    }
+
+    static int enemyHealth(int n) { return 10 * ((3*n + 4) / 5); }
+    static boolean usingPotion(String choice) {
+        return "use".equals(choice) || "use_small".equals(choice) || "use_large".equals(choice);
+    }
     // Persist the first choice per event. Re-entering cannot create another practice reward.
     public Map<String,String> strategies = new LinkedHashMap<>();
-    public String practiceShield, practiceId;
-    // An unspent, legacy practice shield belongs to one elite, never to the global inventory.
-    public Set<String> legacyPracticeShields = new LinkedHashSet<>();
+    public String practiceId;
     public List<Map<String,Object>> practiceTurns = new ArrayList<>();
 
     void clearPractice() {
-        practiceShield=practiceId=null;
+        practiceId=null;
         practiceTurns.clear();
         lastDrillAnswer=null;
     }
 
-    void grantPracticeShield() {
-        if (shields.size() < MAX_SHIELDS) {
-            practiceShield = UUID.randomUUID().toString();
-            shields.put(practiceShield, 12);
-            return;
-        }
-        var weakId = shields.entrySet().stream()
-                .filter(e -> e.getValue() < 12)
-                .map(Map.Entry::getKey)
-                .findFirst().orElse(null);
-        if (weakId != null) {
-            shields.remove(weakId);
-            practiceShield = UUID.randomUUID().toString();
-            shields.put(practiceShield, 12);
-            return;
-        }
-        coins += 10;
+    void grantPracticePotion() {
+        if (smallPotions + largePotions < MAX_POTIONS) smallPotions++;
+        else coins += 15;
     }
 
     // A report may contain only cards that have already been graded.
@@ -62,7 +61,7 @@ final class Battle {
             row.put("correct",f.correct());
             row.put("damageDealt",f.damageDealt());
             row.put("damageTaken",f.damageTaken());
-            row.put("shieldAbsorbed",f.shieldAbsorbed());
+            row.put("goldEarned",f.goldEarned());
             row.put("lifeRecovered",f.lifeRecovered());
             row.put("kpId",c.kpId());
             row.put("options",c.options());
@@ -73,41 +72,44 @@ final class Battle {
     public Set<String> rested = new LinkedHashSet<>();
 
     enum Product {
-        weak(10,8), strong(20,12), potion(20,0);
+        small_potion(15,20), large_potion(25,40);
         public final int price, power;
         Product(int price,int power) { this.price=price; this.power=power; }
     }
 
     void supply(TowerPlanner.Room room, String choice) {
         if (choice == null) throw new IllegalArgumentException("请选择操作");
-        if ("use".equals(choice) || "rest".equals(choice)) {
+        if (usingPotion(choice) || "rest".equals(choice)) {
             if (life >= 100) throw new IllegalArgumentException("生命值已满");
-            if ("use".equals(choice)) {
-                if (potions <= 0) throw new IllegalArgumentException("没有恢复道具");
-                potions--;
-            } else if (!"rest".equals(room.roomType()) || !rested.add(room.nodeId())) {
-                throw new IllegalArgumentException("此处无法再次恢复");
+            int heal = 20;
+            if ("rest".equals(choice)) {
+                if (!"rest".equals(room.roomType()) || !rested.add(room.nodeId()))
+                    throw new IllegalArgumentException("此处无法再次恢复");
+            } else if ("use_large".equals(choice) || ("use".equals(choice) && smallPotions==0)) {
+                if (largePotions<=0) throw new IllegalArgumentException("没有大恢复药");
+                largePotions--;
+                heal = Product.large_potion.power;
+            } else {
+                if (smallPotions<=0) throw new IllegalArgumentException("没有小恢复药");
+                smallPotions--;
+                heal = Product.small_potion.power;
             }
-            life = Math.min(100, life+20);
+            life = Math.min(100, life+heal);
             return;
         }
         if (!"shop".equals(room.roomType())) throw new IllegalArgumentException("请先进入商店");
         Product product;
         try { product = Product.valueOf(choice); }
         catch (IllegalArgumentException unknown) { throw new IllegalArgumentException("商品不存在"); }
-        if (product == Product.potion && potions >= MAX_POTIONS) {
+        if (smallPotions + largePotions >= MAX_POTIONS) {
             throw new IllegalArgumentException("恢复药已达上限（最多 " + MAX_POTIONS + " 瓶）");
-        }
-        if (product != Product.potion && shields.size() >= MAX_SHIELDS) {
-            throw new IllegalArgumentException("护盾已达上限（最多 " + MAX_SHIELDS + " 张）");
         }
         if (coins < product.price) throw new IllegalArgumentException("金币不足");
         coins -= product.price;
-        if (product == Product.potion) potions++;
-        else shields.put(UUID.randomUUID().toString(), product.power);
+        if (product == Product.small_potion) smallPotions++;
+        else largePotions++;
     }
     public Feedback lastDrillAnswer;
-    public Map<String,Integer> shields = new LinkedHashMap<>();
     public Map<String,Integer> masteryChanges = new LinkedHashMap<>();
     public List<Card> pack = new ArrayList<>();
     public List<Feedback> answers = new ArrayList<>();
@@ -127,42 +129,40 @@ final class Battle {
         answers.clear();
         masteryChanges.clear();
         reason = outcome = null;
-        correctCount = combo = maxCombo = baseGold = rushGold = killGold = 0;
-        shieldUsed = false;
+        correctCount = bonusGold = baseGold = rushGold = killGold = 0;
         lifeBefore = life;
-        stamina = 30;
-        int target = switch(roomType) { case "boss" -> 8; case "elite" -> 6; default -> 5; };
-        int hp = switch(roomType) { case "boss" -> 54; case "elite" -> 42; default -> 30; };
-        enemyHp = maxEnemyHp = (hp * cards.size() + target-1)/target;
+        int n = cards.size();
+        stamina = maxStamina = 10 * (2*n/5 + 1);
+        enemyHp = maxEnemyHp = enemyHealth(n);
     }
 
-    void answer(List<String> choice, String shield, boolean correct) {
+    void answer(List<String> choice, boolean correct) {
         Card card = pack.get(answers.size());
-        int dealt = 0, taken = 0, absorbed = 0, healed = 0;
-        int power = shield == null ? 0 : shields.remove(shield);
-        if (shield != null && !drill) shieldUsed = true;
+        int dealt = 0, taken = 0, healed = 0, earned = 0;
         if (correct) correctCount++;
         if (!drill) {
-            combo = correct ? combo+1 : 0;
-            maxCombo = Math.max(maxCombo,combo);
             if (enemyHp == 0) {
-                healed = correct && !review ? Math.min(5,100-life) : 0;
-                life += healed;
+                if (correct && !review) {
+                    healed = Math.min(5,100-life);
+                    life += healed;
+                    earned = 5;
+                    bonusGold += earned;
+                    coins += earned; // 追击立即到账，win 只发结算奖励
+                }
             } else if (correct) {
-                dealt = Math.min(enemyHp,Math.min(16,8+combo*2));
+                dealt = Math.min(10,enemyHp);
                 enemyHp -= dealt;
                 if (enemyHp==0) phase = "bonus";
-            } else {
-                absorbed = Math.min(power,12);
-                taken = placement ? 0 : Math.min(stamina,12-absorbed);
+            } else if (!placement) {
+                taken = Math.min(stamina,10);
                 stamina -= taken;
             }
         }
-        answers.add(new Feedback(answers.size()+1,card.stem(),choice,card.key(),correct,dealt,taken,absorbed,healed));
+        answers.add(new Feedback(answers.size()+1,card.stem(),choice,card.key(),correct,dealt,taken,0,healed,earned));
         if (drill) return;
         if (stamina==0) fail("stamina_depleted");
         else if (answers.size()==pack.size()) {
-            if (enemyHp>0 && roomType.equals("boss")) fail("boss_alive");
+            if (!placement && enemyHp>0) fail("enemy_alive");
             else win(false);
         }
     }
@@ -192,6 +192,7 @@ final class Battle {
 
     // Explicit allowlist: never serialize a private pack into an HTTP response.
     Map<String,Object> view() {
+        migrate();
         Map<String,Object> v = new LinkedHashMap<>();
         v.put("revision",revision);
         v.put("phase",phase);
@@ -199,13 +200,12 @@ final class Battle {
         v.put("life",life);
         v.put("coins",coins);
         v.put("winStreak",winStreak);
-        v.put("shields",shields);
-        v.put("potions",potions);
-        v.put("maxShields",MAX_SHIELDS);
+        v.put("smallPotions",smallPotions);
+        v.put("largePotions",largePotions);
+        v.put("potions",smallPotions+largePotions);
         v.put("maxPotions",MAX_POTIONS);
         v.put("rested",rested);
         v.put("strategies",strategies);
-        if (practiceShield!=null && shields.containsKey(practiceShield)) v.put("practiceShield",practiceShield);
         if ("map".equals(phase)) {
             v.put("products",Arrays.stream(Product.values()).map(p ->
                 Map.of("id",p.name(),"price",p.price,"power",p.power)).toList());
@@ -221,10 +221,9 @@ final class Battle {
         v.put("drillScore",drillScore);
         if (lastDrillAnswer!=null && answers.isEmpty()) v.put("lastDrillAnswer",lastDrillAnswer);
         v.put("rush",rush);
-        v.put("combo",combo);
-        v.put("maxCombo",maxCombo);
+        v.put("maxStamina",maxStamina);
         v.put("stamina",stamina);
-        v.put("shieldUsed",shieldUsed);
+        v.put("bonusGold",bonusGold);
         v.put("enemyHp",enemyHp);
         v.put("maxEnemyHp",maxEnemyHp);
         v.put("total",pack.size());
@@ -239,12 +238,13 @@ final class Battle {
             v.put("outcome",outcome);
             v.put("reason",reason);
             v.put("lifeDelta",life-lifeBefore);
-            v.put("gold",Map.of("base",baseGold,"rush",rushGold,"kill",killGold));
+            v.put("gold",Map.of("base",baseGold,"rush",rushGold,"kill",killGold,"bonus",bonusGold));
+            v.put("coinsEarned",baseGold+rushGold+killGold+bonusGold);
         } else {
             var card = pack.get(answers.size());
             v.put("turnIndex",answers.size()+1);
             v.put("question",Map.of("questionId",card.questionId(),"stem",card.stem(),
-                    "options",card.options(),"type",card.type(),"intentDamage",enemyHp==0 || drill || placement ? 0 : 12));
+                    "options",card.options(),"type",card.type(),"intentDamage",enemyHp==0 || drill || placement ? 0 : 10));
         }
         return v;
     }

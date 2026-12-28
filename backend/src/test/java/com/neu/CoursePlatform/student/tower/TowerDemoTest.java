@@ -89,7 +89,7 @@ class TowerDemoTest {
 
     @Test void receiptCannotBeSpentTwice() throws Exception {
         var b=act("event",event("D9"));
-        assertThat(b.get("shields").size()).isOne();
+        assertThat(b.get("smallPotions").asInt()).isOne();
         assertThat(act("event",event("D9"))).isEqualTo(b);
         var lost=act("abandon",action(b,"leave"));
         var map=act("dismiss",action(lost,"back"));
@@ -100,22 +100,20 @@ class TowerDemoTest {
     }
 
     @ParameterizedTest @ValueSource(booleans={true,false})
-    void sameWrongAnswerAtElevenStamina(boolean shield) throws Exception {
-        var state=act("event",event(shield?"D9":"low"));
-        assertThat(state.get("shields").size()).isEqualTo(shield?1:0);
+    void practicePotionCannotBlockDamage(boolean rewarded) throws Exception {
+        var state=act("event",event(rewarded?"D9":"low"));
+        assertThat(state.get("smallPotions").asInt()).isEqualTo(rewarded?1:0);
         // Prepare only the boundary condition, then use the production judge and evidence writer.
         var raw=db.queryForObject("select snapshot_json from tower_v2_action where revision=1",String.class);
         var snapshot=json.readValue(raw,Battle.class);
-        snapshot.stamina=11;
+        snapshot.stamina=10;
         db.update("update tower_v2_action set snapshot_json=? where revision=1",json.writeValueAsString(snapshot));
         var body=action(state,"wrong").put("studentAnswer","A");
-        if (shield) body.put("shieldItemId",state.get("shields").fieldNames().next());
         var result=act("turns",body);
         assertThat(act("turns",body)).isEqualTo(result);
-        assertThat(result.get("stamina").asInt()).isEqualTo(shield?11:0);
-        assertThat(result.get("life").asInt()).isEqualTo(shield?100:75);
-        assertThat(result.at("/answers/0/shieldAbsorbed").asInt()).isEqualTo(shield?12:0);
-        assertThat(result.get("shields").size()).isZero();
+        assertThat(result.get("stamina").asInt()).isEqualTo(0);
+        assertThat(result.get("life").asInt()).isEqualTo(75);
+        assertThat(result.at("/answers/0/damageTaken").asInt()).isEqualTo(10);
         assertThat(db.queryForObject("select count(*) from learning_answer_evidence where question_id='S01' and correct=false",Integer.class)).isOne();
     }
 
@@ -130,17 +128,17 @@ class TowerDemoTest {
             state=act("turns",turn);
             assertThat(act("turns",turn)).isEqualTo(state);
         }
-        assertThat(state.get("coins").asInt()).isEqualTo(30);
+        assertThat(state.get("coins").asInt()).isEqualTo(40);
         assertThat(state.get("correctCount").asInt()).isEqualTo(6);
         assertThat(state.at("/gold/rush").asInt()).isEqualTo(10);
         assertThat(state.at("/gold/kill").asInt()).isEqualTo(5);
         var report=service.report("7701","1","R7",evaluation);
-        assertThat(report).containsEntry("dealt",42);
+        assertThat(report).containsEntry("dealt",40).containsEntry("coinsEarned",40);
         assertThatThrownBy(()->service.report("7702","1","R7",evaluation)).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(()->service.report("7701","2","R7",evaluation)).isInstanceOf(ResponseStatusException.class);
         act("dismiss",action(state,"back"));
         assertThat(service.report("7701","1","R7",evaluation)).isEqualTo(report);
-        assertThat(service.view("R7")).containsEntry("coins",30);
+        assertThat(service.view("R7")).containsEntry("coins",40);
         assertThat(db.queryForObject("select count(*) from learning_answer_evidence",Integer.class)).isEqualTo(6);
         assertThat(db.queryForObject("select count(*) from tower_v2_action where turn_index=6",Integer.class)).isOne();
     }
@@ -226,11 +224,11 @@ class TowerDemoTest {
 
     @Test @Sql({"/tower-d5.sql","/tower-d6.sql"})
     void stockAndRestAreTransactional() throws Exception {
-        var buy=mapAction("S",1,"potion");
+        var buy=mapAction("S",1,"small_potion");
         var bought=act("actions",buy);
         assertThat(act("actions",buy)).isEqualTo(bought);
         assertThat(bought.get("potions").asInt()).isOne();
-        assertThat(bought.get("coins").asInt()).isEqualTo(35);
+        assertThat(bought.get("coins").asInt()).isEqualTo(40);
         assertThat(bought.get("life").asInt()).isEqualTo(50);
         var use=mapAction("S",2,"use");
         assertThat(act("actions",use).get("life").asInt()).isEqualTo(70);
@@ -241,20 +239,20 @@ class TowerDemoTest {
         assertThat(act("actions",rest).get("life").asInt()).isEqualTo(90);
         assertThatThrownBy(()->act("actions",mapAction("R",4,"rest"))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(()->act("actions",mapAction("R",4,"weak"))).isInstanceOf(IllegalArgumentException.class);
-        act("actions",mapAction("S",4,"strong"));
-        var bag=act("actions",mapAction("S",5,"weak"));
-        assertThat(bag.get("coins").asInt()).isEqualTo(5);
-        assertThat(bag.get("shields").size()).isEqualTo(2);
-        assertThatThrownBy(()->act("actions",mapAction("S",6,"weak"))).isInstanceOf(IllegalArgumentException.class);
-        assertThat(service.view("R7")).containsEntry("coins",5);
+        act("actions",mapAction("S",4,"large_potion"));
+        var bag=act("actions",mapAction("S",5,"small_potion"));
+        assertThat(bag.get("coins").asInt()).isZero();
+        assertThat(bag.get("largePotions").asInt()).isOne();
+        assertThatThrownBy(()->act("actions",mapAction("S",6,"small_potion"))).isInstanceOf(IllegalArgumentException.class);
+        assertThat(service.view("R7")).containsEntry("coins",0);
     }
 
     @Test @Sql({"/tower-d5.sql","/tower-d6.sql"})
     void reviewPreservesRunAndWritesSeparateEvidence() throws Exception {
-        act("actions",mapAction("S",1,"strong"));
+        act("actions",mapAction("S",1,"large_potion"));
         var state=act("review",mapAction("N5",2,"review"));
         assertThat(state.get("review").asBoolean()).isTrue();
-        var shield=state.get("shields").fieldNames().next();
+        var shield="obsolete";
         var invalid=action(state,"bad").put("nodeId","N5").put("shieldItemId",shield).put("studentAnswer","B");
         assertThatThrownBy(()->act("turns",invalid)).isInstanceOf(ResponseStatusException.class);
         for(String choice:List.of("B","B","A")) {
@@ -266,9 +264,9 @@ class TowerDemoTest {
         assertThat(state.get("outcome").asText()).isEqualTo("failed");
         var map=act("dismiss",action(state,"return").put("nodeId","N5"));
         assertThat(map.get("life").asInt()).isEqualTo(50);
-        assertThat(map.get("coins").asInt()).isEqualTo(35);
+        assertThat(map.get("coins").asInt()).isEqualTo(30);
         assertThat(map.get("winStreak").asInt()).isEqualTo(2);
-        assertThat(map.get("shields").has(shield)).isTrue();
+        assertThat(map.get("largePotions").asInt()==1).isTrue();
         assertThat(db.queryForObject("select status from student_tower_node where node_id='N5'",String.class)).isEqualTo("cleared");
         assertThat(db.queryForObject("select count(*) from learning_answer_evidence where source_type='tower_review'",Integer.class)).isEqualTo(3);
         var again=act("review",mapAction("N5",map.get("revision").asInt(),"review"));
@@ -277,7 +275,7 @@ class TowerDemoTest {
 
     @Test @Sql({"/tower-d5.sql","/tower-d6.sql"})
     void losingLastLifeResetsOnlyGameResources() throws Exception {
-        var map=act("actions",mapAction("S",1,"weak"));
+        var map=act("actions",mapAction("S",1,"small_potion"));
         for(int i=0;i<2;i++) {
             var b=act("event",mapAction("N3",map.get("revision").asInt(),"rush"));
             if (i==0) b=act("turns",action(b,"wrong").put("studentAnswer","A"));
@@ -290,7 +288,7 @@ class TowerDemoTest {
         routes.start("7701","1",null);
         String id=db.queryForObject("select run_id from student_tower_run where status='active'",String.class);
         assertThat(service.view(id)).containsEntry("life",100).containsEntry("coins",0).containsEntry("potions",0);
-        assertThat(service.view(id).get("shields")).isEqualTo(java.util.Map.of());
+        assertThat(service.view(id)).doesNotContainKey("shields");
         assertThat(db.queryForObject("select count(*) from learning_answer_evidence where correct=false",Integer.class)).isOne();
         assertThat(db.queryForObject("select room_type from student_tower_node where run_id=? and status='available'",String.class,id)).isEqualTo("battle");
     }
@@ -298,7 +296,7 @@ class TowerDemoTest {
     @Test void exhaustedPoolFallsBackToOriginalWithoutInventingQuestions() throws Exception {
         db.update("delete from question where knowledge_point_id='102' and question_id>'S04'");
         var b=act("event",mapAction("N3",0,"rush"));
-        assertThat(b.get("maxEnemyHp").asInt()).isEqualTo(28);
+        assertThat(b.get("maxEnemyHp").asInt()).isEqualTo(30);
         b=act("turns",action(b,"miss").put("studentAnswer","A"));
         b=act("abandon",action(b,"leave"));
         b=act("dismiss",action(b,"back"));
@@ -325,11 +323,11 @@ class TowerDemoTest {
         assertThat(state.get("practiceId").asText()).isEqualTo(drill);
         assertThat(state.get("practiceTurns").size()).isEqualTo(3);
         assertThat(state.at("/practiceTurns/2/correct").asBoolean()).isFalse();
-        assertThat(state.path("practiceShield").asText()).isNotBlank();
+        assertThat(state.path("smallPotions").asInt()).isOne();
         assertThat(state.get("question").has("key")).isFalse();
         String id=state.get("evaluationId").asText();
         var settled=act("abandon",action(state,"leave"));
-        assertThat(settled.path("shields").size()).isOne();
+        assertThat(settled.path("smallPotions").asInt()).isOne();
         var report=json.valueToTree(service.report("7701","1","R7",id));
         assertThat(report.get("turns").size()).isZero();
         assertThat(report.at("/practiceTurns/0/options/B").asText()).isEqualTo("[4, 6]");
@@ -348,7 +346,7 @@ class TowerDemoTest {
         assertThatThrownBy(()->act("event",mapAction("N3",rev,"rush"))).isInstanceOf(ResponseStatusException.class);
         var retry=act("event",mapAction("N3",rev,"drill"));
         assertThat(retry.get("phase").asText()).isEqualTo("answering");
-        assertThat(retry.path("shields").size()).isOne();
+        assertThat(retry.path("smallPotions").asInt()).isOne();
         assertThat(retry.path("practiceTurns").size()).isZero();
     }
 
@@ -376,14 +374,14 @@ class TowerDemoTest {
         var view=json.valueToTree(service.view("R7"));
         assertThat(view.get("life").asInt()).isEqualTo(80);
         assertThat(view.get("coins").asInt()).isEqualTo(35);
-        assertThat(view.get("shields").size()).isEqualTo(3);
+        assertThat(view.get("smallPotions").asInt()).isOne();
         assertThat(view.toString()).doesNotContain("private-answer");
         assertThat(act("actions",mapAction("N5",0,"use")).get("life").asInt()).isEqualTo(100);
         assertThat(service.view("R7")).containsEntry("potions",0);
     }
 
 
-    @Test void oldClearedEventWithUnfinishedEliteKeepsItsChoiceAndShieldOnce() throws Exception {
+    @Test void oldClearedEventKeepsChoiceWithoutObsoleteShield() throws Exception {
         var saved=json.createObjectNode();
         var plan=(ObjectNode)json.readTree(db.queryForObject("select ai_snapshot_json from student_tower_run where run_id='R7'",String.class));
         plan.remove("focusKpId");
@@ -400,11 +398,11 @@ class TowerDemoTest {
         assertThat(db.queryForObject("select status from student_tower_node where node_id='N3'",String.class)).isEqualTo("cleared");
         var state=act("event",mapAction("N3",0,"drill"));
         assertThat(state.path("phase").asText()).isEqualTo("answering");
-        assertThat(state.path("shields").path(state.path("practiceShield").asText()).asInt()).isEqualTo(12);
+        assertThat(state.has("shields")).isFalse();
         state=act("abandon",action(state,"failed"));
         state=act("dismiss",action(state,"continue"));
         state=act("event",mapAction("N3",state.path("revision").asInt(),"drill"));
-        assertThat(state.path("shields").size()).isOne();
+        assertThat(state.path("smallPotions").asInt()).isZero();
     }
 
     @Test void nextChapterRetainsProgressAndCanBeAcknowledgedOnlyOnce() throws Exception {
@@ -438,7 +436,7 @@ class TowerDemoTest {
         assertThat(db.queryForObject("select count(*) from student_tower_node where run_id='R7' and status='cleared'",Integer.class)).isEqualTo(3);
     }
 
-    @Test void inventoryCapsAndSingleShieldPerBattleEnforced() throws Exception {
+    @Test void sharedPotionCapEnforced() throws Exception {
         // Seed 200 coins and open shop on R7
         var rich=new Battle();
         rich.revision=1; rich.coins=200; rich.life=80;
@@ -451,35 +449,20 @@ class TowerDemoTest {
         db.update("update student_tower_run set ai_snapshot_json=? where run_id='R7'",raw.toString());
 
         int rev=1;
-        for (int i=1;i<=2;i++) {
-            var res=act("actions",mapAction("S1",rev,"potion"));
+        for (int i=1;i<=3;i++) {
+            var res=act("actions",mapAction("S1",rev,"small_potion"));
             rev=res.get("revision").asInt();
             assertThat(res.get("potions").asInt()).isEqualTo(i);
         }
         int capRev=rev;
-        assertThatThrownBy(()->act("actions",mapAction("S1",capRev,"potion")))
+        assertThatThrownBy(()->act("actions",mapAction("S1",capRev,"small_potion")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("恢复药已达上限");
 
-        for (int i=1;i<=4;i++) {
-            var res=act("actions",mapAction("S1",rev,"weak"));
-            rev=res.get("revision").asInt();
-            assertThat(res.get("shields").size()).isEqualTo(i);
-        }
-        int shieldCapRev=rev;
-        assertThatThrownBy(()->act("actions",mapAction("S1",shieldCapRev,"strong")))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("护盾已达上限");
-
-        // Unlock N5 and enter battle with 4 shields: first turn uses 1 shield -> allowed; second turn tries 2nd shield -> rejected!
-        db.update("update student_tower_node set status='cleared' where run_id='R7' and node_id in ('N3','N4')");
-        var battle=act("enter",mapAction("N5",rev,null));
-        var it=battle.get("shields").fieldNames();
-        String firstShield=it.next();
-        String secondShield=it.next();
-        var t1=act("turns",action(battle,"t1").put("nodeId","N5").put("studentAnswer","B").put("shieldItemId",firstShield));
-        assertThat(t1.get("shieldUsed").asBoolean()).isTrue();
-        assertThat(t1.get("shields").size()).isEqualTo(3);
-        assertThatThrownBy(()->act("turns",action(t1,"t2").put("nodeId","N5").put("studentAnswer","B").put("shieldItemId",secondShield)))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("本场战斗已使用过护盾");
+        assertThatThrownBy(()->act("actions",mapAction("S1",capRev,"large_potion")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("恢复药已达上限");
+        var used=act("actions",mapAction("S1",capRev,"use_small"));
+        assertThat(used.get("life").asInt()).isEqualTo(100);
+        assertThat(used.get("smallPotions").asInt()).isEqualTo(2);
     }
 
     @Test void historyPagesExcludeActiveAndIntermediatePracticeAttempts() throws Exception {

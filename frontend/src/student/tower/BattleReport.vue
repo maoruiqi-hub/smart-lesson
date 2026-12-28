@@ -26,8 +26,8 @@
           <dt :title="mastery[0][0]">掌握度变化</dt>
           <dd :class="tone(mastery[0][1])">{{ signed(mastery[0][1]) }}</dd>
         </div>
-        <div v-else-if="questions.length">
-          <dt>最高连击</dt><dd>{{ bestCombo }} <small>次</small></dd>
+        <div v-else-if="report.gold?.bonus">
+          <dt>追击金币</dt><dd>+{{ report.gold.bonus }}</dd>
         </div>
         <div v-if="!report.review">
           <dt>获得金币</dt>
@@ -90,14 +90,6 @@ const groups = computed(() => report.value ? reportQuestions(report.value) : [])
 const questions = computed(() => groups.value.flatMap(g => g.questions))
 const misses = computed(() => questions.value.filter(q => !q.turn.correct))
 const mastery = computed(() => Object.entries(report.value.masteryChanges || {}))
-const bestCombo = computed(() => {
-  let best = 0, combo = 0
-  for (const turn of report.value.turns || []) {
-    combo = turn.correct ? combo + 1 : 0
-    best = Math.max(best,combo)
-  }
-  return best
-})
 const signed = n => n > 0 ? `+${n}` : n || 0
 const tone = n => n > 0 ? 'right' : n < 0 ? 'wrong' : ''
 const reviewing = ref(false), initial = ref('')

@@ -33,13 +33,13 @@ final class TowerPlanner {
     private static String id() { return UUID.randomUUID().toString(); }
 
     private void add(String id, Point p, String type, List<String> parents, String bound,
-                     String reason, int count, int standard, int hp) {
+                     String reason, int count, int standard) {
         int row = 1 + parents.stream().mapToInt(level::get).max().orElse(0);
         level.put(id,row);
         int actual = Math.min(count,standard);
         rooms.add(new Room(id,p.id(),p.name(),type,row,columns.merge(row,1,Integer::sum),
                 parents, type.equals("shop") || type.equals("rest"), bound, reason, p.mastery(),
-                actual, standard == 0 ? 0 : (actual*hp + standard-1)/standard));
+                actual, type.equals("event") ? 0 : Battle.enemyHealth(actual)));
     }
 
     private static Set<String> ancestors(String id, Map<String,Set<String>> parents) {
@@ -115,26 +115,26 @@ final class TowerPlanner {
             boolean elite = point.mastery() == null || point.mastery() < 60;
             if (elite) {
                 String event = id();
-                add(event,point,"event",deps,battle,"专项练习或直攻",count,3,0);
-                add(battle,point,"elite",List.of(event),null,"先选择备战方式",count,6,42);
+                add(event,point,"event",deps,battle,"专项练习或直攻",count,3);
+                add(battle,point,"elite",List.of(event),null,"先选择备战方式",count,6);
             } else {
-                add(battle,point,"battle",deps,null,"完成前置后开放",count,5,30);
+                add(battle,point,"battle",deps,null,"完成前置后开放",count,5);
             }
             ends.put(k,List.of(battle));
             terminals.removeAll(deps);
             terminals.add(battle);
             if (++battles % 2 == 0)
-                add(id(),point,battles % 4 == 0 ? "shop" : "rest",List.of(battle),null,"可选支路",0,0,0);
+                add(id(),point,battles % 4 == 0 ? "shop" : "rest",List.of(battle),null,"可选支路",0,0);
         }
         if (last != null) {
             // Even a one-point course should offer a place to spend gold before the guardian.
             if (battles < 4) {
                 String first=rooms.stream().filter(r->r.enemyHp()>0).findFirst().orElseThrow().nodeId();
-                add(id(),points.get(rooms.get(0).kpId()),"shop",List.of(first),null,"可选补给",0,0,0);
+                add(id(),points.get(rooms.get(0).kpId()),"shop",List.of(first),null,"可选补给",0,0);
             }
-            if (battles==1) add(id(),last,"rest",List.copyOf(terminals),null,"可选休息",0,0,0);
+            if (battles==1) add(id(),last,"rest",List.copyOf(terminals),null,"可选休息",0,0);
             int total = ends.keySet().stream().mapToInt(k -> counts.getOrDefault(k,0)).sum();
-            add(id(),last,"boss",List.copyOf(terminals),null,"通过本章所有关卡",total,8,54);
+            add(id(),last,"boss",List.copyOf(terminals),null,"通过本章所有关卡",total,8);
         }
         return new Plan(study.version(),"0.2",target,List.copyOf(rooms),
                 pending.stream().map(k -> points.get(k).name()).toList(),warnings,1,List.copyOf(pending));

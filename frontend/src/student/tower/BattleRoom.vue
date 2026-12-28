@@ -8,7 +8,7 @@
         <small>第 {{ feed?.turnIndex || b.turnIndex }} / {{ drill ? 3 : b.total }} 题</small>
       </div>
       <div class="topRight">
-        <span v-if="!drill && !b.review && b.combo > 0" class="comboChip">✦ {{ b.combo }} 连击</span>
+        <strong v-if="b.placement" class="trial-note">首关新手保护：本关答错不扣血，答完后选择后续难度</strong>
         <button class="pauser" :disabled="busy" @click="emit('pause')">Ⅱ　暂停</button>
       </div>
     </div>
@@ -26,7 +26,6 @@
         {
           castingFx: !!feed?.correct && !drill,
           attackFx: !!feed && !feed.correct && !drill,
-          shieldFx: !!feed?.shieldAbsorbed,
           defeated: !choosing && !drill && b.enemyHp === 0,
         },
       ]"
@@ -36,9 +35,9 @@
         <div v-if="!choosing && !drill" class="meterBox">
           <div class="meterLabel">
             <span>{{ user.name || user.username }}</span>
-            <b>体力 {{ b.stamina }} / 30</b>
+            <b>体力 {{ b.stamina }} / {{ b.maxStamina || 30 }}</b>
           </div>
-          <div class="barTrack"><i class="staminaFill" :style="{ width: (b.stamina / 30) * 100 + '%' }" /></div>
+          <div class="barTrack"><i class="staminaFill" :style="{ width: (b.stamina / (b.maxStamina || 30)) * 100 + '%' }" /></div>
         </div>
         <div class="actorStage witchStage">
           <WitchActor :pose="witchPose" :play-key="poseKey" />
@@ -46,45 +45,42 @@
         <figcaption class="actorPill">
           <template v-if="choosing">准备迎战</template>
           <template v-else-if="drill">备战不扣体力</template>
-          <template v-else-if="shield && !feed">星月魔盾已就绪（抵消 {{ shieldPower }}）</template>
-          <template v-else-if="b.phase === 'bonus'">追击连击中</template>
-          <template v-else>连击 × {{ feed && !feed.correct ? 0 : b.combo }}</template>
+          <template v-else-if="b.phase === 'bonus'">追击中</template>
+          <template v-else>答对 {{ b.correctCount || 0 }} 题</template>
         </figcaption>
       </figure>
 
       <!-- Magic Projectile FX -->
       <i v-if="feed && !drill" class="starBolt" aria-hidden="true" />
 
-      <!-- Center Signal / Combo Breakdown Banner -->
+      <!-- Center Signal / Turn Banner -->
       <div v-if="!choosing" class="signalBanner" :class="{ hit: !!feed?.correct, miss: !!feed && !feed.correct }" aria-live="polite">
         <template v-if="feed">
           <strong>{{ feedbackHeadline }}</strong>
           <span v-if="feed.damageDealt" class="dmgLine">
-            伤害 {{ feed.damageDealt }}<em v-if="feed.damageDealt > 10">（连击 +{{ feed.damageDealt - 10 }}）</em>
+            伤害 {{ feed.damageDealt }}
           </span>
-          <span v-if="feed.shieldAbsorbed || feed.damageTaken" class="defLine">
-            {{ feed.shieldAbsorbed ? `护盾抵消 ${feed.shieldAbsorbed}` : '' }}{{ feed.shieldAbsorbed && feed.damageTaken ? ' · ' : '' }}{{ feed.damageTaken ? `体力 −${feed.damageTaken}` : '体力未损' }}
-          </span>
-          <span v-else-if="feed.correct && usedShieldOnTurn" class="defLine">已消耗本场护盾</span>
+          <span v-if="feed.damageTaken" class="defLine">体力 −{{ feed.damageTaken }}</span>
+          <span v-if="feed.goldEarned" class="healLine">追击金币 +{{ feed.goldEarned }}</span>
           <span v-if="feed.lifeRecovered" class="healLine">追击回血 · 整局生命 +{{ feed.lifeRecovered }}</span>
           <span v-if="drill && feed.correct" class="dmgLine">备战答对 {{ drillCount }} / 3</span>
           <span v-if="drill && !feed.correct" class="defLine">备战不扣体力</span>
         </template>
         <template v-else-if="drill">
           <strong>三题专项备战</strong>
-          <span>全对直接跳关 · 答对 2 题获通用强盾</span>
+          <span>全对直接跳关 · 答对 2 题获小恢复药（满包折 15 金）</span>
         </template>
         <template v-else-if="b.phase === 'bonus'">
           <strong>对手已击败</strong>
-          <span>{{ b.review ? '继续答完本轮复习' : '继续追击答题，每对 1 题恢复 5 生命' }}</span>
+          <span>{{ b.review ? '继续答完本轮复习' : '继续追击答题，每对 1 题 +5 生命、+5 金币' }}</span>
         </template>
         <template v-else-if="b.drillScore >= 0 && b.turnIndex === 1">
           <strong>备战 {{ b.drillScore }} / 3</strong>
-          <span>{{ b.drillScore === 2 ? '已获得强盾奖励 · 迎战守书鸮' : '进入精英正式挑战' }}</span>
+          <span>{{ b.drillScore === 2 ? '已获得备战奖励 · 迎战守书鸮' : '进入精英正式挑战' }}</span>
         </template>
         <template v-else>
           <strong>{{ b.review ? '独立复习' : b.rush ? '直攻挑战' : roomLabel }}</strong>
-          <span>第 {{ b.turnIndex }} 回合 · {{ b.combo > 0 ? `当前 ${b.combo} 连击` : '连击越高伤害越高' }}</span>
+          <span>第 {{ b.turnIndex }} 回合 · 答对造成 10 点伤害</span>
         </template>
       </div>
 
@@ -107,7 +103,7 @@
           <template v-else-if="drill">三题全对即可跳过精英战</template>
           <template v-else-if="b.placement">首关答错不扣体力</template>
           <template v-else-if="b.enemyHp === 0">已被击败</template>
-          <template v-else>答错伤害 {{ b.question?.intentDamage ?? 12 }}</template>
+          <template v-else>答错伤害 {{ b.question?.intentDamage ?? 10 }}</template>
         </figcaption>
       </figure>
     </section>
@@ -150,7 +146,7 @@
       <section v-if="invalid && !feed" class="reviewDock">
         <div class="reviewSummary">
           <b>本题已在题库中被修改或保留为考试题</b>
-          <small>本次未扣除体力或护盾，请更换一道替补题继续挑战。</small>
+          <small>本次未扣除体力，请更换一道替补题继续挑战。</small>
         </div>
         <div class="reviewActions">
           <button class="playBtn" :disabled="busy" @click="emit('repair')">更换题目</button>
@@ -167,9 +163,8 @@
           </div>
           <small>
             你的选择：{{ feed.answer.join('、') }}
-            <template v-if="feed.shieldAbsorbed"> · 护盾抵挡 {{ feed.shieldAbsorbed }} 点伤害</template>
             <template v-if="afterPractice">
-              · {{ b.drillScore === 2 ? '备战 2/3，已获强盾奖励（满 4 盾则自动升级或折算 +10 金），即将迎战精英！' : '备战结束，即将进入精英挑战！' }}
+              · {{ b.drillScore === 2 ? '备战 2/3，已获小恢复药（满包折算 15 金），即将迎战精英！' : '备战结束，即将进入精英挑战！' }}
             </template>
           </small>
         </div>
@@ -180,30 +175,6 @@
 
       <!-- Horizontal Card Hand (Stable layout: never remounts mid-turn and never clips cards!) -->
       <section v-else class="handDock">
-        <!-- Single-Shield-Per-Battle Card Slot -->
-        <div v-if="!b.review && !drill && !b.placement" class="shieldSlot">
-          <button
-            class="shieldBtn"
-            :class="{ equipped: !!shield, spent: !!b.shieldUsed }"
-            :disabled="busy || !!feed || b.phase !== 'answering' || !!b.shieldUsed || !guards.length"
-            :aria-pressed="!!shield"
-            @click="cycleShield"
-          >
-            <span class="shieldIcon"><Stamp :id="10" /></span>
-            <b>
-              <template v-if="b.shieldUsed">本场已用盾</template>
-              <template v-else-if="shield">{{ shieldLabel }}</template>
-              <template v-else-if="guards.length">护盾 × {{ totalShields }}</template>
-              <template v-else>暂无护盾</template>
-            </b>
-            <small>
-              <template v-if="b.shieldUsed">每场限用 1 张</template>
-              <template v-else-if="shield">抵消 {{ shieldPower }} · 再点切换</template>
-              <template v-else-if="guards.length">点击开盾（限 1 次）</template>
-              <template v-else>商店/备战可得</template>
-            </small>
-          </button>
-        </div>
 
         <!-- Horizontal Option Cards -->
         <div class="cardRow">
@@ -250,7 +221,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getCurrentUser, getStudentId } from '../../utils/authContext'
 import Stamp from '../camp/Stamp.vue'
 import WitchActor from './WitchActor.vue'
-import { draftFor, loadoutFor } from './turnDraft'
+import { draftFor } from './turnDraft'
 import { battleNumber } from './model'
 
 const props = defineProps({
@@ -266,9 +237,7 @@ const emit = defineEmits(['back', 'path', 'pause', 'turn', 'help', 'next', 'repa
 
 const user = getCurrentUser()
 const picks = ref([])
-const shield = ref(null)
 const poseKey = ref(0)
-const usedShieldOnTurn = ref(false)
 let autoNextTimer = null
 
 const b = computed(() => props.run.battle)
@@ -282,42 +251,28 @@ const invalid = computed(() => /题目已变更|替换失效题|替补题/.test(
 
 const displayOptions = computed(() => (props.feed?.options ? props.feed.options : b.value.question?.options || {}))
 
-const guards = computed(() => {
-  if (b.value.phase !== 'answering' || b.value.placement || b.value.review || b.value.shieldUsed) return []
-  const result = new Map()
-  for (const [id, power] of Object.entries(b.value.shields || {})) {
-    const label = power >= 12 ? '强盾' : '轻盾'
-    if (!result.has(label)) result.set(label, { id, label, power, count: 0 })
-    result.get(label).count++
-  }
-  return [...result.values()].sort((a, c) => c.power - a.power)
-})
-const totalShields = computed(() => Object.keys(b.value.shields || {}).length)
-const shieldPower = computed(() => (shield.value ? b.value.shields?.[shield.value] || 0 : 0))
-const shieldLabel = computed(() => (shieldPower.value >= 12 ? '已装强盾' : '已装轻盾'))
 
 const witchPose = computed(() => {
   if (props.choosing) return 'cheer'
   if (props.feed) {
     if (!props.feed.correct) {
       if (props.feed.damageTaken > 0) return 'hurt'
-      if (props.feed.shieldAbsorbed > 0) return 'guard'
+      if (b.value.placement) return 'guard'
       return 'hurt'
     }
     if (props.feed.damageDealt > 0) return 'casting'
     return 'cheer'
   }
-  if (shield.value) return 'guard'
   if (b.value.phase === 'bonus') return 'cheer'
   return 'idle'
 })
 
 const instruction = computed(() => {
-  if (drill.value) return '全对跳关，对 2 题获强盾'
+  if (drill.value) return '全对跳关，对 2 题获小恢复药'
   if (b.value.placement) return '答完后选择登塔难度'
-  if (b.value.review) return '复习不扣生命、不消耗护盾'
-  if (!b.value.enemyHp) return '追击每对 1 题生命 +5'
-  return b.value.roomType === 'boss' ? '必须击败守关骑士' : '答完且体力 > 0 过关'
+  if (b.value.review) return '复习不扣生命'
+  if (!b.value.enemyHp) return '追击每对 1 题生命 +5、金币 +5'
+  return b.value.roomType === 'boss' ? '必须击败守关骑士' : '答对至少 60% 过关'
 })
 
 const feedbackHeadline = computed(() => {
@@ -325,17 +280,15 @@ const feedbackHeadline = computed(() => {
   if (!f) return ''
   if (drill.value) return f.correct ? '回答正确！' : '再看一眼正确答案'
   if (!f.correct) {
-    if (f.shieldAbsorbed && !f.damageTaken) return '星月魔盾完全格挡！'
-    return b.value.combo === 0 && !f.correct ? '回答有误' : '连击中断'
+    return "回答有误"
   }
-  if (f.lifeRecovered) return '追击命中！'
-  if (b.value.combo >= 2) return `${b.value.combo} 连击！`
+  if (f.goldEarned || f.lifeRecovered) return '追击命中！'
   return '施法命中！'
 })
 
 const paths = computed(() => [
   ['learn', '先看例题', '回看课内资料，稍后再来选择', 3],
-  ...(props.node.total >= 3 ? [['prepare', '先练三题', '不扣体力 · 全对跳关得 15 金，对两题获通用强盾', 10]] : []),
+  ...(props.node.total >= 3 ? [['prepare', '先练三题', '不扣体力 · 全对跳关得 15 金，对两题获小恢复药（满包折 15 金）', 10]] : []),
   ['direct', '直接迎战', props.node.total >= 3 ? '跳过备战，过关额外得 +10 直攻金（本关锁定直攻）' : '备战题不足三道，可直接迎战', 7],
 ])
 
@@ -369,14 +322,8 @@ watch(
       return
     }
     if (props.modal) return
-    usedShieldOnTurn.value = false
     const data = draft.value.read()
     picks.value = data.selected
-    shield.value = !b.value.shieldUsed && guards.value.some((g) => g.id === data.shield) ? data.shield : null
-    if (!shield.value && !props.choosing && !b.value.placement && !b.value.shieldUsed) {
-      shield.value = loadoutFor(getStudentId(), props.run).take(b.value)
-      if (shield.value) draft.value.save(picks.value, shield.value)
-    }
   },
   { immediate: true }
 )
@@ -389,23 +336,14 @@ function choose(id) {
         ? picks.value.filter((v) => v !== id)
         : [...picks.value, id]
       : [id]
-  draft.value.save(picks.value, shield.value)
+  draft.value.save(picks.value)
 }
 
-function cycleShield() {
-  if (props.busy || props.feed || b.value.shieldUsed || !guards.value.length) return
-  const order = [...guards.value.map((g) => g.id), null]
-  const cur = order.indexOf(shield.value)
-  shield.value = order[(cur + 1) % order.length]
-  draft.value.save(picks.value, shield.value)
-}
 
 function submit() {
   if (!props.busy && !invalid.value && picks.value.length) {
-    usedShieldOnTurn.value = !!shield.value
     emit('turn', {
       studentAnswer: b.value.question.type === 'multi' ? [...picks.value] : picks.value[0],
-      shieldItemId: shield.value,
     })
   }
 }
@@ -418,7 +356,7 @@ function keydown(e) {
     return
   }
   if (props.choosing) return
-  if (e.key === 'Enter' && (!e.target.closest?.('button:focus-visible') || (picks.value.length && e.target.closest?.('.shieldBtn, .optionCard')))) {
+  if (e.key === 'Enter' && (!e.target.closest?.('button:focus-visible') || (picks.value.length && e.target.closest?.('.optionCard')))) {
     e.preventDefault()
     if (props.feed) advanceNow()
     else submit()
@@ -504,17 +442,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
 }
-.comboChip {
-  background: linear-gradient(135deg, rgba(247, 194, 84, 0.25), rgba(217, 122, 43, 0.28));
-  border: 1px solid #f7ca6c;
-  color: #ffe7a8;
-  font-weight: 700;
-  font-size: 13px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
 /* Main Stage */
 .arenaField {
   position: relative;
@@ -627,7 +554,6 @@ onBeforeUnmount(() => {
 .foeDown .rivalSprite { opacity: 0.36; filter: grayscale(0.65); transition: opacity 0.35s, filter 0.35s; }
 .foeHit .foeStage { animation: foe-knock 0.36s 0.14s ease-out; }
 .hurtShake .witchStage { animation: hero-hurt 0.38s ease-out; }
-.shieldFx .witchStage { animation: shield-pulse 0.42s ease-out; }
 
 @keyframes foe-knock {
   30% { transform: translateX(14px) scale(0.97); filter: brightness(1.38); }
@@ -636,10 +562,6 @@ onBeforeUnmount(() => {
 @keyframes hero-hurt {
   25% { transform: translateX(-12px); filter: sepia(0.35) saturate(1.5); }
   100% { transform: translateX(0); }
-}
-@keyframes shield-pulse {
-  35% { filter: drop-shadow(0 0 18px rgba(130, 212, 255, 0.92)); }
-  100% { filter: none; }
 }
 
 .actorPill {
@@ -790,46 +712,6 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, rgba(20, 16, 26, 0.88), rgba(14, 11, 20, 0.96));
   border: 1px solid rgba(235, 198, 126, 0.36);
 }
-.shieldSlot {
-  display: flex;
-  flex: none;
-}
-.shieldBtn {
-  width: clamp(98px, 10vw, 134px);
-  height: 100%;
-  min-height: 118px;
-  border-radius: 12px;
-  border: 1px solid rgba(154, 211, 245, 0.5);
-  background: linear-gradient(160deg, rgba(28, 42, 62, 0.92), rgba(18, 26, 40, 0.95));
-  color: #e6f4ff;
-  padding: 8px 6px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  cursor: pointer;
-  transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
-}
-.shieldBtn:hover:not(:disabled) {
-  transform: translateY(-3px);
-  border-color: #9be0ff;
-}
-.shieldBtn.equipped {
-  border: 2px solid #8fdcff;
-  background: linear-gradient(160deg, rgba(35, 76, 110, 0.96), rgba(20, 44, 68, 0.96));
-  box-shadow: 0 0 18px rgba(126, 212, 255, 0.45);
-  transform: translateY(-4px);
-}
-.shieldBtn.spent,
-.shieldBtn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.shieldIcon { width: 24px; height: 24px; display: inline-flex; color: #9be0ff; }
-.shieldBtn b { font-size: 13px; color: #f5fbff; }
-.shieldBtn small { font-size: 11px; color: #b2cde0; text-align: center; }
-
 .cardRow {
   flex: 1;
   min-width: 0;
@@ -1056,7 +938,6 @@ onBeforeUnmount(() => {
   .meterLabel { font-size: 11px; }
   .actorPill { font-size: 11px; padding: 2px 10px; }
   .optionCard { min-width: 0; padding: 7px 9px; }
-  .shieldBtn { width: 82px; }
   .reviewDock { flex-direction: column; align-items: stretch; padding: 10px 12px; }
 }
 @media (max-width: 760px), (max-height: 540px) {
@@ -1064,13 +945,12 @@ onBeforeUnmount(() => {
   .battleArena :is(.arenaTop, .screenTop) { gap: 5px; min-height: 36px; }
   .roundBadge { gap: 6px; padding: 4px 8px 4px 4px; }
   .roundBadge small { font-size: 12px; }
-  .comboChip { display: none; }
   .battleArena :is(.pauser, .smallAction) { min-height: 36px; padding-inline: 9px; }
   .battleArena .screenTop b { font-size: 15px; }
   .stemBanner { gap: 8px; padding: 7px 10px; }
   .handDock { min-height: 0; padding: 8px; gap: 7px; }
   .cardRow { gap: 6px; grid-template-columns: repeat(auto-fit,minmax(min(100%,88px),1fr)); }
-  .optionCard, .shieldBtn { min-height: 86px; gap: 4px; }
+  .optionCard { min-height: 86px; gap: 4px; }
   .actorPill { white-space: normal; text-align: center; }
   .actorSide { min-width: 0; gap: 3px; }
   .meterBox { width: 100%; }
@@ -1096,25 +976,22 @@ onBeforeUnmount(() => {
   .optionCard:is(.selected, .played) { transform: translateY(-2px); }
   .cardKey { width: 20px; height: 20px; font-size: 12px; }
   .cardBody { font-size: 14px; }
-  .handDock .playBtn, .shieldBtn { min-height: 44px; padding: 6px; }
+  .handDock .playBtn { min-height: 44px; padding: 6px; }
   .handDock .playBtn { grid-column: 1 / -1; }
-  .shieldSlot ~ .playBtn { grid-column: 2; }
-  .shieldBtn { width: 100%; flex-direction: row; flex-wrap: wrap; gap: 2px 5px; }
-  .shieldIcon { width: 19px; height: 19px; }
-  .shieldBtn small { flex-basis: 100%; }
   .eventCards { grid-template-columns: minmax(0,1fr); }
   .eventPrompt small { line-height: 1.4; }
 }
 @media (max-height: 540px) and (min-width: 611px) {
   .battleArena { grid-template-rows: auto minmax(100px,1fr) auto auto; gap: 4px; }
-  .actorPill, .comboChip { display: none; }
+  .actorPill { display: none; }
   .arenaField { padding-block: 0; }
   .handDock { padding: 6px; }
   .signalBanner { max-width: 27vw; }
   .signalBanner strong { font-size: 14px; }
-  .shieldBtn, .optionCard { min-height: 72px; }
+  .optionCard { min-height: 72px; }
   .cardKey { width: 20px; height: 20px; }
   .cardBody { font-size: 13px; }
   .reviewDock { flex-direction: row; align-items: center; }
 }
+.trial-note {color:#ffe597;background:#502b12;padding:6px 10px;border:1px solid #e7af55;border-radius:8px;font-size:clamp(12px,1.2vw,16px);white-space:normal}
 </style>

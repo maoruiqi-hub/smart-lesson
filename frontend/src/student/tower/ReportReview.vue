@@ -45,9 +45,9 @@
         <p v-if="report.review">复习不扣生命。</p>
         <template v-else>
           <p>生命{{ report.lifeDelta ? ' '+signed(report.lifeDelta) : '不变' }}</p>
-          <p v-if="report.gold && report.coinsEarned">金币　过关 +{{ report.gold.base }}<span v-if="report.gold.rush">　直攻 +{{ report.gold.rush }}</span><span v-if="report.gold.kill">　击败 +{{ report.gold.kill }}</span></p>
+          <p v-if="report.gold && report.coinsEarned">金币　过关 +{{ report.gold.base }}<span v-if="report.gold.rush">　直攻 +{{ report.gold.rush }}</span><span v-if="report.gold.kill">　击败 +{{ report.gold.kill }}</span><span v-if="report.gold.bonus">　追击 +{{ report.gold.bonus }}</span></p>
         </template>
-        <p v-if="report.taken || report.absorbed || report.dealt">消耗体力 {{ report.taken }}　抵挡伤害 {{ report.absorbed }}　造成伤害 {{ report.dealt }}</p>
+        <p v-if="report.taken || report.absorbed || report.dealt">消耗体力 {{ report.taken }}<span v-if="report.absorbed">　历史抵挡 {{ report.absorbed }}</span>　造成伤害 {{ report.dealt }}</p>
         <p v-if="highlight">{{ highlight }}</p>
       </details>
     </article>
@@ -68,13 +68,9 @@ const current = computed(() => questions.value.find(q => q.key === selected.valu
 const hint = computed(() => battleReviewHint(props.report, selected.value))
 const highlight=computed(()=>{
   const rows=props.report?.turns || []
-  const block=rows.find(row=>row.shieldAbsorbed)
-  if (block) return `第 ${block.turnIndex} 题，护盾挡下 ${block.shieldAbsorbed} 点伤害${block.damageTaken?'，只损失了 '+block.damageTaken+' 点体力。':'，体力没有减少。'}`
   const healed=rows.reduce((n,row)=>n+(row.lifeRecovered||0),0)
   if(healed) return `击败对手后，你又通过追击恢复了 ${healed} 点生命。`
   if(props.report?.outcome==='skipped') return '三题全对，守书鸮为你让开了路。'
-  const hit=rows.find(row=>row.damageDealt===16)
-  if(hit) return `第 ${hit.turnIndex} 题，你连续命中，一击打出 16 点伤害。`
   return ''
 })
 </script>

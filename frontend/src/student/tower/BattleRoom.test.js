@@ -47,7 +47,7 @@ afterEach(() => {
 })
 
 describe('BattleRoom 卡牌对战与 5 态白毛小魔女', () => {
-  it('局内不显示整局生命，展示单场体力、横排卡牌，点击护盾切入 guard 姿态', async () => {
+  it('局内不显示整局生命，展示单场体力、横排卡牌，无护盾槽', async () => {
     const w = mount(BattleRoom, {
       props: { run: makeRun(), node, busy: false, choosing: false, feed: null, notice: '' },
     })
@@ -56,9 +56,8 @@ describe('BattleRoom 卡牌对战与 5 态白毛小魔女', () => {
     expect(w.findAll('.optionCard')).toHaveLength(4)
     expect(w.find('.witch-actor').classes()).toContain('idle')
 
-    await w.get('.shieldBtn').trigger('click')
-    expect(w.find('.witch-actor').classes()).toContain('guard')
-    expect(w.get('.shieldBtn').text()).toContain('已装强盾')
+    expect(w.find('.shieldBtn').exists()).toBe(false)
+    w.unmount()
   })
 
   it('统一首关不消耗背包护盾，暂停时不会自动跳题', async () => {
@@ -78,16 +77,16 @@ describe('BattleRoom 卡牌对战与 5 态白毛小魔女', () => {
     w.unmount()
   })
 
-  it('每场限用 1 张护盾：shieldUsed=true 时禁用护盾槽', () => {
-    const w = mount(BattleRoom, {
-      props: { run: makeRun({ shieldUsed: true }), node, busy: false, choosing: false, feed: null, notice: '' },
-    })
-    const btn = w.get('.shieldBtn')
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.text()).toContain('本场已用盾')
+  it('动态体力与速览快捷键隔离', async () => {
+    const w = mount(BattleRoom, { props: { run:makeRun({maxStamina:40}), node, modal:'knowledge' } })
+    expect(w.text()).toContain('体力 30 / 40')
+    for (const key of ['A','Enter','Escape']) window.dispatchEvent(new KeyboardEvent('keydown',{key}))
+    expect(w.emitted('turn')).toBeUndefined()
+    expect(w.emitted('pause')).toBeUndefined()
+    w.unmount()
   })
 
-  it('答对展示连击增伤拆解并播 casting 动画，约 0.86s 自动切下一题', async () => {
+  it('答对展示固定伤害并播 casting 动画，约 0.86s 自动切下一题', async () => {
     vi.useFakeTimers()
     const feed = {
       turnIndex: 2,
@@ -96,7 +95,7 @@ describe('BattleRoom 卡牌对战与 5 态白毛小魔女', () => {
       correctOptionIds: ['B'],
       options: { A: 'a[1:]', B: 'a[::-1]' },
       correct: true,
-      damageDealt: 14,
+      damageDealt: 10,
       damageTaken: 0,
       shieldAbsorbed: 0,
       lifeRecovered: 0,
@@ -105,8 +104,8 @@ describe('BattleRoom 卡牌对战与 5 态白毛小魔女', () => {
       props: { run: makeRun({ combo: 3, enemyHp: 16 }), node, busy: false, choosing: false, feed, notice: '' },
     })
     expect(w.find('.witch-actor').classes()).toContain('casting')
-    expect(w.get('.signalBanner').text()).toContain('伤害 14')
-    expect(w.get('.signalBanner').text()).toContain('连击 +4')
+    expect(w.get('.signalBanner').text()).toContain('伤害 10')
+    expect(w.get('.signalBanner').text()).not.toContain('连击')
 
     await vi.advanceTimersByTimeAsync(900)
     expect(w.emitted('next')).toHaveLength(1)
@@ -122,12 +121,12 @@ describe('BattleRoom 卡牌对战与 5 态白毛小魔女', () => {
       options: { A: 'a[1:]', B: 'a[::-1]' },
       correct: false,
       damageDealt: 0,
-      damageTaken: 12,
+      damageTaken: 10,
       shieldAbsorbed: 0,
       lifeRecovered: 0,
     }
     const w = mount(BattleRoom, {
-      props: { run: makeRun({ combo: 0, stamina: 18 }), node, busy: false, choosing: false, feed, notice: '' },
+      props: { run: makeRun({ combo: 0, stamina: 20 }), node, busy: false, choosing: false, feed, notice: '' },
     })
     expect(w.find('.witch-actor').classes()).toContain('hurt')
     expect(w.get('.reviewDock').text()).toContain('正确答案')

@@ -65,10 +65,10 @@ class TowerConcurrencyTest {
             throw new IllegalStateException("simulated upstream failure");
         });
         db.update("insert into student(student_no,name) values ('7701','D7')");
-        var buy=json.createObjectNode().put("actionId","buy").put("nodeId","S").put("revision",1).put("choice","strong");
+        var buy=json.createObjectNode().put("actionId","buy").put("nodeId","S").put("revision",1).put("choice","large_potion");
         var bag=race("actions",buy,false);
-        assertThat(bag.get("coins").asInt()).isEqualTo(35);
-        assertThat(bag.get("shields").size()).isOne();
+        assertThat(bag.get("coins").asInt()).isEqualTo(30);
+        assertThat(bag.get("largePotions").asInt()).isOne();
         var rest=buy.deepCopy().put("actionId","rest").put("nodeId","R").put("revision",2).put("choice","rest");
         assertThat(race("actions",rest,true).get("life").asInt()).isEqualTo(70);
         var b=send("event",rest.deepCopy().put("actionId","begin").put("nodeId","N3").put("revision",3).put("choice","rush"));
@@ -79,7 +79,6 @@ class TowerConcurrencyTest {
                 .put("packId",b.get("packId").asText()).put("questionId",b.at("/question/questionId").asText());
             if (answer.length()==1) turn.put("studentAnswer",answer);
             else turn.putArray("studentAnswer").add("A").add(answer.substring(1));
-            if (i==1) turn.put("shieldItemId",bag.get("shields").fieldNames().next());
             b=race("turns",turn,i%2==0);
         }
         var id=b.get("evaluationId").asText();
@@ -93,8 +92,8 @@ class TowerConcurrencyTest {
         });
         org.mockito.Mockito.verify(client,org.mockito.Mockito.times(1)).invoke(
                 org.mockito.ArgumentMatchers.eq("tower-diagnosis-report"),org.mockito.ArgumentMatchers.any());
-        assertThat(b.get("shields").size()).isZero();
-        assertThat(b.get("stamina").asInt()).isEqualTo(30);
+        assertThat(b.get("largePotions").asInt()).isOne();
+        assertThat(b.get("stamina").asInt()).isEqualTo(20);
         assertThat(b.get("coins").asInt()).isEqualTo(65);
         assertThat(db.queryForObject("select count(*) from learning_answer_evidence",Integer.class)).isEqualTo(6);
         assertThat(db.queryForObject("select count(*) from tower_v2_action where turn_index=6",Integer.class)).isOne();

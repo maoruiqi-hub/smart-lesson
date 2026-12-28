@@ -26,11 +26,10 @@
           点击大厅左上角的头像可以查看角色资料或退出登录。首关答错不扣体力。点「下一关」选择难度，选好后直接开战。之后每次过关都可以继续挑战，或返回塔图切换难度、逛商店、在篝火旁休息。
         </p>
         <h3>遇到守书鸮</h3>
-        <p>先练三题，全对可直接过关，答对两题获得一张通用强盾（可带入后续战斗，背包上限 4 盾 / 2 药）。也能直接迎战，过关多得 10 金币。确认后本关锁定打法。</p>
+        <p>备战三题全对跳关并得 15 金，答对两题获小恢复药，满 3 瓶折 15 金。直攻过关多得 10 金币。确认后锁定打法。</p>
         <h3>对战与备战</h3>
         <p>
-          首关之后每场 30 体力，答错扣 12，连续命中造成 10、12、14、16
-          点伤害。每场限用一张护盾。普通与精英战答完且存活即可通过，首领战必须击败对手。击败后继续答题，每答对一题恢复 5 生命。击败首领后回满生命。
+          正式战答对造成 10 点伤害，答错扣 10 体力。答对至少 60% 击败对手，答错超过 40% 失败。追击每答对一题恢复 5 生命并得 5 金币。击败首领后回满生命。
         </p>
         <p>
           失败或撤退扣 25 生命。每连胜三场恢复
@@ -42,27 +41,14 @@
         <p v-if="!game">开始登塔后，生命、金币和道具按当前课程独立保存。</p>
         <template v-else
           ><p>生命 {{ game.hp }} / 100　 金币 {{ game.gold }}　 连胜 {{ game.streak }}</p>
-          <p>
-            轻盾 × {{ game.inventory.light || 0 }}　强盾 × {{ game.inventory.strong || 0 }}（共 {{ game.shieldCount ?? ((game.inventory.light || 0) + (game.inventory.strong || 0)) }} / {{ game.maxShields ?? 4 }}）
-          </p>
-          <small>轻盾抵挡 8 点伤害，强盾抵挡 12 点。每场战斗至多使用 1 张护盾，答对也消耗；恢复药最多携带 {{ game.maxPotions ?? 2 }} 瓶。</small>
-          <template v-if="!ended && !game.fight && !game.training && !game.settled && (game.inventory.light || game.inventory.strong)">
-            <h3>下一战的第一题</h3>
-            <div class="gear">
-              <button v-for="mode in ['light','strong']" :key="mode" class="smallAction" :disabled="!game.inventory[mode]" :aria-pressed="preset===mode" @click="prepare(mode)">{{preset===mode?'撤下':'预选'}}{{mode==='strong'?'强盾':'轻盾'}}</button>
-            </div>
-            <small>只在本标签页生效，出招前可以撤下。复习和备战练习不会用掉它。</small>
-          </template>
-          <button
-            class="btn"
-            :disabled="
-              busy || !game.inventory.potion || game.hp >= 100 || !!game.fight || !!game.training || game.settled || ended
-            "
-            @click="$emit('potion')"
-          >
-            使用恢复药 × {{ game.inventory.potion || 0 }}　{{game.hp>=100?'生命已满':'生命 +'+Math.min(20,100-game.hp)}}
-          </button></template
-        >
+          <p>恢复药 {{ game.potionCount }} / {{ game.maxPotions }} 瓶</p>
+          <button v-for="size in ['small','large']" :key="size" class="btn"
+            :disabled="busy || !game.inventory[size+'_potion'] || game.hp>=100 || !!game.fight || !!game.training || game.settled || ended"
+            @click="$emit('potion','use_'+size)">
+            使用{{ size==='small' ? '小恢复药（+20 生命，15 金）' : '大恢复药（+40 生命，25 金）' }} × {{ game.inventory[size+'_potion'] }}
+          </button>
+          <small v-if="game.hp>=100">生命已满</small>
+        </template>
         <div class="spread">
           <button class="link" @click="router.push({name:'DataCenter',query:{courseId,tab:'profile'}})">成长档案 ›</button>
           <button v-if="!ended && game?.shop && !game.fight && !game.training && !game.settled" class="link"
@@ -80,8 +66,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { logout } from '../tower/api'
-import { getStudentId, getCourseId } from '../../utils/authContext'
-import { loadoutFor } from '../tower/turnDraft'
+import { getCourseId } from '../../utils/authContext'
 import HallGuide from '../hall/HallGuide.vue'
 import { hall } from '../hall/assets'
 import FieldGuide from './FieldGuide.vue'
@@ -95,13 +80,6 @@ function locateShop() {
   router.push({name:'TowerMap',query:{courseId, runId, nodeId:shop.nodeId, from:'home'}})
 }
 const tour=ref(props.kind==='tour'), confirmLogout=ref(false), signingOut=ref(false)
-const loadout=loadoutFor(getStudentId(),props.game)
-const preset=ref(loadout.read())
-function prepare(mode) {
-  const next=mode===preset.value?'':mode
-  if(loadout.set(next)) preset.value=next
-  else ElMessage.warning('当前浏览器不能保存预选，请在出招前选择。')
-}
 const modal = ref(),
   router = useRouter()
 onMounted(() => modal.value.showModal())

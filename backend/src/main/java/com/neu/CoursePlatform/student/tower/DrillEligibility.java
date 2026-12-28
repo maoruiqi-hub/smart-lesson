@@ -7,12 +7,12 @@ import java.time.format.DateTimeParseException;
 /** Validate the server-side t62DrillV1 receipt. No evidence or inventory writes here. */
 public record DrillEligibility(String studentNo, String courseCode, String runId, String nodeId,
                                String kpId, OffsetDateTime after) {
-    public enum Award { NONE, SHIELD, SKIP_ELITE }
+    public enum Award { NONE, SMALL_POTION, SKIP_ELITE }
 
     public Award evaluate(JsonNode receipt, OffsetDateTime now, boolean consumed) {
         if (!valid(receipt,now,consumed)) return Award.NONE;
         return switch (receipt.path("correctCount").asInt()) {
-            case 2 -> Award.SHIELD;
+            case 2 -> Award.SMALL_POTION;
             case 3 -> Award.SKIP_ELITE;
             default -> Award.NONE;
         };

@@ -15,7 +15,7 @@
       <div ref="scroll" class="route-scroll" tabindex="0" aria-label="上下滚动查看路线">
         <div class="route-map" :style="{'--rows':board.rows,'--cols':board.columns}">
           <svg class="paths" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <path v-if="placement" d="M46 70 C46 49,62 51,56 30"/>
+            <path v-if="placement" d="M50 70 L50 30"/>
             <path v-for="e in board.edges" :key="e.key" :d="e.d" :class="{active:e.active,done:e.done,optional:e.optional}"/>
           </svg>
           <button v-if="awaitingChoice" class="future" :disabled="busy" @click="emit('difficulty')">
@@ -28,17 +28,21 @@
             :aria-label="`${label(m)}，${title(m)}，${stateText[m.status]}`" :aria-pressed="m.nodeId===picked"
             :title="`${title(m)} · ${stateText[m.status]}`" :data-node="m.nodeId"
             class="route-node" :class="[m.status,m.roomType,{selected:m.nodeId===picked}]"
-            :style="{left:m.x+'%',top:m.y+'%'}" @click="emit('select',m.nodeId)">
+            :style="{left:m.x+'%',top:m.y+'%'}" @click="inspect(m.nodeId)">
             <img :src="icons[m.roomType] || mapLegendIcons.unknown" class="node-icon" alt=""/>
             <strong>{{m.status==='cleared'?'✓ ':''}}{{label(m)}}</strong>
           </button>
         </div>
       </div>
     </div>
-    <aside class="node-panel" aria-label="关卡详情" aria-live="polite">
+    <dialog ref="details" class="node-panel" aria-label="关卡详情" @click.self="details.close()">
+      <div class="node-body">
+      <button class="close-node" @click="details.close()">关闭 ×</button>
       <div class="topline"><span class="kicker">{{ label(marker) }}</span><span>{{stateText[node.status]}}</span></div>
       <h2>{{ node.roomType==='event'?node.kpName:title(node) }}</h2>
+      <p v-if="placement" class="trial-note">首关新手保护：本关答错不扣血，答完后选择后续难度</p>
       <p>{{ description }}</p>
+      <slot v-if="node.optional && node.status!=='locked'" name="supply" />
       <dl v-if="awaitingChoice" class="intel-list">
         <div><dt>答对题数</dt><dd>{{ run.battle.correctCount }} / {{ run.battle.answeredCount }}</dd></div>
         <div><dt>当前金币</dt><dd>{{ run.battle.coins }}</dd></div>
@@ -47,19 +51,20 @@
         <div v-if="node.roomType!=='boss' && node.mastery!=null"><dt>出发时掌握度</dt><dd>{{ node.mastery }}%</dd></div>
         <div><dt>{{node.roomType==='event'?'直攻题量':'题量'}}</dt><dd>{{fight.total}} 题</dd></div>
         <div><dt>敌方生命</dt><dd>{{fight.enemyHp}}</dd></div>
-        <div v-if="node.status!=='cleared'"><dt>预计金币</dt><dd>{{ reward }}</dd></div>
-        <div v-if="node.status!=='cleared' && !placement"><dt>护盾</dt><dd>每场限用 1 张</dd></div>
+        <div v-if="node.status!=='cleared'"><dt>通关金币（另计追击）</dt><dd>{{ reward }}</dd></div>
+        <div v-if="!placement"><dt>关内体力</dt><dd>{{ (Math.floor(2*fight.total/5)+1)*10 }}</dd></div>
       </dl>
       <div v-if="node.missing.length" class="prereqs">
         <button v-for="id of node.missing" :key="id" @click="emit('select',board.resolve(id))">先去 {{ title(byId[id]) }} ›</button>
       </div>
-      <button v-if="awaitingChoice" class="spire-button" :disabled="busy" @click="emit('difficulty')">选择登塔难度</button>
+      <button v-if="awaitingChoice" class="spire-button" :disabled="busy" @click="chooseDifficulty">选择登塔难度</button>
       <button v-else-if="node.status==='locked' || (node.status==='cleared' && !node.enemyHp)" class="spire-button" @click="locate">定位下一关</button>
-      <button v-else class="spire-button" :disabled="busy" @click="emit('open')">{{ action }}</button>
-      <button v-if="node.kpId && !node.optional && node.roomType!=='boss'" class="learn" @click="emit('learn')">查看知识点 ›</button>
+      <button v-else-if="!node.optional" class="spire-button" :disabled="busy" @click="emit('open')">{{ action }}</button>
+      <button v-if="node.kpId && !node.optional" class="learn" @click="emit('learn')">查看知识点 ›</button>
       <small v-if="branchChoice">两条路线都要通过，可以任选一边先走。</small>
       <details v-if="run.warnings?.length"><summary>路线说明</summary><small v-for="msg in run.warnings" :key="msg">{{msg}}<br></small></details>
-    </aside>
+      </div>
+    </dialog>
   </section>
 </template>
 <script setup>
@@ -71,6 +76,17 @@ import { routeBoard } from './routeBoard'
 const props = defineProps({ run: Object, node: Object, busy: Boolean })
 const emit = defineEmits(['select', 'history', 'learn', 'open', 'difficulty'])
 const scroll = ref()
+const details = ref()
+function chooseDifficulty(){
+  details.value?.close()
+  emit('difficulty')
+}
+async function inspect(id) {
+  emit('select',id)
+  await nextTick()
+  if (details.value && !details.value.open) details.value.showModal()
+}
+defineExpose({ inspect })
 const icons = {battle:mapLegendIcons.enemy,elite:mapLegendIcons.elite,boss:referenceTokenIcons.bossHeartFlame,
   event:mapLegendIcons.elite,rest:mapLegendIcons.rest,shop:mapLegendIcons.merchant,diagnosis:referenceTokenIcons.magicOrb}
 const stateText = {available:'可进入',failed:'可重试',locked:'未开放',cleared:'已通过'}
@@ -85,8 +101,8 @@ const label = n => props.run.journey && n.level===1 ? '第 1 关 · 试炼' : n.
 const title = n => n.optional ? roomTitle[n.roomType] : n.roomType==='boss'?'守关骑士':n.kpName
 const reward = computed(()=>{
   if (fight.value.roomType==='boss') return '25 金'
-  if (fight.value.roomType!=='elite') return '10–15 金'
-  if (strategy.value==='rush') return '25–30 金'
+  if (fight.value.roomType!=='elite') return placement.value ? '10–15 金' : '15 金'
+  if (strategy.value==='rush') return '30 金'
   return strategy.value==='drill' ? '15–20 金' : '15–30 金'
 })
 const branchChoice = computed(()=>props.run.nodes.filter(n=>!n.optional && n.row===props.node.row && ['available','failed'].includes(n.status)).length>1)
@@ -100,20 +116,21 @@ const action = computed(()=>{
 const description = computed(()=>{
   const n=props.node
   if (awaitingChoice.value) return '首关已完成。选好难度后，从第二关继续。'
-  if (placement.value) return '大家从同一组题出发。答错不扣体力，答完后选择登塔难度。'
+  if (placement.value) return '大家从同一组题出发。'
   if (n.status==='failed' && props.run.journey && !strategy.value) return '可以重试本关，也可以切换难度。已消耗的生命和道具不会返还。'
   if (n.missing.length) return '通过前面的关卡后，这里就会开放。'
   if (n.status==='cleared') return n.enemyHp?'复习会更新学习记录，不消耗道具，也不重复发放奖励。':'此处已经完成。'
-  if (strategy.value==='drill') return '已完成备战。重试时直接进入精英战，不重复发放护盾。'
+  if (strategy.value==='drill') return '已完成备战。重试时直接进入精英战，不重复发放备战奖励。'
   if (strategy.value==='rush') return '已选择直攻。首次通过额外获得 10 金币，失败后可重试。'
   return {
-    event:n.total>=3?'备战三题，全对直接过关，答对两题获得通用强盾。直接迎战可多得 10 金币。':'可以先看资料，再直接迎战。',
+    event:n.total>=3?'备战三题，全对跳关并得 15 金，答对两题获小恢复药（满包折 15 金）。直接迎战可多得 10 金币。':'可以先看资料，再直接迎战。',
     rest:'恢复 20 生命。也能复习已通过的关卡。每处篝火只能恢复一次。',
-    shop:'用金币购买轻盾、强盾或恢复药。',
+    shop:'可购买小恢复药或大恢复药。',
     boss:'综合本局知识，答完所有题并击败守关骑士。',
-  }[n.roomType] || '答错扣 12 体力。答完所有题且体力大于零即可过关。'
+  }[n.roomType] || '答对至少 60% 即可击败对手，答错超过 40% 失败。'
 })
 function locate(){
+  details.value.close()
   emit('select',nextRoom(props.run)?.nodeId || props.run.currentNodeId)
   nextTick(centerSelection)
 }
@@ -130,7 +147,10 @@ onMounted(()=>{
   observer=new ResizeObserver(centerSelection)
   observer.observe(scroll.value)
 })
-onBeforeUnmount(()=>observer?.disconnect())
+onBeforeUnmount(()=>{
+  details.value?.close()
+  observer?.disconnect()
+})
 watch(picked,()=>{
   const root=scroll.value, el=root?.querySelector('[aria-pressed=true]')
   if (el && (el.offsetTop-root.scrollTop<54 || el.offsetTop-root.scrollTop>root.clientHeight-54)) centerSelection()
@@ -138,18 +158,18 @@ watch(picked,()=>{
 </script>
 <style scoped>
 .route-stage {
-  flex:1; position:relative; display:grid; grid-template-columns:24% 52% 24%; align-items:center;
+  flex:1; position:relative; display:grid; grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr; align-items:center;
   min-height:530px; color:#f8edcf; background:linear-gradient(180deg,#06080c26,#06080c42),var(--map) center/100% 100% no-repeat;
 }
-.act-header {align-self:start;display:grid;justify-items:start;gap:22px;padding:clamp(24px,3vw,56px);text-shadow:0 2px 8px #000}
+.act-header {text-align:center;padding:12px 0;display:grid;justify-items:center;gap:8px;background:#160e09cc}
 .act-header h1,.node-panel h2 {margin:4px 0 0;font:700 clamp(27px,2.5vw,42px)/1.35 var(--serif);color:#ffeac4}
 .kicker {color:#e9bb74;font-size:14px;font-weight:600;letter-spacing:.1em}
-.route-tools {display:grid;justify-items:start;gap:4px}
+.route-tools {display:flex;justify-content:center;gap:20px;flex-wrap:wrap}
 .route-stage button:not(.route-node):not(.spire-button){color:#f1d5a0;font-size:15px;text-shadow:0 1px 4px #140900}
 .route-stage button:hover:enabled {color:#fff4d8;filter:brightness(1.15)}
 .route-stage button:focus-visible,.route-scroll:focus-visible {outline:2px solid #dfab53;outline-offset:3px}
 .map-stage {position:relative;align-self:stretch;min-width:0}
-.route-scroll {position:absolute;inset:7% 1% 8%;overflow:auto;scrollbar-width:thin;scrollbar-color:#68431b73 transparent;overscroll-behavior:contain}
+.route-scroll {position:absolute;inset:2% 8%;scrollbar-gutter:stable both-edges;overflow:auto;scrollbar-width:thin;scrollbar-color:#68431b73 transparent;overscroll-behavior:contain}
 .route-map {position:relative;height:max(100%,calc(var(--rows) * 103px + 36px));min-width:calc(var(--cols) * 108px)}
 .paths {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .paths path {fill:none;stroke:#513114ab;stroke-width:2.5;stroke-dasharray:5 6;vector-effect:non-scaling-stroke;stroke-linecap:round}
@@ -164,30 +184,24 @@ watch(picked,()=>{
 .route-node strong,.future span {color:#342210;line-height:1.5;background:#e1bd86cc;border-radius:3px;font-size:13px;padding:1px 6px;white-space:nowrap;font-weight:700}
 .route-node.selected strong {background:#642e1d;color:#ffebbd;box-shadow:0 1px 5px #28140877}
 .route-node.cleared:not(.selected) strong {color:#f3e6bb;background:#3e513b}
-.future {left:56%;top:30%}.future img{width:48px;height:48px}
-.node-panel {display:grid;gap:13px;position:relative;z-index:1;margin:20px 8% 20px -5%;padding:clamp(16px,1.55vw,32px);border:1px solid #e8b85c61;border-radius:8px;background:linear-gradient(180deg,#4b2319eb,#100e0ef5);box-shadow:0 20px 46px #0006;backdrop-filter:blur(8px);overflow-wrap:anywhere}
+.future {left:50%;top:30%}.future img{width:48px;height:48px}
+.node-panel {margin:auto;width:min(92vw,530px);max-height:88dvh;overflow:auto;padding:0;color:#ffebc8;background:linear-gradient(155deg,#472c1b,#130f11);border:1px solid #cc9857;border-radius:16px;box-shadow:0 24px 80px #0009}
+.node-panel::backdrop {background:#100c0ab0}
+.node-body {display:grid;gap:14px;padding:clamp(18px,3vw,32px);overflow-wrap:anywhere}
+.close-node {justify-self:end}
+.node-panel .trial-note {padding:10px;background:#634016;color:#ffeb98;font-weight:bold;border-radius:6px}
 .node-panel h2 {font-size:clamp(24px,2vw,32px);margin:0}.node-panel p {margin:0;color:#dec8a4;font-size:15px;line-height:1.7}
 .topline,.intel-list div {display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px;color:#e5ca9d}
 .intel-list {display:grid;gap:6px;margin:0}.intel-list div {padding:7px 10px;background:#ffffff12;border-radius:5px}.intel-list dd {margin:0;font-weight:600;color:#fff4d4}
 .node-panel .spire-button {min-height:46px;width:100%;border:1px solid #da9a4d;border-radius:5px;color:#fff5d6;background:linear-gradient(180deg,#b75b28,#73301f);font-weight:700;letter-spacing:.08em}
 .node-panel .learn {min-height:32px}.prereqs{display:grid}.node-panel small{color:#e5ca9d}.node-panel summary {cursor:pointer}
-@media(min-width:951px) and (max-width:1170px){.node-panel{margin-left:-12%;margin-right:5%;gap:9px}.act-header{padding:24px}.route-scroll{right:6%}}
-@media(max-width:950px){
-  .route-stage {grid-template-columns:1fr;align-content:start;gap:10px;padding:12px 4vw 22px;background:#100f0e;min-height:0}
-  .act-header {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0;flex-wrap:wrap}
-  .act-header h1{display:none}.act-header .kicker{letter-spacing:0}.route-tools{display:flex;gap:18px;flex-wrap:wrap}
-  .map-stage {height:clamp(300px,46dvh,500px);background:var(--map) center/176% 100% no-repeat}
-  .route-scroll{inset:7% 6% 8%}.route-map{height:max(100%,calc(var(--rows) * 95px + 30px))}
-  .node-panel {margin:0;gap:9px}.intel-list{grid-template-columns:1fr 1fr}.node-panel .learn {min-height:32px}
+@media(max-width:700px) {
+  .route-scroll {inset:0}
+  .route-stage {min-height:450px}
+  .route-tools {gap:12px}
+  .node-icon,.future img {width:48px;height:48px}
+  .route-node strong,.future span {font-size:12px}
 }
-@media(max-width:570px){
-  .route-stage{gap:6px;padding:6px 3vw 14px}.act-header{gap:0}.route-stage button:not(.route-node):not(.spire-button){font-size:14px;min-height:34px}
-  .route-tools{justify-content:space-between;width:100%;gap:6px}
-  .map-stage{height:clamp(245px,36dvh,335px)}.node-panel{padding:13px}.node-panel p,.intel-list div{font-size:13px}.intel-list div {padding:5px 7px}
-  .node-icon,.future img{width:49px;height:49px}.route-node.boss .node-icon{width:58px;height:58px}.route-node strong,.future span{font-size:12px}
-  .route-stage .route-node,.future{min-height:72px;width:96px}.route-map{height:max(100%,calc(var(--rows) * 80px + 18px))}
-}
-@media(prefers-reduced-motion:reduce){.node-icon{transition:none}}
 .route-stage button.future {display:flex;flex-direction:column;gap:4px}
 .route-stage button.future img {opacity:1;filter:none}
 </style>

@@ -135,7 +135,7 @@ function continueRun() {
   }
   go('map')
 }
-async function potion() {
+async function potion(choice) {
   if (busy.value || !run.value?.battle) return
   busy.value = true
   try {
@@ -143,7 +143,7 @@ async function potion() {
     await unwrap(
       battleAction(student, run.value, 'actions', {
         nodeId: targetNode,
-        choice: 'use',
+        choice,
         actionId: newActionId(),
         revision: run.value.battle.revision,
       })

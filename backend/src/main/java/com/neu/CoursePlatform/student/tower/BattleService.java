@@ -46,7 +46,11 @@ public class BattleService {
     }
 
     private <T> T decode(String value,Class<T> type) {
-        try { return json.readValue(value,type); }
+        try {
+            T decoded=json.readValue(value,type);
+            if (decoded instanceof Battle battle) battle.migrate();
+            return decoded;
+        }
         catch (Exception e) { throw new IllegalStateException(e); }
     }
 
@@ -61,11 +65,7 @@ public class BattleService {
             b.life=old.path("hp").asInt(100);
             b.coins=old.path("gold").asInt(0);
             b.winStreak=old.path("streak").asInt(0);
-            b.potions=old.path("inventory").path("potion").asInt(0);
-            for (String type:List.of("light","strong"))
-                for(int i=0;i<old.path("inventory").path(type).asInt(0);i++)
-                    b.shields.put("legacy-"+type+"-"+i,"light".equals(type)?8:12);
-            for (var id:old.path("shields")) b.legacyPracticeShields.add(id.asText());
+            b.smallPotions=old.path("inventory").path("potion").asInt(0);
             b.rested.addAll(db.queryForList("select node_id from student_tower_node where run_id=? and room_type='rest' and status='cleared'",String.class,run));
             for (var room:routes.plan(plans.get(0)).nodes()) {
                 if (room.boundEliteId()==null) continue;
@@ -97,9 +97,9 @@ public class BattleService {
         entry.put("placement",b.placement);
         entry.put("correctCount",b.correctCount);
         entry.put("answeredCount",b.answers.size());
-        entry.put("coinsEarned",b.baseGold+b.rushGold+b.killGold);
+        entry.put("coinsEarned",b.baseGold+b.rushGold+b.killGold+b.bonusGold);
         entry.put("lifeDelta",b.life-b.lifeBefore);
-        entry.put("gold",Map.of("base",b.baseGold,"rush",b.rushGold,"kill",b.killGold));
+        entry.put("gold",Map.of("base",b.baseGold,"rush",b.rushGold,"kill",b.killGold,"bonus",b.bonusGold));
         entry.put("createdAt",date.toString());
         return entry;
     }
@@ -214,10 +214,10 @@ public class BattleService {
                     (org.springframework.jdbc.core.RowCallbackHandler) r->{
                         if ("cleared".equals(r.getString(2))) parents.remove(r.getString(1));
                     },run);
-            require(parents.isEmpty() || (supply && "use".equals(a.choice())));
+            require(parents.isEmpty() || (supply && Battle.usingPotion(a.choice())));
             String status=db.queryForObject("select status from student_tower_node where run_id=? and node_id=?",String.class,run,a.nodeId());
             if (supply) {
-                require("use".equals(a.choice()) || room.optional() && Set.of("available","locked").contains(status));
+                require(Battle.usingPotion(a.choice()) || room.optional() && Set.of("available","locked").contains(status));
                 b.supply(room,a.choice());
             } else if (op.equals("review")) {
                 require("cleared".equals(status) && Set.of("battle","elite").contains(room.roomType()));
@@ -264,9 +264,6 @@ public class BattleService {
                 } else {
                     b.begin(target,packs.select(student,course,plan,target,false,Set.of()),false);
                     b.placement=first;
-                    if (event && b.legacyPracticeShields.remove(target.nodeId())) {
-                        b.grantPracticeShield();
-                    }
                 }
             }
         } else {
@@ -344,17 +341,14 @@ public class BattleService {
     private void finishDrill(Battle b,int score) {
         b.drillScore=score;
         if (score==3) b.win(true);
-        if (score==2) b.grantPracticeShield();
+        if (score==2) b.grantPracticePotion();
     }
 
     private void turn(Battle b,Action a,String student,String course,TowerPlanner.Plan plan) {
         require(Objects.equals(a.packId(),b.packId) && Objects.equals(a.turnIndex(),b.answers.size()+1));
         var card=b.pack.get(b.answers.size());
         require(card.questionId().equals(a.questionId()) && a.studentAnswer()!=null);
-        if (a.shieldItemId()!=null) {
-            if (b.shieldUsed) throw new IllegalArgumentException("本场战斗已使用过护盾");
-            require(!b.review && "answering".equals(b.phase) && b.shields.containsKey(a.shieldItemId()));
-        }
+        require(a.shieldItemId()==null);
         List<String> choice=new ArrayList<>();
         if ("single".equals(card.type())) {
             require(a.studentAnswer().isTextual());
@@ -378,7 +372,7 @@ public class BattleService {
                     .map(TowerPlanner.Room::kpName).filter(Objects::nonNull).findFirst().orElse(card.kpId());
             b.masteryChanges.merge(point,scored.afterMastery()-scored.beforeMastery(),Integer::sum);
         }
-        b.answer(choice,a.shieldItemId(),correct);
+        b.answer(choice,correct);
     }
 
     private void settle(String run,Battle b,TowerPlanner.Plan plan) {

@@ -12,16 +12,11 @@
       <p role="status">{{ target==='boss'?'通过第一关并选好难度，第二关才会开放。点亮的地方就是前置关卡。':target==='first'?'找到了！选中关卡只会查看信息，点确认才会开战。':'不登塔也能看视频、做练习、交作业。' }}</p>
     </template>
     <template v-else-if="step===1">
-      <h3>试着挡住一次攻击</h3>
-      <p>你有 30 点体力。对手下次攻击造成 12 点伤害。选一张盾，看看会怎样。</p>
-      <div class="sample-path">
-        <button v-for="(power,label) of shields" :key="power" class="btn" :aria-pressed="defense===power" @click="defense=power">{{label}}</button>
-      </div>
-      <div class="forecast" role="status">答错后还剩 <b>{{18+defense}}</b> / 30 体力</div>
-      <p>一张强盾能挡几次攻击？</p>
-      <div class="sample-path"><button class="btn" @click="answer=1">A　一次</button><button class="btn" @click="answer=2">B　两次</button></div>
-      <p role="status" v-if="answer">{{answer===1?'答对了！命中对手，造成 10 点伤害。':`一张盾只能用一次。这次挡下 ${defense} 点伤害，剩下 ${18+defense} 点体力。`}}</p>
-      <small>选中的盾会随本题消耗，即使答对也一样。</small>
+      <h3>试试正式战斗</h3>
+      <p>本关 5 题，双方各 30 点血。每次答对打 10，答错扣 10。答对几题能击败对手？</p>
+      <div class="sample-path"><button class="btn" @click="answer=1">A　三题</button><button class="btn" @click="answer=2">B　两题</button></div>
+      <p role="status" v-if="answer">{{answer===1?'答对了！剩余题目进入追击。':'两题只能打掉 20 点，还差一次命中。'}}</p>
+      <small>追击答对一题加 5 生命和 5 金币。</small>
     </template>
     <template v-else>
       <h3>打完之后，去哪儿看？</h3>
@@ -30,7 +25,7 @@
     </template>
     <div class="spread">
       <button v-if="step" class="link" @click="step--">上一步</button>
-      <button class="primary" @click="step<2 ? step++ : emit('finish')">{{['试试护盾','看看战报','知道了'][step]}}</button>
+      <button class="primary" @click="step<2 ? step++ : emit('finish')">{{['试试战斗','看看战报','知道了'][step]}}</button>
     </div>
   </section>
 </template>
@@ -38,8 +33,7 @@
 import {ref} from 'vue'
 import Stamp from './Stamp.vue'
 const emit=defineEmits(['finish'])
-const step=ref(0), target=ref(''), defense=ref(0),answer=ref(0)
-const shields={'不用盾':0,'轻盾':8,'强盾':12}
+const step=ref(0), target=ref(''), answer=ref(0)
 </script>
 <style scoped>
 .walkthrough{display:grid;gap:14px;line-height:1.65}

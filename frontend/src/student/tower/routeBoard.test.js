@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { routeBoard } from './routeBoard'
-import { battleNumber, readRun } from './model'
+import { battleNumber, readRun, campGame } from './model'
 
 function journey(cleared=false) {
   const nodes = [
@@ -19,7 +19,8 @@ describe('登塔卷轴',()=>{
     const run=journey(), board=routeBoard(run)
     expect(battleNumber(run)).toBe(2)
     expect(board.markers.map(n=>n.level)).toEqual([1,undefined,2,3])
-    expect(board.markers.find(n=>n.nodeId==='prep').x).not.toBe(board.markers.find(n=>n.optional).x)
+    expect(board.markers.filter(n=>['a','b'].includes(n.nodeId)).map(n=>n.x)).toEqual([50,50])
+    expect(board.markers.filter(n=>['prep','shop'].includes(n.nodeId)).map(n=>n.x).sort()).toEqual([25,75])
     expect(board.edges.map(e=>[e.from,e.to])).toEqual([['a','shop'],['a','prep'],['prep','b']])
     expect(readRun(run,'1',{nodeId:'e'}).selected.nodeId).toBe('prep')
   })
@@ -29,5 +30,12 @@ describe('登塔卷轴',()=>{
     expect(board.resolve('prep')).toBe('e')
     expect(battleNumber(run)).toBe(3)
     expect(board.markers.find(n=>n.level===2).status).toBe('cleared')
+  })
+})
+
+it('旧背包映射到小药，新背包按两种药合计容量',()=>{
+  expect(campGame({battle:{potions:2}}).inventory).toEqual({small_potion:2,large_potion:0})
+  expect(campGame({battle:{smallPotions:1,largePotions:2}})).toMatchObject({
+    inventory:{small_potion:1,large_potion:2},potionCount:3,maxPotions:3
   })
 })

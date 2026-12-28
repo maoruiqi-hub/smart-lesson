@@ -111,7 +111,7 @@ final class TowerJourney {
                 .thenComparing(q->random!=null && used.contains(q.id())));
         var ids=pool.stream().limit(size).map(QuestionRef::id).toList();
         packs.put(node,ids);
-        int hp=boss?(54*ids.size()+7)/8:ids.size()*(type.equals("elite")?7:6);
+        int hp=Battle.enemyHealth(ids.size());
         var room=new Room(node,point.id(),point.name(),type,row,1,requires,false,null,reason,point.mastery(),ids.size(),hp);
         rooms.add(room);
         return room;

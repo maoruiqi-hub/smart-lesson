@@ -35,7 +35,7 @@
         <p v-if="run && active">已完成 {{run.nodes.filter(n=>n.status==='cleared').length}} / {{run.nodes.length}} 处。旧局保留关卡进度，未提交的答案无法恢复。</p>
         <p v-else-if="run">重新开局会恢复 100 点生命，重置金币和道具。你的学习记录与历次战报都会保留。</p>
         <p v-else>每局有 100 点生命。沿着塔图向上挑战，途中可以随时回营地。只有确认开局才会保存进度。</p>
-        <p v-if="preview?.adaptive && preview.battles">首关是「{{preview.first}}」，所有人题目相同，答错不扣体力。答完后选择简单、中等或困难，途中可在塔图切换。</p>
+        <p v-if="preview?.adaptive && preview.battles">首关是「{{preview.first}}」，所有人题目相同。<strong class="trial-note">首关新手保护：本关答错不扣血，答完后选择后续难度</strong></p>
         <p v-else-if="preview?.battles">从「{{preview.first || '第一关'}}」出发，本章共 {{preview.battles}} 场挑战，最后一场由守关骑士把守。</p>
         <p v-else-if="preview">{{preview.warnings.length?'这门课暂时没有可用的练习，先去看看课程资料吧。':'当前没有待挑战的关卡。知识图谱中已开放的内容可以随时复习。'}}</p>
         <button v-if="active && run.nodes.length" class="btn" @click="legacy=true">打开旧局地图</button>
@@ -44,16 +44,18 @@
         <button v-if="!run?.pendingRewards?.length && preview?.battles!==0" class="primary" :disabled="busy" @click="startOrConfirm">{{active?'归档旧局并开始登塔':'确认登塔'}}</button>
         <button v-if="preview?.battles===0" class="btn" @click="go('resources')">查看课程资料</button>
         <p v-if="notice" role="alert">{{notice}}</p>
-        <div class="spread"><button class="link" @click="go('graph')">知识图谱</button><button class="link" @click="showHistory()">历次战报</button></div>
+        <div class="spread"><button class="link" @click="showHistory()">历次战报</button></div>
       </div>
-      <BattleRoom v-else-if="immersive" :run="run" :node="node" :feed="feed" :choosing="page==='event'" :busy="busy" :modal="panel" :notice="notice"
+      <BattleRoom v-else-if="immersive" :run="run" :node="node" :feed="feed" :choosing="page==='event'" :busy="busy" :modal="quickId ? 'knowledge' : panel"  :notice="notice"
         @back="backMap" @pause="panel='pause'" @help="panel='help'" @path="path" @turn="turn" @next="next" @repair="send('repair')"/>
-      <div v-else-if="page==='shop' || page==='rest'" class="glass quest-panel supply-panel">
-        <div class="spread"><h1>{{page==='shop'?'旅人书店':'林间篝火'}}</h1><button class="link" @click="backMap">返回塔图</button></div>
-        <template v-if="page==='shop'">
-          <p>你有 <b>{{game.gold}}</b> 金币。背包上限：护盾 {{game.shieldCount}} / {{game.maxShields}} 张，恢复药 {{game.inventory.potion}} / {{game.maxPotions}} 瓶。</p>
+      <RouteMap v-else-if="node" ref="mapView" @difficulty="panel='difficulty'" :run="run" :node="node" :busy="busy"
+        @select="selectNode" @open="openRoom" @history="showHistory()" @learn="learn()">
+        <template #supply>
+          <p v-if="notice" role="status">{{notice}}</p>
+        <template v-if="node.roomType==='shop'">
+          <p>你有 <b>{{game.gold}}</b> 金币。背包上限：恢复药 {{game.potionCount}} / {{game.maxPotions}} 瓶。</p>
           <button v-for="p in products" :key="p.id" class="entry" :disabled="busy || game.gold < p.price || isProductFull(p)" @click="buyItem(p)">
-            <span><b>{{items[p.id]}}</b><small>{{p.power?`抵挡 ${p.power} 点伤害（每场限用 1 盾）`:'恢复 20 生命'}}　已有 {{game.inventory[p.id==='weak'?'light':p.id]||0}}</small></span>
+            <span><b>{{items[p.id]}}（+{{p.power}} 生命，{{p.price}} 金）</b><small>已有 {{game.inventory[p.id] || 0}} 瓶</small></span>
             <span>{{isProductFull(p) ? '背包已满' : game.gold < p.price ? '还差 '+(p.price-game.gold)+' 金' : p.price+' 金 · 购买'}}</span>
           </button>
         </template>
@@ -62,7 +64,7 @@
           <button class="primary" :disabled="busy || game.hp===100 || rested" @click="send('actions',{choice:'rest'})">{{rested?'已休息':game.hp===100?'生命已满':`坐下休息　生命 +${Math.min(20,100-game.hp)}`}}</button>
           <div v-if="reviewableNodes.length" class="review-list">
             <h3>独立复习已通关关卡</h3>
-            <small>不扣生命、不耗护盾、不重复发金币，完成后同步更新知识点掌握度。</small>
+            <small>不扣生命、不重复发金币，完成后同步更新知识点掌握度。</small>
             <button v-for="r in reviewableNodes" :key="r.nodeId" class="entry" :disabled="busy" @click="send('review', { nodeId: r.nodeId })">
               <span><b>{{r.kpName}}</b><small>{{r.roomType==='elite'?'精英复习':'普通复习'}} · {{r.total}} 题</small></span>
               <span>开始复习　›</span>
@@ -70,11 +72,11 @@
           </div>
           <button class="btn" @click="learn()">查看当前知识点资料</button>
         </template>
-      </div>
-      <RouteMap v-else-if="node" @difficulty="panel='difficulty'" :run="run" :node="node" :busy="busy" @select="selectNode" @open="openRoom" @history="showHistory()" @learn="learn()" />
+        </template>
+      </RouteMap>
       <div v-else class="glass quest-panel"><p>本课还没有开放关卡。</p></div>
     </div>
-    <CampDialog v-if="panel" :key="panel" :kind="panel" :title="titles[panel]" :game="game" :ended="!active" :busy="busy" @close="closeDialog" @shop="locateShop" @potion="send('actions',{choice:'use'})">
+    <CampDialog v-if="panel" :key="panel" :kind="panel" :title="titles[panel]" :game="game" :ended="!active" :busy="busy" @close="closeDialog" @shop="locateShop" @potion="send('actions',{choice:$event})">
       <DifficultyPicker v-if="panel==='difficulty'" :journey="run.journey" :cleared="progress.cleared" :busy="busy" @choose="choice=>send('difficulty',{choice},needsGoal)"/>
       <template v-else-if="panel==='pause'">
         <p>已保存到当前题。查资料或回营地后，仍可从这里继续。</p>
@@ -88,6 +90,7 @@
         <button class="link" :disabled="busy" @click="closeDialog">取消</button>
       </template>
     </CampDialog>
+    <KnowledgeQuickModal v-if="quickId" :course="course" :kp-id="quickId" @close="quickId=''" />
   </div>
 </template>
 <script setup>
@@ -102,6 +105,7 @@ import CampDialog from '../camp/CampDialog.vue'
 import BattleRoom from './BattleRoom.vue'
 import BattleReport from './BattleReport.vue'
 import StageActions from './StageActions.vue'
+import KnowledgeQuickModal from './KnowledgeQuickModal.vue'
 import RouteMap from './RouteMap.vue'
 import DifficultyPicker from './DifficultyPicker.vue'
 import { latestRun,startRoute,getTowerNodeOptions,chooseTowerNodeOption,battleAction,newActionId,battleHistory,previewRoute,archiveLegacy } from './api'
@@ -116,30 +120,29 @@ onBeforeUnmount(()=>{disposed=true})
 const active=computed(()=>run.value?.status==='active'),b=computed(()=>run.value?.battle),game=computed(()=>campGame(run.value))
 const progress=computed(()=>battleProgress(run.value?.nodes||[]))
 const immersive=computed(()=>!loading.value&&!error.value&&(page.value==='battle'||page.value==='event'))
-const scene=computed(()=>page.value), art=computed(()=>immersive.value ? node.value?.roomType==='boss'?'boss':'arena' : page.value==='shop'?'shop':'room')
+const scene=computed(()=>page.value), art=computed(()=>immersive.value ? node.value?.roomType==='boss'?'boss':'arena' : 'room')
 const node=computed(()=>run.value?.nodes.find(n=>n.nodeId===(page.value==='battle'?b.value?.nodeId:selected.value)) || run.value?.selected)
 const reportId=computed(()=>route.query.reportId||b.value?.evaluationId)
 const reportRun=computed(()=>({runId:route.query.reportId?route.query.runId||run.value?.runId:run.value?.runId,courseCode:course}))
 const currentReport=computed(()=>b.value?.phase==='settled' && b.value.evaluationId===reportId.value && reportRun.value.runId===run.value.runId)
 const finish=computed(()=>settlementActions(run.value))
 const needsGoal=computed(()=>currentReport.value && finish.value?.action==='difficulty')
-const mapContext=computed(()=>({courseId:course,runId:run.value?.runId,nodeId:node.value?.nodeId,from:'map'}))
+const quickId=ref(''), mapView=ref()
 const rested=computed(()=>b.value?.rested?.includes(node.value?.nodeId)),products=computed(()=>b.value?.products||[])
 const reviewableNodes=computed(()=>(run.value?.nodes||[]).filter(n=>n.status==='cleared' && ['battle','elite'].includes(n.roomType)))
-const isProductFull=p=>p.power ? game.value.shieldCount >= game.value.maxShields : game.value.inventory.potion >= game.value.maxPotions
+const isProductFull=()=>game.value.potionCount >= game.value.maxPotions
 const titles={difficulty:'选择登塔难度',legacy:'归档旧局',restart:'开启新局',bag:'角色与背包',help:'玩法手册',pause:'已暂停',direct:'直接迎战',prepare:'先练三题',abandon:'确认撤退'}
 const confirmText=computed(()=>({
   legacy:'确认后旧局将归档。学习记录会保留，若新路线无法开启，旧局保持原样。',
   restart:'新局会重置金币、道具与生命，保留你的学习记录和战报。',
   direct:'本关将不再提供备战练习。通过精英战多得 10 金币，失败扣 25 生命但可继续直攻重试。',
-  prepare:'三题全对直接过关，答对两题获得一张可带入后续战斗的通用强盾（满 4 盾自动升级轻盾或折算 +10 金）。确认后不能改为直攻。',
+  prepare:'三题全对跳关并得 15 金，答对两题获小恢复药（满 3 瓶折算 15 金）。确认后不能改为直攻。',
   abandon:b.value?.review?'结束本次复习，不扣生命。':'撤退会失去 25 点生命并中断连胜。只想暂时离开，可以选择回营地。',
 }[panel.value]))
 const go=key=>router.push(destination(key,{courseId:course,from:'map'})),home=()=>go('home')
 const reportContext=r=>({courseId:course,from:'report',reportId:r.evaluationId,runId:r.runId,nodeId:r.nodeId})
-function learn(kpId=node.value.kpId,report){
-  const ctx=report?reportContext(report):mapContext.value
-  router.push({name:'KnowledgePointDetail',params:{knowledgePointId:kpId},query:{...ctx,kpId}})
+function learn(kpId=node.value?.kpId){
+  if(kpId) quickId.value=String(kpId)
 }
 function openAchievements(){
   router.push(destination('achievements',{courseId:course,from:'report',runId:reportRun.value.runId,reportId:reportId.value}))
@@ -153,7 +156,7 @@ function showHistory(index=Number(route.query.page)||1){router.push({name:'Tower
 function exitHistory(){if(['profile','progress'].includes(route.query.from))go(route.query.from);else backMap()}
 function showReport(r){router.push({name:'TowerMap',query:{...reportContext(r),from:route.query.from,page:history.value.page}})}
 function buyItem(p){if(!isProductFull(p))send('actions',{choice:p.id})}
-function locateShop(id){closeDialog();backMap();selectNode(id)}
+function locateShop(id){closeDialog();backMap();nextTick(()=>mapView.value?.inspect(id))}
 function selectNode(id){selected.value=id;notice.value=''}
 function backMap(){
   if(route.query.reportId || route.query.view)return router.replace(destination('map',{courseId:course}))
@@ -163,7 +166,7 @@ function openRoom(){
   const n=node.value
   notice.value=''
   if(n.roomType==='event' && b.value.strategies?.[n.nodeId])return send('event',{choice:b.value.strategies[n.nodeId]})
-  if(n.optional || n.roomType==='event')page.value=n.roomType
+  if(n.roomType==='event')page.value=n.roomType
   else send(n.status==='cleared'?'review':'enter')
 }
 function path(key){if(key==='learn')learn();else {notice.value='';panel.value=key}}
@@ -295,7 +298,9 @@ function send(op,extra={},advance=false){return perform(async()=>{
   panel.value=''
   if(op==='actions'){
     run.value.battle=reply
-    ElMessage.success(extra.choice==='use'||extra.choice==='rest'?`生命 +${reply.life-prior.life}`:`已放入背包 · ${items[extra.choice]}`);return
+    notice.value=extra.choice.startsWith('use')||extra.choice==='rest'?`生命 +${reply.life-prior.life}`:`已放入背包 · ${items[extra.choice]}`
+    if(extra.choice.startsWith('use'))ElMessage.success(notice.value)
+    return
   }
   if(['dismiss','difficulty'].includes(op) && (route.query.reportId || route.query.nodeId || route.query.kpId || route.query.view)){return router.replace(destination('map',{courseId:course}))}
   if(reply.phase==='map'||reply.phase==='settled'){
@@ -319,4 +324,7 @@ onMounted(load)
 .legacy-back{width:100%;padding:12px;cursor:pointer;color:#ead6ac;background:#182324;border:0}
 .review-list{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid rgba(235,198,126,.28)}
 .review-list h3{margin:0;font-size:15px;color:#f8dfa5}
+</style>
+<style scoped>
+.trial-note {display:block;margin-top:12px;padding:12px;color:#ffe999;background:#613813;border:1px solid #d0974a;border-radius:8px}
 </style>

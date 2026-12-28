@@ -16,7 +16,7 @@ class TowerPlannerTest {
         var elite = plan.nodes().stream().filter(n->n.roomType().equals("elite")).findFirst().orElseThrow();
         var event = plan.nodes().stream().filter(n->n.roomType().equals("event")).findFirst().orElseThrow();
         assertThat(event.boundEliteId()).isEqualTo(elite.nodeId());
-        assertThat(elite.enemyHp()).isEqualTo(28);
+        assertThat(elite.enemyHp()).isEqualTo(30);
         var merge = plan.nodes().stream().filter(n->n.kpId().equals("d") && n.roomType().equals("battle")).findFirst().orElseThrow();
         assertThat(merge.requires()).hasSize(2).contains(elite.nodeId());
         assertThat(plan.nodes().stream().filter(n->n.optional())).allMatch(n->!merge.requires().contains(n.nodeId()));
@@ -40,7 +40,7 @@ class TowerPlannerTest {
         assertThat(plan.warnings()).hasSize(1);
         assertThat(plan.nodes().stream().filter(n->n.roomType().equals("battle"))).hasSize(8);
         assertThat(plan.nodes().get(1).requires()).containsExactly(plan.nodes().get(0).nodeId());
-        assertThat(plan.nodes().get(1).enemyHp()).isEqualTo(6);
+        assertThat(plan.nodes().get(1).enemyHp()).isEqualTo(10);
         assertThat(plan.nodes().get(plan.nodes().size()-1).roomType()).isEqualTo("boss");
     }
 
