@@ -53,9 +53,26 @@ export const normalizeTrend = raw => {
       maxScore,
       scorePct: clampPct(pct),
       gradedAt: item?.gradedAt || '',
-      feedback: item?.feedback || ''
+      feedback: item?.feedback || '',
+      kpIds: Array.isArray(item?.kpIds) ? item.kpIds.map(String) : []
     }
   })
+}
+
+export const buildRecentLossPoint = raw => {
+  const points = normalizeTrend(raw).filter(point => point.scorePct !== null)
+  if (!points.length) return null
+  const gradedTime = point => {
+    const time = Date.parse(point.gradedAt)
+    return Number.isNaN(time) ? -Infinity : time
+  }
+  return [...points].sort((a, b) => {
+    const timeA = gradedTime(a)
+    const timeB = gradedTime(b)
+    if (timeA !== timeB) return timeB - timeA
+    if (a.scorePct !== b.scorePct) return a.scorePct - b.scorePct
+    return a.taskNo.localeCompare(b.taskNo)
+  })[0]
 }
 
 export const buildTrendSeries = raw => {
@@ -168,13 +185,84 @@ export const recentChangeText = change => {
 }
 
 export const sourceLabel = (source, modelStatus) => {
-  if (source === 'llm') return 'AI 分析'
-  if (source === 'fallback') return '规则回退（非 AI）'
+  if (source === 'llm') return 'AI 分析（已校验）'
+  if (source === 'fallback') return '模型失败 · 规则兜底'
   if (source === 'rule') {
     if (modelStatus === 'pending') return '规则建议（AI 生成中）'
     return '规则建议'
   }
   return '规则建议'
+}
+
+export const describeEvidence = (id, context = {}) => {
+  const raw = id === null || id === undefined ? '' : String(id).trim()
+  if (!raw) return ''
+  const focus = context?.focus || {}
+  const steps = Array.isArray(focus.steps) ? focus.steps : []
+  const kpDescription = kpId => `知识点 ${focus.kpName || kpId} 的掌握度记录`
+  const resourceDescription = resourceId => {
+    const step = steps.find(item => String(item?.id ?? '') === String(resourceId) && item?.title)
+    return step ? `学习资源 · ${step.title}` : '学习资源'
+  }
+
+  if (raw.startsWith('grade:kp:')) {
+    const kpId = raw.slice('grade:kp:'.length)
+    return `知识点 ${focus.kpName || kpId} 的成绩评估记录`
+  }
+  if (raw.startsWith('grade:')) {
+    const submissionId = raw.slice('grade:'.length)
+    const point = normalizeTrend(context?.trend).find(item =>
+      submissionId !== ''
+      && item.submissionId !== null
+      && item.submissionId !== undefined
+      && String(item.submissionId) === submissionId
+    )
+    if (!point) return `成绩记录（提交 ${submissionId}）`
+    const parts = []
+    if (point.score !== null && point.maxScore !== null) parts.push(`${point.score}/${point.maxScore}`)
+    parts.push(point.scorePct === null ? '得分率未知' : `得分率 ${point.scorePct}%`)
+    return `成绩 · ${point.taskName}（${parts.join('，')}）`
+  }
+  if (raw.startsWith('task:')) {
+    const taskNo = raw.slice('task:'.length)
+    const urgent = (Array.isArray(context?.urgentTasks) ? context.urgentTasks : [])
+      .find(task => String(task?.taskNo ?? '') === taskNo)
+    if (urgent) return `待交任务 · ${urgent.taskName || `任务 ${taskNo}`}`
+    const step = steps.find(item =>
+      String(item?.taskNo ?? '') === taskNo && String(item?.title ?? '').trim() !== ''
+    )
+    if (step) return `任务 · ${step.title}`
+    return `关联任务 ${taskNo}`
+  }
+  if (raw.startsWith('video:')) {
+    const rest = raw.slice('video:'.length)
+    let resourceId = rest
+    let startSec = ''
+    const idx = rest.lastIndexOf(':')
+    if (idx > 0) {
+      const suffix = rest.slice(idx + 1)
+      if (/^\d+(\.\d+)?$/.test(suffix)) {
+        resourceId = rest.slice(0, idx)
+        startSec = suffix
+      }
+    }
+    const step = steps.find(item => item?.type === 'resource' && String(item?.id ?? '') === resourceId)
+    const title = step?.title || '学习视频'
+    return startSec ? `${title} · ${startSec} 秒处` : title
+  }
+  if (raw.startsWith('mastery:')) {
+    return kpDescription(raw.slice('mastery:'.length))
+  }
+  if (raw.startsWith('resource:')) {
+    return resourceDescription(raw.slice('resource:'.length))
+  }
+  if (raw.startsWith('doc:')) {
+    return resourceDescription(raw.slice('doc:'.length))
+  }
+  if (raw.startsWith('upload:')) {
+    return resourceDescription(raw.slice('upload:'.length))
+  }
+  return '学习依据'
 }
 
 export const isAiLabeled = focus => Boolean(focus && focus.source === 'llm')

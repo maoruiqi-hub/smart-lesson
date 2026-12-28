@@ -51,6 +51,13 @@
               </div>
             </div>
             <p class="role-note">仅用于角色养成，不参与课程能力雷达计算。</p>
+            <el-button
+              class="role-profile-entry"
+              size="small"
+              plain
+              data-testid="profile-entry"
+              @click="openProfileTab"
+            >查看角色资料 →</el-button>
           </div>
         </div>
       </header>
@@ -67,31 +74,36 @@
       <el-tabs v-model="activeTab" class="guide-tabs" @tab-change="syncTabToRoute">
         <el-tab-pane label="学习首页" name="home">
           <div v-if="activeTab === 'home'" class="tab-content">
-            <div v-if="home" class="home-grid">
-              <div class="area-focus">
-                <GuideFocusCard
-                  :focus="home.focus"
-                  :context="navigationContext"
-                  :refreshing="refreshing"
-                  :refresh-timed-out="refreshTimedOut"
-                  @navigate="navigate"
-                  @feedback="handleFeedback"
-                  @refresh="handleRefresh"
-                />
-              </div>
-              <div class="area-urgent">
-                <UrgentTasks :tasks="home.urgentTasks" :context="navigationContext" @navigate="navigate" />
-              </div>
-              <div class="area-metrics">
-                <HomeMetrics
-                  :progress="home.progress"
-                  :task-counts="home.taskCounts"
-                  :trend="home.trend"
-                  :recent-change="home.recentChange"
-                />
-              </div>
-              <div class="area-trend">
-                <ScoreTrend :trend="home.trend" />
+            <div v-if="home" class="home-board">
+              <div class="home-grid">
+                <div class="area-metrics">
+                  <HomeMetrics
+                    :progress="home.progress"
+                    :task-counts="home.taskCounts"
+                    :trend="home.trend"
+                    :recent-change="home.recentChange"
+                    @navigate="handleMetricNavigate"
+                  />
+                </div>
+                <div class="area-trend">
+                  <ScoreTrend :trend="home.trend" @select-task="openGradesForTask" />
+                </div>
+                <div class="area-focus">
+                  <GuideFocusCard
+                    :focus="home.focus"
+                    :trend="home.trend"
+                    :urgent-tasks="home.urgentTasks"
+                    :context="navigationContext"
+                    :refreshing="refreshing"
+                    :refresh-timed-out="refreshTimedOut"
+                    @navigate="navigate"
+                    @feedback="handleFeedback"
+                    @refresh="handleRefresh"
+                  />
+                </div>
+                <div class="area-urgent">
+                  <UrgentTasks :tasks="home.urgentTasks" :context="navigationContext" @navigate="navigate" />
+                </div>
               </div>
             </div>
             <div v-else-if="!loading" class="empty-state">
@@ -99,14 +111,17 @@
               <el-button size="small" @click="loadHome">重新加载</el-button>
             </div>
 
-            <section v-if="activeTab === 'home' && home" class="home-ability">
+            <section v-if="activeTab === 'home'" class="home-ability">
               <div class="section-heading">
-                <h2>课程能力雷达</h2>
-                <span>次屏：课程能力、支撑知识点与成绩反馈</span>
+                <div>
+                  <p class="kicker">ABILITY MAP</p>
+                  <h2>课程能力雷达</h2>
+                </div>
+                <span class="panel-caption">当前课程 · {{ courseName }} · 次屏：课程能力、支撑知识点与成绩反馈</span>
               </div>
-              <StudentAbilityMapPanel :student-no="studentNo" :course-code="courseId" />
-              <el-collapse v-if="feedbackPoints.length" class="home-feedback">
-                <el-collapse-item title="展开最近成绩反馈" name="home-feedback">
+              <StudentAbilityMapPanel :student-no="studentNo" :course-code="courseId" theme="game" />
+              <ElCollapse v-if="feedbackPoints.length" class="home-feedback">
+                <ElCollapseItem title="展开最近成绩反馈" name="home-feedback">
                   <article v-for="point in feedbackPoints" :key="`home-fb-${point.taskNo}`" class="feedback-row">
                     <div>
                       <strong>{{ point.taskName || `任务 ${point.taskNo}` }}</strong>
@@ -114,8 +129,8 @@
                     </div>
                     <el-button size="small" plain @click="openGradesForTask(point.taskNo)">查看成绩详情</el-button>
                   </article>
-                </el-collapse-item>
-              </el-collapse>
+                </ElCollapseItem>
+              </ElCollapse>
             </section>
 
             <footer v-if="home" class="source-footer">
@@ -145,8 +160,13 @@
 
         <el-tab-pane label="能力雷达" name="ability">
           <div v-if="activeTab === 'ability'" class="tab-content ability-tab">
-            <StudentAbilityMapPanel :student-no="studentNo" :course-code="courseId" />
-            <GuideProfileSummary :student-no="studentNo" :course-code="courseId" />
+            <StudentAbilityMapPanel :student-no="studentNo" :course-code="courseId" theme="game" />
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="角色资料" name="profile">
+          <div v-if="activeTab === 'profile'" class="tab-content">
+            <CharacterProfile :student-no="studentNo" :course-code="courseId" />
           </div>
         </el-tab-pane>
 
@@ -170,6 +190,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElCollapse, ElCollapseItem } from 'element-plus'
 import { getCourseList } from '../api'
 import { getProfileSummary } from '../api/profile'
 import { getCurrentUser, getCourseId, getStudentId } from '../utils/authContext'
@@ -177,20 +198,26 @@ import { gameBackgrounds } from '../data/gameAssetManifest'
 import StudentAbilityMapPanel from '../components/StudentAbilityMapPanel.vue'
 import { useGuideData } from '../student/guide/useGuideData'
 import { formatSourceStatus, normalizeTrend } from '../student/guide/model'
+import { knowledgeGraphLocation, taskListLocation } from '../student/guide/destinations'
 import GuideFocusCard from '../student/guide/components/GuideFocusCard.vue'
 import UrgentTasks from '../student/guide/components/UrgentTasks.vue'
 import HomeMetrics from '../student/guide/components/HomeMetrics.vue'
 import ScoreTrend from '../student/guide/components/ScoreTrend.vue'
 import GuideGrades from '../student/guide/components/GuideGrades.vue'
 import GuideProgress from '../student/guide/components/GuideProgress.vue'
-import GuideProfileSummary from '../student/guide/components/GuideProfileSummary.vue'
+import CharacterProfile from '../student/guide/components/CharacterProfile.vue'
 
-const VALID_TABS = ['home', 'grades', 'ability', 'progress']
+const VALID_TABS = ['home', 'grades', 'ability', 'progress', 'profile']
 const route = useRoute()
 const router = useRouter()
-const user = getCurrentUser()
-const studentNo = computed(() => getStudentId(user))
-const courseId = computed(() => getCourseId(route))
+const user = ref(getCurrentUser())
+const storageVersion = ref(0)
+const studentNo = computed(() => getStudentId(user.value))
+// 显式路由参数优先；无路由参数时回退 localStorage，storage 事件递增版本以刷新缓存值
+const courseId = computed(() => {
+  storageVersion.value
+  return getCourseId(route)
+})
 const courseName = computed(() => {
   const found = courseOptions.value.find(c => c.courseCode === String(courseId.value))
   return found?.courseName || route.query.courseName || localStorage.getItem('courseName') || ''
@@ -209,6 +236,7 @@ const {
   loadHome,
   refresh,
   sendFeedback,
+  reset,
   dispose
 } = useGuideData(studentNo, courseId)
 
@@ -319,7 +347,7 @@ const handleCourseChange = value => {
 }
 
 const continueExpedition = () => {
-  const query = { courseId: String(courseId.value), from: 'guide' }
+  const query = { courseId: String(courseId.value), from: 'home' }
   if (runActive.value) {
     query.runId = String(latestRun.value.runId)
     query.nodeId = String(latestRun.value.currentNodeId)
@@ -343,9 +371,39 @@ const handleRefresh = async actionId => {
   await refresh(actionId)
 }
 
+const handleMetricNavigate = payload => {
+  if (!payload) return
+  if (payload.kind === 'knowledge') {
+    const loc = knowledgeGraphLocation(courseId.value, { status: payload.status, from: 'home' })
+    if (loc) router.push(loc)
+    return
+  }
+  if (payload.kind === 'tasks') {
+    const loc = taskListLocation(courseId.value, { state: payload.state, from: 'home' })
+    if (loc) router.push(loc)
+    return
+  }
+  if (payload.kind === 'grades') {
+    openGradesForTask('')
+  }
+}
+
 const openGradesForTask = taskNoValue => {
   activeTab.value = 'grades'
-  router.replace({ path: route.path, query: { ...route.query, tab: 'grades', taskNo: String(taskNoValue || '') } })
+  const query = { ...route.query, tab: 'grades' }
+  if (taskNoValue) {
+    query.taskNo = String(taskNoValue)
+  } else {
+    delete query.taskNo
+  }
+  router.replace({ path: route.path, query })
+}
+
+const openProfileTab = () => {
+  activeTab.value = 'profile'
+  const query = { ...route.query, tab: 'profile' }
+  delete query.taskNo
+  router.replace({ path: route.path, query })
 }
 
 const syncTabToRoute = name => {
@@ -364,21 +422,40 @@ watch(() => route.query.tab, value => {
   if (next !== activeTab.value) activeTab.value = next
 })
 
-watch(courseId, () => {
+let lastContextKey = ''
+
+const handleContextChange = () => {
+  const key = `${studentNo.value || ''}|${courseId.value || ''}`
+  if (key === lastContextKey) return
+  lastContextKey = key
+  // 切课/切账号：先同步清空旧上下文（首页、最近局、刷新状态、角色属性），再按新上下文加载
+  reset()
+  profileSeq++
+  profile.value = null
+  profileError.value = ''
   if (!studentNo.value || !courseId.value) return
   loadHome()
   loadProfile()
   if (!courseOptions.value.some(c => c.courseCode === String(courseId.value))) loadCourses()
-})
+}
+
+watch([studentNo, courseId], handleContextChange)
+
+// 其他标签页切换账号后，storage 事件会更新登录身份并触发上下文清空
+const handleStorageChange = () => {
+  const next = getCurrentUser()
+  user.value = next || null
+  storageVersion.value++
+}
 
 onMounted(() => {
+  window.addEventListener('storage', handleStorageChange)
   if (!studentNo.value || !courseId.value) return
-  loadCourses()
-  loadHome()
-  loadProfile()
+  handleContextChange()
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('storage', handleStorageChange)
   dispose()
 })
 </script>
@@ -398,7 +475,7 @@ h1 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: clamp(32
 .course-select { width: 150px; }
 .run-error { flex-basis: 100%; text-align: right; color: #e6b28a; font-size: 12px; }
 .expedition-button { font-weight: 700; }
-.role-card { width: 100%; padding: 11px 13px; border: 1px solid rgba(232, 184, 91, .3); border-radius: 8px; background: rgba(41, 24, 17, .82); }
+.role-card { width: 100%; padding: 11px 13px; border: 1px solid rgba(232, 184, 91, .3); border-radius: 8px; background: linear-gradient(145deg, rgba(55, 29, 21, .78), rgba(16, 12, 13, .86)); box-shadow: inset 0 1px 0 rgba(255, 218, 133, .06); }
 .role-head { display: flex; justify-content: space-between; align-items: center; color: #f5dfb8; font-size: 12px; }
 .role-head b { color: #ffda85; font-family: Georgia, serif; font-size: 17px; }
 .role-attrs { display: grid; gap: 6px; margin-top: 8px; }
@@ -407,19 +484,26 @@ h1 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: clamp(32
 .role-attrs em { display: block; height: 100%; border-radius: inherit; }
 .role-attrs b { color: #ffda85; text-align: right; }
 .role-note { margin: 8px 0 0; color: #bda883; font-size: 11px; line-height: 1.5; }
+.role-profile-entry { width: 100%; margin-top: 8px; border-color: rgba(232, 184, 91, .36); color: #ffda85; background: rgba(232, 184, 91, .08); }
 .block-alert { margin-top: 14px; }
 .guide-tabs { margin-top: 12px; }
 .tab-content { padding-top: 4px; }
-.home-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); grid-template-areas: "focus urgent" "metrics urgent" "trend urgent"; gap: 16px; align-items: start; }
-.area-focus { grid-area: focus; }
-.area-urgent { grid-area: urgent; }
-.area-metrics { grid-area: metrics; }
-.area-trend { grid-area: trend; }
+.home-board { border: 1px solid rgba(232, 184, 91, .28); border-radius: 10px; background: linear-gradient(145deg, rgba(55, 29, 21, .92), rgba(9, 11, 15, .94)); box-shadow: 0 16px 38px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 218, 133, .08); overflow: hidden; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); grid-template-areas: "metrics focus" "trend urgent"; gap: 0; align-items: stretch; }
+.area-metrics { grid-area: metrics; padding: 18px 20px 14px; border-bottom: 1px solid rgba(232, 184, 91, .16); }
+.area-trend { grid-area: trend; padding: 16px 20px 18px; }
+.area-focus { grid-area: focus; padding: 18px 20px 16px; border-left: 1px solid rgba(232, 184, 91, .16); border-bottom: 1px solid rgba(232, 184, 91, .16); }
+.area-urgent { grid-area: urgent; padding: 16px 20px 18px; border-left: 1px solid rgba(232, 184, 91, .16); }
+.home-board :deep(.home-metrics),
+.home-board :deep(.score-trend),
+.home-board :deep(.guide-focus),
+.home-board :deep(.urgent-tasks) { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .empty-state { display: grid; justify-items: center; gap: 10px; padding: 36px 16px; color: #d6c19d; }
-.home-ability { margin-top: 22px; padding: 18px 20px; border: 1px solid rgba(232, 184, 91, .26); border-radius: 10px; background: rgba(18, 13, 13, .72); }
-.section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
-.section-heading h2 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: 24px; }
-.section-heading span { color: #cdb58e; font-size: 12px; }
+.home-ability { margin-top: 22px; padding: 18px 20px; border: 1px solid rgba(232, 184, 91, .28); border-radius: 10px; background: linear-gradient(145deg, rgba(55, 29, 21, .92), rgba(9, 11, 15, .94)); box-shadow: 0 16px 38px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 218, 133, .08); overflow: hidden; }
+.section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid rgba(232, 184, 91, .16); }
+.section-heading .kicker { margin: 0 0 4px; color: #dfa54f; font-size: 11px; font-weight: 800; letter-spacing: .16em; }
+.section-heading h2 { margin: 0; color: #ffda85; font-family: Georgia, serif; font-size: 24px; }
+.section-heading .panel-caption { color: #cdb58e; font-size: 12px; }
 .home-feedback { margin-top: 14px; }
 .feedback-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; color: #f5dfb8; }
 .feedback-row p { margin: 4px 0 0; color: #d6c19d; line-height: 1.6; font-size: 13px; }
@@ -440,10 +524,12 @@ h1 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: clamp(32
   .run-error { text-align: left; }
   /* 手机阅读顺序：下一步建议 → 最近到期 → 指标 → 曲线 → 能力 */
   .home-grid { display: flex; flex-direction: column; }
-  .area-focus { order: 1; }
-  .area-urgent { order: 2; }
-  .area-metrics { order: 3; }
-  .area-trend { order: 4; }
+  .area-focus { order: 1; padding: 16px 16px 14px; border-left: 0; border-bottom: 1px solid rgba(232, 184, 91, .16); }
+  .area-urgent { order: 2; padding: 14px 16px 16px; border-left: 0; border-bottom: 1px solid rgba(232, 184, 91, .16); }
+  .area-metrics { order: 3; padding: 16px 16px 12px; }
+  .area-trend { order: 4; padding: 14px 16px 16px; }
+  .section-heading { flex-wrap: wrap; }
+  .role-card { width: 100%; }
   .feedback-row { flex-direction: column; align-items: flex-start; }
 }
 </style>

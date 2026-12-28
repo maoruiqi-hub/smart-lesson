@@ -7,6 +7,7 @@ import com.neu.CoursePlatform.entity.Student;
 import com.neu.CoursePlatform.entity.Teacher;
 import com.neu.CoursePlatform.service.CourseService;
 import com.neu.CoursePlatform.student.guide.controller.StudentGuideController;
+import com.neu.CoursePlatform.student.guide.service.GuideArchiveService;
 import com.neu.CoursePlatform.student.guide.service.GuideRecommendationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
@@ -27,7 +28,7 @@ class StudentGuideControllerTest {
         GuideRecommendationService service = mock(GuideRecommendationService.class);
         Auth auth = mock(Auth.class);
         CourseService courseService = mock(CourseService.class);
-        StudentGuideController controller = new StudentGuideController(service, auth, courseService);
+        StudentGuideController controller = new StudentGuideController(service, mock(GuideArchiveService.class), auth, courseService);
         MockHttpSession session = new MockHttpSession();
         Student student = new Student();
         student.setStudentNo("7701");
@@ -47,7 +48,7 @@ class StudentGuideControllerTest {
         GuideRecommendationService service = mock(GuideRecommendationService.class);
         Auth auth = mock(Auth.class);
         CourseService courseService = mock(CourseService.class);
-        StudentGuideController controller = new StudentGuideController(service, auth, courseService);
+        StudentGuideController controller = new StudentGuideController(service, mock(GuideArchiveService.class), auth, courseService);
         MockHttpSession session = new MockHttpSession();
         assertEquals(401, controller.home("1", session).getCode());
 
@@ -56,6 +57,7 @@ class StudentGuideControllerTest {
 
         Student student = new Student();
         student.setStudentNo("7701");
+        when(auth.getTeacher(session)).thenReturn(null);
         when(auth.getStudent(session)).thenReturn(student);
         assertEquals(400, controller.home(" ", session).getCode());
         assertEquals(404, controller.home("404", session).getCode());
@@ -66,7 +68,7 @@ class StudentGuideControllerTest {
         GuideRecommendationService service = mock(GuideRecommendationService.class);
         Auth auth = mock(Auth.class);
         CourseService courseService = mock(CourseService.class);
-        StudentGuideController controller = new StudentGuideController(service, auth, courseService);
+        StudentGuideController controller = new StudentGuideController(service, mock(GuideArchiveService.class), auth, courseService);
         MockHttpSession session = new MockHttpSession();
         Student student = new Student();
         student.setStudentNo("7701");
@@ -84,5 +86,31 @@ class StudentGuideControllerTest {
         when(service.feedback("7701", "rec-x", null)).thenThrow(new GuideApiException(400, "反馈内容不能为空"));
         Result<GuideModels.FeedbackResponse> fb = controller.feedback("rec-x", null, session);
         assertEquals(400, fb.getCode());
+    }
+
+    @Test
+    void archiveRequiresStudentAndExistingCourseAndDelegates() {
+        GuideRecommendationService service = mock(GuideRecommendationService.class);
+        GuideArchiveService archiveService = mock(GuideArchiveService.class);
+        Auth auth = mock(Auth.class);
+        CourseService courseService = mock(CourseService.class);
+        StudentGuideController controller = new StudentGuideController(service, archiveService, auth, courseService);
+        MockHttpSession session = new MockHttpSession();
+        assertEquals(401, controller.archive("1", session).getCode());
+
+        Student student = new Student();
+        student.setStudentNo("7701");
+        when(auth.getStudent(session)).thenReturn(student);
+        assertEquals(400, controller.archive(" ", session).getCode());
+        assertEquals(404, controller.archive("404", session).getCode());
+
+        when(courseService.getById("1")).thenReturn(new Course());
+        GuideArchiveModels.ArchiveResponse response = new GuideArchiveModels.ArchiveResponse(
+                "1", "2026-12-18T12:00:00+08:00", 30, "archive-v1", null, null, List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of());
+        when(archiveService.archive("7701", "1")).thenReturn(response);
+        Result<GuideArchiveModels.ArchiveResponse> result = controller.archive("1", session);
+        assertEquals(200, result.getCode());
+        assertEquals("archive-v1", result.getData().formulaVersion());
     }
 }

@@ -91,7 +91,22 @@ public class HttpAssessmentGateway {
                     throw new AssessmentFetchException("成绩服务返回 HTTP " + response.getStatusCode().value());
                 }
                 JsonNode root = objectMapper.readTree(response.getBody());
+                if (root == null || !root.isObject()) {
+                    throw new AssessmentFetchException("成绩服务响应结构异常");
+                }
+                if (root.has("code") && !root.get("code").isNull()) {
+                    String businessCode = root.get("code").asText();
+                    if (!"200".equals(businessCode)) {
+                        throw new AssessmentFetchException("成绩服务业务失败（code=" + businessCode + "）");
+                    }
+                }
+                if (root.has("data") && root.get("data").isNull()) {
+                    throw new AssessmentFetchException("成绩服务响应 data 为空");
+                }
                 JsonNode payload = unwrapData(root);
+                if (!payload.isObject() || !payload.path("results").isArray()) {
+                    throw new AssessmentFetchException("成绩响应缺少 results 数组");
+                }
                 validateOwnership(payload, studentNo, courseCode);
                 if (payload.hasNonNull("gradeVersion")) {
                     String pageVersion = payload.get("gradeVersion").asText();
@@ -113,11 +128,15 @@ public class HttpAssessmentGateway {
                 }
                 cursor = payload.hasNonNull("nextCursor") ? payload.get("nextCursor").asText() : null;
                 page++;
-            } while (cursor != null && !cursor.isBlank() && page < 50);
+                if (page >= 50 && cursor != null && !cursor.isBlank()) {
+                    throw new AssessmentValidationException("成绩分页超过 50 页，拒绝截断数据");
+                }
+            } while (cursor != null && !cursor.isBlank());
         } catch (AssessmentFetchException e) {
             throw e;
         } catch (Exception e) {
-            throw new AssessmentFetchException("成绩服务请求失败：" + safeMessage(e), e);
+            // 不把含学号/URL 的底层异常文本透给客户端
+            throw new AssessmentFetchException("成绩服务请求失败", e);
         }
 
         List<GuideModels.GradeRecord> gradeCandidates = new ArrayList<>();
@@ -133,7 +152,7 @@ public class HttpAssessmentGateway {
         } catch (AssessmentValidationException e) {
             throw e;
         } catch (Exception e) {
-            message = "知识点分数暂未获取：" + safeMessage(e);
+            message = "知识点分数暂未获取";
         }
         if (gradeVersion == null || gradeVersion.isBlank()) {
             gradeVersion = "ext-" + GuideSupport.shortHash(buildDigest(results, kpScores), 12);
@@ -157,31 +176,51 @@ public class HttpAssessmentGateway {
         ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET,
                 new HttpEntity<>(headers), String.class);
         if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
-            throw new AssessmentFetchException("知识点分数返回 HTTP " + response.getStatusCode().value());
+            throw new AssessmentValidationException("知识点分数返回 HTTP " + response.getStatusCode().value());
         }
-        JsonNode payload = unwrapData(objectMapper.readTree(response.getBody()));
+        JsonNode kpRoot;
+        try {
+            kpRoot = objectMapper.readTree(response.getBody());
+        } catch (Exception e) {
+            throw new AssessmentValidationException("知识点分数响应解析失败");
+        }
+        if (kpRoot == null || !kpRoot.isObject()) {
+            throw new AssessmentValidationException("知识点分数响应结构异常");
+        }
+        if (kpRoot.has("code") && !kpRoot.get("code").isNull() && !"200".equals(kpRoot.get("code").asText())) {
+            throw new AssessmentValidationException("知识点分数业务失败（code=" + kpRoot.get("code").asText() + "）");
+        }
+        if (kpRoot.has("data") && kpRoot.get("data").isNull()) {
+            throw new AssessmentValidationException("知识点分数响应 data 为空");
+        }
+        JsonNode payload = unwrapData(kpRoot);
         validateOwnership(payload, studentNo, courseCode);
         if (payload.hasNonNull("gradeVersion") && gradeVersion != null
                 && !gradeVersion.isBlank() && !gradeVersion.equals(payload.get("gradeVersion").asText())) {
+            // 版本不一致属于“本次不拼接知识点分数”的软降级，不使整份成绩失败
             throw new AssessmentFetchException("gradeVersion 不一致，不拼接知识点分数");
         }
         JsonNode items = payload.has("kpScores") ? payload.get("kpScores") : payload.path("knowledgeScores");
+        if (!items.isArray()) {
+            throw new AssessmentValidationException("知识点分数响应缺少数组");
+        }
         List<GuideModels.KpScoreRecord> out = new ArrayList<>();
-        if (items.isArray()) {
-            for (JsonNode n : items) {
-                validateOwnership(n, studentNo, courseCode);
-                if (!n.hasNonNull("kpId") || !n.hasNonNull("scorePct")) {
-                    continue;
-                }
-                out.add(new GuideModels.KpScoreRecord(
-                        n.get("kpId").asText(),
-                        n.hasNonNull("name") ? n.get("name").asText() : null,
-                        GuideSupport.round1(n.get("scorePct").asDouble()),
-                        n.hasNonNull("sampleCount") ? n.get("sampleCount").asInt() : null,
-                        n.hasNonNull("wrongCount") ? n.get("wrongCount").asInt() : null,
-                        n.hasNonNull("updatedAt") ? n.get("updatedAt").asText() : null,
-                        "external"));
+        for (JsonNode n : items) {
+            validateOwnership(n, studentNo, courseCode);
+            if (!n.hasNonNull("kpId") || !n.hasNonNull("scorePct")) {
+                continue;
             }
+            if (!n.get("scorePct").isNumber()) {
+                throw new AssessmentValidationException("知识点分数响应结构异常");
+            }
+            out.add(new GuideModels.KpScoreRecord(
+                    n.get("kpId").asText(),
+                    n.hasNonNull("name") ? n.get("name").asText() : null,
+                    GuideSupport.round1(n.get("scorePct").asDouble()),
+                    n.hasNonNull("sampleCount") ? n.get("sampleCount").asInt() : null,
+                    n.hasNonNull("wrongCount") ? n.get("wrongCount").asInt() : null,
+                    n.hasNonNull("updatedAt") ? n.get("updatedAt").asText() : null,
+                    "external"));
         }
         return out;
     }
@@ -212,11 +251,18 @@ public class HttpAssessmentGateway {
         Integer score = item.hasNonNull("score") && item.get("score").isNumber() ? item.get("score").asInt() : null;
         Integer maxScore = item.hasNonNull("maxScore") && item.get("maxScore").isNumber()
                 ? item.get("maxScore").asInt() : null;
+        // 有 score/maxScore 时以原始分为准；上游 scorePct 与满分矛盾时不再优先采用上游百分比
         Double scorePct = null;
-        if (item.hasNonNull("scorePct") && item.get("scorePct").isNumber()) {
-            scorePct = GuideSupport.round1(item.get("scorePct").asDouble());
-        } else if (score != null && maxScore != null && maxScore > 0) {
-            scorePct = GuideSupport.round1(score * 100.0 / maxScore);
+        if (score != null && maxScore != null && maxScore > 0) {
+            double computed = GuideSupport.round1(score * 100.0 / maxScore);
+            if (computed >= 0 && computed <= 100) {
+                scorePct = computed;
+            }
+        } else if (item.hasNonNull("scorePct") && item.get("scorePct").isNumber()) {
+            double upstream = item.get("scorePct").asDouble();
+            if (upstream >= 0 && upstream <= 100) {
+                scorePct = GuideSupport.round1(upstream);
+            }
         }
         List<String> kpIds = new ArrayList<>();
         if (item.has("kpIds") && item.get("kpIds").isArray()) {
@@ -260,8 +306,7 @@ public class HttpAssessmentGateway {
             if (value != null && !value.isNull()) {
                 String actual = value.asText();
                 if (actual != null && !actual.isBlank() && !actual.equals(expectedCourseCode)) {
-                    throw new AssessmentValidationException(
-                            "成绩响应课程归属不一致：期望 " + expectedCourseCode + "，实际 " + actual);
+                    throw new AssessmentValidationException("成绩响应课程归属校验失败");
                 }
             }
         }
@@ -270,8 +315,7 @@ public class HttpAssessmentGateway {
             if (value != null && !value.isNull()) {
                 String actual = value.asText();
                 if (actual != null && !actual.isBlank() && !actual.equals(expectedStudentNo)) {
-                    throw new AssessmentValidationException(
-                            "成绩响应学生归属不一致：期望 " + expectedStudentNo + "，实际 " + actual);
+                    throw new AssessmentValidationException("成绩响应学生归属校验失败");
                 }
             }
         }

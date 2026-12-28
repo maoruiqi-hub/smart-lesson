@@ -390,6 +390,47 @@ class AgenticClientTest {
         assertEquals(2, map.get("b"));
     }
 
+    // ============ 消息组装与系统提示词 ============
+
+    @Test
+    void buildUserMessagePreservesContextInputAndInstruction() throws Exception {
+        AgenticRequest req = new AgenticRequest();
+        req.setCourseCode("1");
+        req.setContent("请根据 input 输出严格 JSON");
+        req.setContext(Map.of("input", Map.of("targetKpId", "102", "candidates", java.util.List.of(Map.of("kpId", "102", "name", "列表切片")))));
+        String message = (String) invokePrivate(client, "buildUserMessage", "student-guide", req);
+        com.fasterxml.jackson.databind.JsonNode node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(message);
+        assertEquals("student-guide", node.path("capability").asText());
+        assertEquals("请根据 input 输出严格 JSON", node.path("instruction").asText());
+        assertEquals("102", node.path("input").path("targetKpId").asText());
+        assertEquals("列表切片", node.path("input").path("candidates").get(0).path("name").asText());
+        assertEquals("1", node.path("courseCode").asText());
+    }
+
+    @Test
+    void buildUserMessageUsesInputWhenContextHasNoInput() throws Exception {
+        AgenticRequest req = new AgenticRequest();
+        req.setContent("普通内容");
+        req.setContext(Map.of("foo", "bar"));
+        String message = (String) invokePrivate(client, "buildUserMessage", "lecture", req);
+        assertTrue(message.contains("\"input\":\"普通内容\""));
+        assertTrue(message.contains("\"foo\":\"bar\""));
+        assertFalse(message.contains("\"instruction\""));
+    }
+
+    @Test
+    void studentGuidePromptRequiresJsonWhitelistAndNewLengthLimits() throws Exception {
+        String prompt = (String) invokePrivate(client, "getSystemPrompt", "student-guide");
+        assertNotNull(prompt);
+        assertTrue(prompt.contains("不超过200字"));
+        assertTrue(prompt.contains("不超过240字"));
+        assertTrue(prompt.contains("不超过200字的完成检查方法"));
+        assertTrue(prompt.contains("input.candidates"));
+        assertTrue(prompt.contains("actions"));
+        assertTrue(prompt.contains("alt"));
+        assertTrue(prompt.contains("不得输出学生姓名、学号"));
+    }
+
     // ============ helper ============
 
     private static AgenticRequest createRequest(String courseCode, String content) {

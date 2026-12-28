@@ -18,6 +18,9 @@ export const getGuideRecommendation = (recId) =>
 export const postGuideFeedback = (recId, payload) =>
   api.post(`/api/student/guide/recommendations/${encodeURIComponent(recId)}/feedback`, payload)
 
+export const getGuideArchive = (courseCode) =>
+  api.get('/api/student/guide/archive', { params: { courseCode } })
+
 export const getLatestTowerRun = (studentNo, courseCode) =>
   api.get(`/api/students/${encodeURIComponent(studentNo)}/tower-run/latest`, {
     params: { course_id: courseCode }

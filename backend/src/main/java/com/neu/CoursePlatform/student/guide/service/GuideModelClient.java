@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,12 +47,6 @@ public class GuideModelClient {
                 byKp.putIfAbsent(f.kpId(), f);
             }
         }
-        Set<String> allowedEvidence = new HashSet<>();
-        for (GuideModels.FocusRecommendation f : byKp.values()) {
-            if (f.evidenceIds() != null) {
-                allowedEvidence.addAll(f.evidenceIds());
-            }
-        }
         try {
             AgenticRequest req = new AgenticRequest();
             Object courseCode = sanitizedInput.get("courseCode");
@@ -74,7 +69,7 @@ public class GuideModelClient {
             if (node == null || !node.isObject()) {
                 return GuideModels.ModelOutcome.failure("invalid_json");
             }
-            return validate(node, byKp, allowedEvidence);
+            return validate(node, byKp);
         } catch (IllegalArgumentException e) {
             return GuideModels.ModelOutcome.failure("invalid_json");
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
@@ -105,8 +100,7 @@ public class GuideModelClient {
     }
 
     private GuideModels.ModelOutcome validate(JsonNode node,
-                                              Map<String, GuideModels.FocusRecommendation> byKp,
-                                              Set<String> allowedEvidence) {
+                                              Map<String, GuideModels.FocusRecommendation> byKp) {
         if (!node.hasNonNull("kpId") || !node.get("kpId").isTextual()) {
             return GuideModels.ModelOutcome.failure("invalid_structure");
         }
@@ -115,16 +109,25 @@ public class GuideModelClient {
         if (base == null) {
             return GuideModels.ModelOutcome.failure("hallucinated_id");
         }
-        String hypothesis = text(node, "hypothesis", 160);
-        String reason = text(node, "reason", 200);
-        String check = text(node, "check", 160);
+        String hypothesis = text(node, "hypothesis", 200);
+        String reason = text(node, "reason", 240);
+        String check = text(node, "check", 200);
         if (hypothesis == null || reason == null || check == null) {
             return GuideModels.ModelOutcome.failure("invalid_structure");
         }
+        if (containsFactualClaim(reason)) {
+            // 模型补充理由不得包含分数、百分比或视频时长等客观声明，否则“已校验”文案不成立
+            return GuideModels.ModelOutcome.failure("invalid_reason");
+        }
         List<String> evidenceIds = stringList(node.get("evidenceIds"), 3);
+        Set<String> allowedEvidence = new HashSet<>();
+        if (base.evidenceIds() != null) {
+            allowedEvidence.addAll(base.evidenceIds());
+        }
         if (evidenceIds == null || evidenceIds.isEmpty() || !allowedEvidence.containsAll(evidenceIds)) {
             return GuideModels.ModelOutcome.failure("hallucinated_id");
         }
+        List<String> finalEvidence = List.copyOf(new LinkedHashSet<>(evidenceIds));
         List<String> actionIds = stringList(node.get("actionIds"), 3);
         if (actionIds == null || actionIds.isEmpty()) {
             return GuideModels.ModelOutcome.failure("invalid_structure");
@@ -137,10 +140,16 @@ public class GuideModelClient {
                 }
             }
         }
+        boolean hasAlt = base.alternative() != null;
+        boolean altSelected = false;
         List<GuideModels.ActionStep> ordered = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (String aid : actionIds) {
             if ("alt".equals(aid)) {
+                if (!hasAlt) {
+                    return GuideModels.ModelOutcome.failure("invalid_action");
+                }
+                altSelected = true;
                 continue;
             }
             GuideModels.ActionStep step = stepById.get(aid);
@@ -152,15 +161,46 @@ public class GuideModelClient {
             }
         }
         if (ordered.isEmpty()) {
-            return GuideModels.ModelOutcome.failure("invalid_action");
+            if (altSelected && base.steps() != null && !base.steps().isEmpty()) {
+                ordered.addAll(base.steps());
+            } else {
+                return GuideModels.ModelOutcome.failure("invalid_action");
+            }
         }
         // 服务器回填名称/分数/时间等事实字段；模型只决定候选、行动顺序与假设/检查文案。
         GuideModels.FocusRecommendation finalFocus = new GuideModels.FocusRecommendation(
                 base.recId(), base.kpId(), base.kpName(), "llm", base.priority(),
-                base.reason(), base.evidenceIds(), List.copyOf(ordered), base.alternative(),
+                mergeReason(base.reason(), reason), finalEvidence, List.copyOf(ordered), base.alternative(),
                 check == null || check.isBlank() ? base.check() : check,
                 "succeeded", hypothesis, null);
         return new GuideModels.ModelOutcome(true, finalFocus, hypothesis, null);
+    }
+
+    private static final java.util.regex.Pattern FACTUAL_CLAIM = java.util.regex.Pattern.compile(
+            "[0-9０-９%％]|[零一二两三四五六七八九十百千]+\\s*(?:分钟|秒钟|秒)");
+
+    static boolean containsFactualClaim(String text) {
+        return text != null && FACTUAL_CLAIM.matcher(text).find();
+    }
+
+    static String mergeReason(String baseReason, String modelReason) {
+        String base = baseReason == null ? "" : baseReason.trim();
+        String extra = modelReason == null ? "" : modelReason.trim();
+        if (base.isEmpty()) return trimTo(extra, 240);
+        if (extra.isEmpty() || base.contains(extra)) return trimTo(base, 240);
+        String sep = endsWithSentencePunctuation(base) ? "" : "。";
+        return trimTo(base + sep + extra, 240);
+    }
+
+    private static boolean endsWithSentencePunctuation(String text) {
+        if (text.isEmpty()) return false;
+        char last = text.charAt(text.length() - 1);
+        return last == '。' || last == '！' || last == '？'
+                || last == '.' || last == '!' || last == '?';
+    }
+
+    private static String trimTo(String text, int maxLen) {
+        return text.length() > maxLen ? text.substring(0, maxLen) : text;
     }
 
     private String text(JsonNode node, String field, int maxLen) {

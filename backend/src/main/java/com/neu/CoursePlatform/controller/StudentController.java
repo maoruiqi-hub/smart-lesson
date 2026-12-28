@@ -45,6 +45,8 @@ public class StudentController {
         if (req == null) return Result.fail("账号或密码错误");
         Student student = studentService.login(req.getUsername(), req.getPassword());
         if (student == null) return Result.fail("账号或密码错误");
+        // 同一会话只保留一种身份，避免先登教师再登学生（或反之）形成混合角色会话
+        session.removeAttribute("teacher");
         session.setAttribute("student", sessionStudent(student));
         return Result.ok(LoginResponse.fromStudent(student));
     }

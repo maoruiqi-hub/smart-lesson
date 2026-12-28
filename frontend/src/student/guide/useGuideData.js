@@ -70,33 +70,66 @@ export function useGuideData(studentNo, courseCode, options = {}) {
     loading.value = true
     homeError.value = ''
     latestRunError.value = ''
-    // 分开请求、各自降级；单个失败不影响另一个区块
-    const [runRes, homeRes] = await Promise.allSettled([
-      getLatestTowerRun(s, c),
-      getGuideHome(c)
-    ])
-    if (disposed || token !== seq) return
-    if (runRes.status === 'fulfilled' && runRes.value?.data?.code === 200) {
-      latestRun.value = runRes.value.data.data || null
-      latestRunError.value = ''
-    } else {
-      latestRun.value = null
-      latestRunError.value = extractErrorMessage(runRes, '闯关进度暂未获取')
-    }
-    if (homeRes.status === 'fulfilled' && homeRes.value?.data?.code === 200) {
-      const data = homeRes.value.data.data || {}
-      home.value = { ...data, focus: normalizeFocus(data.focus) }
-      homeError.value = ''
-      refreshTimedOut.value = false
-      if (home.value.focus?.modelStatus === 'pending' && home.value.focus?.recId) {
-        // 不阻塞页面：后台轮询，6 秒超时保留规则建议
-        pollRecommendation(home.value.focus.recId, token, home.value.version?.key)
-      }
-    } else {
-      home.value = null
-      homeError.value = extractErrorMessage(homeRes, '学习驾驶舱数据暂不可用')
-    }
+    // 两个区块独立落盘、各自降级：首页慢或失败不再拖住闯关数据，也不阻塞首页雷达独立渲染
+    const runPromise = getLatestTowerRun(s, c)
+      .then(res => {
+        if (disposed || token !== seq) return
+        if (res?.data?.code === 200) {
+          latestRun.value = res.data.data || null
+          latestRunError.value = ''
+        } else {
+          latestRun.value = null
+          latestRunError.value = extractErrorMessage({ status: 'fulfilled', value: res }, '闯关进度暂未获取')
+        }
+      })
+      .catch(error => {
+        if (disposed || token !== seq) return
+        latestRun.value = null
+        latestRunError.value = extractErrorMessage({ status: 'rejected', reason: error }, '闯关进度暂未获取')
+      })
+    const homePromise = getGuideHome(c)
+      .then(res => {
+        if (disposed || token !== seq) return
+        if (res?.data?.code === 200) {
+          const data = res.data.data || {}
+          home.value = { ...data, focus: normalizeFocus(data.focus) }
+          homeError.value = ''
+          refreshTimedOut.value = false
+          if (home.value.focus?.modelStatus === 'pending' && home.value.focus?.recId) {
+            // 不阻塞页面：后台轮询，6 秒超时保留规则建议
+            pollRecommendation(home.value.focus.recId, token, home.value.version?.key)
+          }
+        } else {
+          home.value = null
+          homeError.value = extractErrorMessage({ status: 'fulfilled', value: res }, '学习驾驶舱数据暂不可用')
+        }
+      })
+      .catch(error => {
+        if (disposed || token !== seq) return
+        home.value = null
+        homeError.value = extractErrorMessage({ status: 'rejected', reason: error }, '学习驾驶舱数据暂不可用')
+      })
+      .finally(() => {
+        if (!disposed && token === seq) loading.value = false
+      })
+    await Promise.all([runPromise, homePromise])
+  }
+
+  function reset() {
+    seq++
+    gradesSeq++
+    pollSeq++
     loading.value = false
+    home.value = null
+    homeError.value = ''
+    latestRun.value = null
+    latestRunError.value = ''
+    grades.value = null
+    gradesError.value = ''
+    gradesLoading.value = false
+    refreshing.value = false
+    refreshTimedOut.value = false
+    feedbackState.value = {}
   }
 
   async function loadGrades(taskNo) {
@@ -140,6 +173,13 @@ export function useGuideData(studentNo, courseCode, options = {}) {
         if (disposed || pollToken !== pollSeq || homeToken !== seq) return
         if (res?.data?.code === 200) {
           const payload = res.data.data || {}
+          if (payload.status === 'replaced') {
+            // 其他标签页/请求已生成新版本：不再应用旧推荐，立即重新加载首页
+            if (!disposed && pollToken === pollSeq && homeToken === seq) {
+              await loadHome()
+            }
+            return
+          }
           const rec = normalizeFocus(payload.rec || payload.focus)
           if ((payload.recId || rec?.recId) !== recId) return
           if (versionKey && payload.version?.key !== versionKey) return
@@ -240,6 +280,7 @@ export function useGuideData(studentNo, courseCode, options = {}) {
     refresh,
     sendFeedback,
     updateFocus,
+    reset,
     dispose
   }
 }

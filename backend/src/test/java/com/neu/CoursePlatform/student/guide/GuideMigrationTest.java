@@ -20,7 +20,7 @@ class GuideMigrationTest {
         populator.execute(ds);
         JdbcTemplate jdbc = new JdbcTemplate(ds);
 
-        jdbc.update("INSERT INTO t62_recommendation(rec_id, student_no, course_code, kp_id, source, status, rule_version, composite_version) VALUES ('rec-1','7701','1','102','rule','ready','g1','e12|v9|g1|f0')");
+        jdbc.update("INSERT INTO t62_recommendation(rec_id, student_no, course_code, kp_id, source, status, rule_version, composite_version) VALUES ('rec-1','7701','1','102','rule','ready','g2','e12|v9|g2|f0')");
         Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM t62_recommendation WHERE rec_id='rec-1'", Integer.class);
         assertEquals(1, count);
 

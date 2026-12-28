@@ -46,13 +46,17 @@ const openTask = task => {
 </script>
 
 <style scoped>
-.urgent-tasks { padding: 16px 18px; border: 1px solid rgba(232, 184, 91, .28); border-radius: 9px; background: rgba(25, 16, 14, .78); }
+.urgent-tasks { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .kicker { margin: 0 0 5px; color: #dfa54f; font-size: 11px; font-weight: 800; letter-spacing: .16em; }
 h3 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: 20px; }
 .count { color: #e8b85b; font-size: 12px; }
-.task-list { list-style: none; display: grid; gap: 8px; margin: 12px 0 0; padding: 0; }
-.task-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border: 1px solid rgba(232, 184, 91, .16); border-radius: 7px; background: rgba(232, 184, 91, .06); }
+.task-list { list-style: none; display: grid; gap: 0; margin: 12px 0 0; padding: 0; }
+.task-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border: 0; border-bottom: 1px solid rgba(232, 184, 91, .12); border-radius: 0; background: transparent; transition: background .15s ease; }
+.task-list li:last-child { border-bottom: 0; }
+.task-list li:hover { background: rgba(232, 184, 91, .08); }
+.task-list :deep(.el-button) { border-color: rgba(232, 184, 91, .38); color: #f5dfb8; background: rgba(20, 14, 13, .45); }
+.task-list :deep(.el-button:hover) { border-color: rgba(232, 184, 91, .72); color: #ffda85; background: rgba(232, 184, 91, .14); }
 .task-copy { display: grid; gap: 3px; min-width: 0; }
 .task-copy strong { overflow: hidden; color: #fff1c9; text-overflow: ellipsis; white-space: nowrap; }
 .task-copy span { color: #cdb58e; font-size: 12px; }

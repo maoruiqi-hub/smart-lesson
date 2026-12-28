@@ -261,7 +261,8 @@ class GuideAssessmentGatewayTest {
         assertEquals(1, snap.pending().size());
         assertEquals("503", snap.pending().get(0).taskNo());
         assertNotNull(snap.message());
-        assertTrue(snap.message().contains("gradeVersion"));
+        assertTrue(snap.message().contains("知识点分数"));
+        assertFalse(snap.message().contains("7701"));
         assertTrue(snap.kpScores().isEmpty(), "gradeVersion 不一致不拼接知识点分数");
     }
 
@@ -281,7 +282,8 @@ class GuideAssessmentGatewayTest {
         HttpAssessmentGateway.AssessmentValidationException ex = assertThrows(
                 HttpAssessmentGateway.AssessmentValidationException.class,
                 () -> httpGateway(props, rt).fetch("7701", "1", at));
-        assertTrue(ex.getMessage().contains("课程归属不一致"));
+        assertTrue(ex.getMessage().contains("归属校验失败"));
+        assertFalse(ex.getMessage().contains("2"));
     }
 
     @Test
@@ -313,7 +315,8 @@ class GuideAssessmentGatewayTest {
         HttpAssessmentGateway.AssessmentValidationException ex = assertThrows(
                 HttpAssessmentGateway.AssessmentValidationException.class,
                 () -> httpGateway(props, rt).fetch("7701", "1", at));
-        assertTrue(ex.getMessage().contains("学生归属不一致"));
+        assertTrue(ex.getMessage().contains("归属校验失败"));
+        assertFalse(ex.getMessage().contains("7799"));
     }
 
     @Test
@@ -332,7 +335,8 @@ class GuideAssessmentGatewayTest {
         HttpAssessmentGateway.AssessmentValidationException ex = assertThrows(
                 HttpAssessmentGateway.AssessmentValidationException.class,
                 () -> httpGateway(props, rt).fetch("7701", "1", at));
-        assertTrue(ex.getMessage().contains("学生归属不一致"));
+        assertTrue(ex.getMessage().contains("归属校验失败"));
+        assertFalse(ex.getMessage().contains("7799"));
     }
 
     @Test
@@ -349,7 +353,8 @@ class GuideAssessmentGatewayTest {
         HttpAssessmentGateway.AssessmentValidationException ex = assertThrows(
                 HttpAssessmentGateway.AssessmentValidationException.class,
                 () -> httpGateway(props, rt).fetch("7701", "1", at));
-        assertTrue(ex.getMessage().contains("课程归属不一致"));
+        assertTrue(ex.getMessage().contains("归属校验失败"));
+        assertFalse(ex.getMessage().contains("2"));
     }
 
     @Test
@@ -366,7 +371,8 @@ class GuideAssessmentGatewayTest {
         HttpAssessmentGateway.AssessmentValidationException ex = assertThrows(
                 HttpAssessmentGateway.AssessmentValidationException.class,
                 () -> httpGateway(props, rt).fetch("7701", "1", at));
-        assertTrue(ex.getMessage().contains("学生归属不一致"));
+        assertTrue(ex.getMessage().contains("归属校验失败"));
+        assertFalse(ex.getMessage().contains("7799"));
     }
 
     @Test
@@ -469,5 +475,34 @@ class GuideAssessmentGatewayTest {
         GuideModels.AssessmentSnapshot snap = httpGateway(props, rt).fetch("7701", "1", at);
         assertTrue(snap.results().isEmpty());
         assertTrue(snap.pending().isEmpty());
+    }
+
+    @Test
+    void httpGatewayFailsWholeFetchWhenKnowledgeScoresBusinessCodeFails() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"gradeVersion":"v9","results":[
+                  {"taskNo":"501","submissionId":"81","attemptNo":1,"revision":1,"status":"graded","published":true,"score":16,"maxScore":20}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/knowledge-scores?courseCode=1", """
+                {"code":500,"msg":"down","data":null}""");
+        assertThrows(HttpAssessmentGateway.AssessmentValidationException.class,
+                () -> httpGateway(props, rt).fetch("7701", "1", at));
+    }
+
+    @Test
+    void httpGatewayFailsWholeFetchWhenKnowledgeScoresJsonMalformed() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"gradeVersion":"v9","results":[
+                  {"taskNo":"501","submissionId":"81","attemptNo":1,"revision":1,"status":"graded","published":true,"score":16,"maxScore":20}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/knowledge-scores?courseCode=1", "{not-json");
+        assertThrows(HttpAssessmentGateway.AssessmentValidationException.class,
+                () -> httpGateway(props, rt).fetch("7701", "1", at));
     }
 }

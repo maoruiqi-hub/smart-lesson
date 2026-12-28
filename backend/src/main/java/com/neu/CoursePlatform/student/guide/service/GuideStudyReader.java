@@ -24,20 +24,24 @@ public class GuideStudyReader {
 
     private final ObjectProvider<BiFunction<String, String, JsonNode>> provider;
     private final ObjectMapper objectMapper;
+    private final GuideStudySnapshotProvider fallbackProvider;
 
     public GuideStudyReader(@Qualifier("t62StudyV1") ObjectProvider<BiFunction<String, String, JsonNode>> provider,
-                            ObjectMapper objectMapper) {
+                            ObjectMapper objectMapper,
+                            GuideStudySnapshotProvider fallbackProvider) {
         this.provider = provider;
         this.objectMapper = objectMapper;
+        this.fallbackProvider = fallbackProvider;
     }
 
     public ReadResult read(String studentNo, String courseCode) {
         BiFunction<String, String, JsonNode> fn = provider == null ? null : provider.getIfAvailable();
-        if (fn == null) {
+        if (fn == null && fallbackProvider == null) {
             return ReadResult.unavailable("学习证据快照服务暂未接入");
         }
         try {
-            JsonNode node = fn.apply(studentNo, courseCode);
+            JsonNode node = fn != null ? fn.apply(studentNo, courseCode)
+                    : fallbackProvider.snapshotJson(studentNo, courseCode);
             if (node == null || node.isNull() || node.isMissingNode()) {
                 return ReadResult.unavailable("暂未获取到学习证据快照");
             }

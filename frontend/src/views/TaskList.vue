@@ -31,16 +31,27 @@
             <el-option label="章节作业" value="章节作业" />
             <el-option label="测验套题" value="quiz" />
           </el-select>
+          <span v-if="stateFilter" class="challenge-state-filter" data-testid="task-state-filter">
+            当前筛选：{{ stateLabel }} · {{ displayTasks.length }} 项
+            <el-button size="small" link @click="clearStateFilter">清除筛选</el-button>
+          </span>
         </section>
 
         <div v-loading="loading" class="challenge-content" element-loading-text="正在召集任务...">
-          <div v-if="!loading && !tasks.length" class="challenge-empty">
+          <div v-if="!loading && !displayTasks.length" class="challenge-empty">
             <img :src="referenceTokenIcons.magicOrb" alt="" />
-            <h3>暂时没有活动挑战</h3>
-            <p>老师发布新任务后，它会出现在这里。</p>
+            <template v-if="stateFilter">
+              <h3>没有“{{ stateLabel }}”状态的任务</h3>
+              <p>当前仅显示 {{ stateLabel }} 筛选结果，可清除筛选查看全部任务。</p>
+              <el-button size="small" link @click="clearStateFilter">清除筛选</el-button>
+            </template>
+            <template v-else>
+              <h3>暂时没有活动挑战</h3>
+              <p>老师发布新任务后，它会出现在这里。</p>
+            </template>
           </div>
           <div v-else class="challenge-grid">
-            <article v-for="task in tasks" :key="task.taskNo" class="challenge-card" :class="challengeStatus(task)">
+            <article v-for="task in displayTasks" :key="task.taskNo" class="challenge-card" :class="challengeStatus(task)">
               <div class="challenge-card-top">
                 <span class="challenge-type">{{ taskTypeLabel(task.taskType) }}</span>
                 <span class="challenge-status">{{ challengeStatusLabel(task) }}</span>
@@ -272,9 +283,10 @@ import { getCurrentUser, getStudentId } from '../utils/authContext'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getTaskList, addTask, updateTask, deleteTask as apiDeleteTask, toggleTaskStatus } from '../api'
+import { getTaskList, getMySubmissions, addTask, updateTask, deleteTask as apiDeleteTask, toggleTaskStatus } from '../api'
 import { gameBackgrounds, referenceTokenIcons } from '../data/gameAssetManifest'
 import { validateTaskForm } from '../utils/taskFormValidation'
+import { TASK_STATE_LABELS, filterTasksByState, normalizeTaskStateFilter, studentTaskState } from '../utils/taskState'
 
 const route = useRoute()
 const router = useRouter()
@@ -283,6 +295,16 @@ const userRole = user.role
 const tasks = ref([])
 const loading = ref(true)
 const filters = reactive({ taskType: '', status: '' })
+const stateFilter = computed(() => normalizeTaskStateFilter(route.query.state))
+const stateLabel = computed(() => TASK_STATE_LABELS[stateFilter.value] || '')
+const displayTasks = computed(() => userRole === 'student'
+  ? filterTasksByState(tasks.value, stateFilter.value)
+  : tasks.value)
+const clearStateFilter = () => {
+  const query = { ...route.query }
+  delete query.state
+  router.replace({ path: route.path, query })
+}
 const file = ref(null)
 const publishing = ref(false)
 const taskErrors = reactive({})
@@ -300,11 +322,14 @@ const challengePageStyle = computed(() => ({
   backgroundImage: `linear-gradient(180deg, rgba(6, 8, 12, .22), rgba(6, 8, 12, .78)), url(${gameBackgrounds.mapAct1})`
 }))
 
-const challengeStats = computed(() => ({
-  total: tasks.value.length,
-  pending: tasks.value.filter(task => !['completed', 'submitted'].includes(task.studentStatus) && task.status !== 'closed').length,
-  completed: tasks.value.filter(task => ['completed', 'submitted'].includes(task.studentStatus)).length
-}))
+const challengeStats = computed(() => {
+  const states = tasks.value.map(task => studentTaskState(task))
+  return {
+    total: tasks.value.length,
+    pending: states.filter(state => !['completed', 'submitted', 'closed'].includes(state)).length,
+    completed: states.filter(state => ['completed', 'submitted'].includes(state)).length
+  }
+})
 
 const taskTypeLabel = type => ({
   quiz: '测验套题',
@@ -317,10 +342,12 @@ const taskTypeLabel = type => ({
 })[type] || type || '学习任务'
 
 const challengeStatus = task => {
-  if (task.status === 'closed') return 'closed'
-  if (task.studentStatus === 'completed') return 'completed'
-  if (task.studentStatus === 'submitted') return 'submitted'
-  if (task.studentStatus === 'overdue') return 'overdue'
+  const state = studentTaskState(task)
+  if (state === 'closed') return 'closed'
+  if (state === 'completed') return 'completed'
+  if (state === 'submitted') return 'submitted'
+  if (state === 'overdue') return 'overdue'
+  if (state === 'returned') return 'returned'
   return 'pending'
 }
 
@@ -329,17 +356,26 @@ const challengeStatusLabel = task => ({
   completed: '已完成',
   submitted: '待批改',
   overdue: '已逾期',
+  returned: '已退回',
   pending: '待挑战'
 })[challengeStatus(task)]
 
 const challengeActionLabel = task => {
-  if (task.status === 'closed') return '挑战已关闭'
-  if (['completed', 'submitted'].includes(task.studentStatus)) return '查看记录'
+  const state = studentTaskState(task)
+  if (state === 'closed') return '挑战已关闭'
+  if (state === 'returned') return '按反馈修改'
+  if (['completed', 'submitted'].includes(state)) return '查看记录'
   if (task.taskType === 'quiz' || task.taskType === '课堂测验') return '开始答题'
   return '完成作业'
 }
 
 const openChallenge = task => {
+  const state = studentTaskState(task)
+  if (['completed', 'submitted'].includes(state)) {
+    // 已批改/待批改显示“查看记录”：进入任务详情记录页，避免重新打开可作答的测验页
+    router.push({ name: 'TaskDetail', params: { taskNo: task.taskNo }, query: { courseId: route.params.courseCode, from: 'tasks' } })
+    return
+  }
   if (task.taskType === 'quiz' || task.taskType === '课堂测验') {
     router.push(`/quiz/take/${task.taskNo}`)
     return
@@ -348,6 +384,14 @@ const openChallenge = task => {
 }
 
 const handleFile = (f) => { file.value = f.raw }
+
+const compareSubmission = (a, b) => {
+  const attemptDiff = Number(a.attemptNumber || 0) - Number(b.attemptNumber || 0)
+  if (attemptDiff !== 0) return attemptDiff
+  const timeDiff = String(a.submitTime || '').localeCompare(String(b.submitTime || ''))
+  if (timeDiff !== 0) return timeDiff
+  return String(a.submissionId || '').localeCompare(String(b.submissionId || ''))
+}
 
 const loadTasks = async () => {
   loading.value = true
@@ -359,13 +403,34 @@ const loadTasks = async () => {
     })
     if (res.data.code === 200) {
       tasks.value = res.data.data
-      // 学生端加载每个任务的状态
+      // 学生端：任务列表接口只返回任务本体，需要结合本人最新有效提交补全 studentStatus
       if (userRole === 'student') {
-        // 简单标注状态（后端可以在list接口中直接提供）
         tasks.value.forEach(t => {
           if (t.status === 'closed') t.studentStatus = 'closed'
-          // studentStatus 由后端在列表返回中包含
         })
+        try {
+          const subRes = await getMySubmissions()
+          if (subRes?.data?.code === 200) {
+            const latestByTask = new Map()
+            for (const sub of subRes.data.data || []) {
+              if (!sub || !sub.taskNo) continue
+              const status = String(sub.status || '').toLowerCase()
+              if (status === 'superseded') continue
+              const prev = latestByTask.get(sub.taskNo)
+              if (!prev || compareSubmission(sub, prev) > 0) latestByTask.set(sub.taskNo, sub)
+            }
+            tasks.value.forEach(t => {
+              const latest = latestByTask.get(t.taskNo)
+              if (!latest) return
+              const status = String(latest.status || '').toLowerCase()
+              if (status === 'graded') t.studentStatus = 'completed'
+              else if (status === 'submitted') t.studentStatus = 'submitted'
+              else if (status === 'returned') t.studentStatus = 'returned'
+            })
+          }
+        } catch {
+          // 提交状态补充失败不影响任务列表与引导卡片的基本展示
+        }
       }
     } else ElMessage.error(res.data.msg)
   } catch {
@@ -587,6 +652,7 @@ const doDeleteTask = async (row) => {
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 18px;
+  flex-wrap: wrap;
 }
 
 .challenge-toolbar h2 {
@@ -598,6 +664,17 @@ const doDeleteTask = async (row) => {
 
 .challenge-filter {
   width: 160px;
+}
+
+.challenge-state-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid rgba(232, 184, 91, .28);
+  border-radius: 999px;
+  color: #ffda85;
+  font-size: 13px;
 }
 
 .challenge-content {
@@ -636,6 +713,7 @@ const doDeleteTask = async (row) => {
 .challenge-card.completed { border-color: rgba(118, 191, 122, .48); }
 .challenge-card.submitted { border-color: rgba(232, 184, 91, .62); }
 .challenge-card.overdue { border-color: rgba(220, 86, 62, .58); }
+.challenge-card.returned { border-color: rgba(242, 165, 139, .58); }
 .challenge-card.closed { opacity: .62; }
 
 .challenge-card-top {
@@ -665,6 +743,7 @@ const doDeleteTask = async (row) => {
 .completed .challenge-status { color: #a7d7a9; background: rgba(118, 191, 122, .14); }
 .submitted .challenge-status { color: #ffda85; background: rgba(232, 184, 91, .14); }
 .overdue .challenge-status { color: #ff9d83; background: rgba(220, 86, 62, .14); }
+.returned .challenge-status { color: #f2a58b; background: rgba(242, 165, 139, .14); }
 
 .challenge-card-icon {
   position: absolute;

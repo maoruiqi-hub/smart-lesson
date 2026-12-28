@@ -36,12 +36,13 @@
               <small v-else>满分缺失，不计算百分比</small>
             </div>
           </div>
-          <el-collapse>
-            <el-collapse-item :title="`查看反馈：${item.feedbackText}`" :name="`fb-${item.taskNo}`">
+          <p v-if="item.kpIds && item.kpIds.length" class="kp-line">关联知识点：{{ formatKpIds(item.kpIds) }}</p>
+          <ElCollapse v-model="openNames">
+            <ElCollapseItem :title="`查看反馈：${item.feedbackText}`" :name="`fb-${item.taskNo}`">
               <p class="feedback-text">{{ item.feedbackText }}</p>
               <p class="meta-text">评分时间：{{ item.gradedAt || '时间未知' }} · 来源：{{ item.timeBasis === 'external_formal' ? '外组正式成绩' : '本仓兼容时间近似' }}</p>
-            </el-collapse-item>
-          </el-collapse>
+            </ElCollapseItem>
+          </ElCollapse>
         </article>
       </section>
       <el-empty v-else :image-size="64" description="暂无已发布成绩" />
@@ -52,6 +53,7 @@
           <li v-for="item in summary.pending" :key="`${item.taskNo}-${item.submissionId}`">
             <span>任务 {{ item.taskNo }}</span>
             <el-tag size="small" type="info">{{ pendingLabel(item.status) }}</el-tag>
+            <small v-if="item.submittedAt" class="pending-time">{{ formatTime(item.submittedAt) }}</small>
           </li>
         </ul>
       </section>
@@ -75,6 +77,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { ElCollapse, ElCollapseItem } from 'element-plus'
 import { getGuideGrades } from '../api'
 import { formatSourceStatus, gradesSummary } from '../model'
 
@@ -88,6 +91,7 @@ const emit = defineEmits(['loaded', 'error'])
 const loading = ref(false)
 const error = ref('')
 const response = ref(null)
+const openNames = ref([])
 let requestId = 0
 
 const summary = computed(() => response.value ? gradesSummary(response.value) : null)
@@ -98,6 +102,13 @@ const pendingLabel = status => ({
   pending: '待发布',
   pending_publish: '待发布'
 }[status] || status || '待处理')
+const formatKpIds = ids => (Array.isArray(ids) ? ids.map(id => String(id)).join('、') : '')
+const formatTime = value => {
+  if (value === null || value === undefined || value === '') return ''
+  if (typeof value !== 'string') return String(value)
+  const text = value.replace('T', ' ')
+  return text.length > 16 ? text.slice(0, 16) : text
+}
 
 const load = async () => {
   if (!props.studentNo || !props.courseCode) {
@@ -129,23 +140,38 @@ const load = async () => {
 }
 
 watch(() => [props.studentNo, props.courseCode, props.taskNo], load)
+watch(
+  () => [props.taskNo, summary.value],
+  () => {
+    if (!props.taskNo || !summary.value?.results) return
+    const matched = summary.value.results.some(item => String(item.taskNo) === String(props.taskNo))
+    if (matched) openNames.value = [`fb-${props.taskNo}`]
+  },
+  { immediate: true }
+)
 onMounted(load)
 </script>
 
 <style scoped>
-.guide-grades { padding: 18px 20px; border: 1px solid rgba(232, 184, 91, .28); border-radius: 9px; background: linear-gradient(145deg, rgba(55, 29, 21, .86), rgba(9, 11, 15, .9)); }
+.guide-grades { padding: 20px; border: 1px solid rgba(232, 184, 91, .28); border-radius: 10px; background: linear-gradient(145deg, rgba(55, 29, 21, .92), rgba(9, 11, 15, .94)); box-shadow: 0 16px 38px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 218, 133, .08); }
 .grades-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.grades-header :deep(.el-button) { border-color: rgba(232, 184, 91, .45); background: rgba(232, 184, 91, .1); color: #f5dfb8; }
+.grades-header :deep(.el-button:hover) { border-color: #e8b85b; background: rgba(232, 184, 91, .2); color: #fff5d6; }
 .kicker { margin: 0 0 5px; color: #dfa54f; font-size: 11px; font-weight: 800; letter-spacing: .16em; }
 h2 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: 24px; }
 .subtitle { margin: 8px 0 0; color: #cdb58e; font-size: 12px; line-height: 1.6; }
 .source-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.source-row :deep(.el-tag) { border-color: rgba(232, 184, 91, .4); background: rgba(232, 184, 91, .1); color: #f5dfb8; }
+.source-row :deep(.el-tag.el-tag--success) { color: #c9e9c9; }
 .source-message { margin: 6px 0 0; color: #d6c19d; font-size: 12px; }
-.result-list { display: grid; gap: 10px; margin-top: 14px; }
-.result-card { padding: 12px 14px; border: 1px solid rgba(232, 184, 91, .2); border-radius: 8px; background: rgba(255, 255, 255, .04); }
-.result-card.highlighted { border-color: #e8b85b; box-shadow: 0 0 0 1px rgba(232, 184, 91, .5); }
+.result-list { display: grid; gap: 0; margin-top: 14px; }
+.result-card { padding: 14px 0; border: 0; border-bottom: 1px solid rgba(232, 184, 91, .14); border-radius: 0; background: transparent; }
+.result-card:last-child { border-bottom: 0; }
+.result-card.highlighted { margin: 4px 0; padding: 12px 14px; border: 1px solid rgba(232, 184, 91, .45); border-radius: 8px; background: rgba(232, 184, 91, .08); box-shadow: 0 0 0 1px rgba(232, 184, 91, .18); }
 .result-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .result-head strong { display: block; color: #fff1c9; }
 .result-head span { display: block; margin-top: 4px; color: #bda883; font-size: 12px; }
+.kp-line { margin: 6px 0 0; color: #cdb58e; font-size: 12px; }
 .score-box { display: grid; justify-items: end; gap: 3px; }
 .score-box b { color: #ffda85; font-size: 20px; }
 .score-box small { color: #cdb58e; font-size: 11px; }
@@ -153,8 +179,11 @@ h2 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: 24px; }
 .meta-text { margin: 8px 0 0; color: #bda883; font-size: 12px; }
 .pending-panel, .kp-panel { margin-top: 16px; }
 h3 { margin: 0 0 8px; color: #fff5d6; font-size: 16px; font-weight: 600; }
-.pending-panel ul, .kp-panel ul { list-style: none; display: grid; gap: 7px; margin: 0; padding: 0; }
-.pending-panel li, .kp-panel li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; background: rgba(232, 184, 91, .07); color: #f5dfb8; font-size: 13px; }
+.pending-panel ul, .kp-panel ul { list-style: none; display: grid; gap: 0; margin: 0; padding: 0; }
+.pending-panel li, .kp-panel li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(232, 184, 91, .12); border-radius: 0; background: transparent; color: #f5dfb8; font-size: 13px; }
+.pending-panel li:last-child, .kp-panel li:last-child { border-bottom: 0; }
+.pending-time { color: #bda883; font-size: 11px; }
+.pending-panel :deep(.el-tag) { border-color: rgba(232, 184, 91, .4); background: rgba(232, 184, 91, .1); color: #e8d4ad; }
 .kp-panel li { flex-wrap: wrap; }
 .kp-panel b { color: #ffda85; }
 .kp-panel small { color: #bda883; }

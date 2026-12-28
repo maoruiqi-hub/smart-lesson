@@ -5,7 +5,10 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neu.CoursePlatform.agentic.AgenticClient;
 import com.neu.CoursePlatform.entity.KnowledgeMasteryHistory;
+import com.neu.CoursePlatform.entity.LearningAnswerEvidence;
 import com.neu.CoursePlatform.mapper.KnowledgeMasteryHistoryMapper;
+import com.neu.CoursePlatform.mapper.LearningAnswerEvidenceMapper;
+import com.neu.CoursePlatform.service.CourseService;
 import com.neu.CoursePlatform.student.guide.GuideApiException;
 import com.neu.CoursePlatform.student.guide.GuideModels;
 import com.neu.CoursePlatform.student.guide.config.GuideProperties;
@@ -63,10 +66,19 @@ public class GuideRecommendationService {
     private final GuideRecommendationMapper recommendationMapper;
     private final GuideRecommendationFeedbackMapper feedbackMapper;
     private final KnowledgeMasteryHistoryMapper historyMapper;
+    private final LearningAnswerEvidenceMapper answerEvidenceMapper;
     private final ObjectMapper objectMapper;
     private final Executor executor;
     private final GuideProperties properties;
+    private final CourseService courseService;
+    private final Object[] createLocks = new Object[64];
     private Clock clock = Clock.system(CN_ZONE);
+
+    {
+        for (int i = 0; i < createLocks.length; i++) {
+            createLocks[i] = new Object();
+        }
+    }
 
     public GuideRecommendationService(GuideStudyReader studyReader,
                                       AssessmentGateway assessmentGateway,
@@ -78,9 +90,11 @@ public class GuideRecommendationService {
                                       GuideRecommendationMapper recommendationMapper,
                                       GuideRecommendationFeedbackMapper feedbackMapper,
                                       KnowledgeMasteryHistoryMapper historyMapper,
+                                      LearningAnswerEvidenceMapper answerEvidenceMapper,
                                       ObjectMapper objectMapper,
                                       @Qualifier("guideModelExecutor") Executor executor,
-                                      GuideProperties properties) {
+                                      GuideProperties properties,
+                                      CourseService courseService) {
         this.studyReader = studyReader;
         this.assessmentGateway = assessmentGateway;
         this.evidenceAssembler = evidenceAssembler;
@@ -91,9 +105,11 @@ public class GuideRecommendationService {
         this.recommendationMapper = recommendationMapper;
         this.feedbackMapper = feedbackMapper;
         this.historyMapper = historyMapper;
+        this.answerEvidenceMapper = answerEvidenceMapper;
         this.objectMapper = objectMapper;
         this.executor = executor;
         this.properties = properties;
+        this.courseService = courseService;
     }
 
     /** 主要测试可注入固定时钟。 */
@@ -107,8 +123,11 @@ public class GuideRecommendationService {
                                  GuideModels.VersionInfo version) {}
 
     public GuideModels.HomeResponse home(String studentNo, String courseCode) {
-        LoadedContext ctx = loadContext(studentNo, courseCode);
-        return buildHome(ctx);
+        // 上下文读取与推荐创建在同一把学生+课程锁内，避免旧快照晚到后在锁内发布并替换新版本
+        synchronized (createLock(studentNo, courseCode)) {
+            LoadedContext ctx = loadContext(studentNo, courseCode);
+            return buildHome(ctx);
+        }
     }
 
     public GuideModels.GradeResponse grades(String studentNo, String courseCode, String taskNo) {
@@ -137,6 +156,9 @@ public class GuideRecommendationService {
         if (!Objects.equals(studentNo, rec.getStudentNo())) {
             throw new GuideApiException(403, "无权访问该推荐");
         }
+        if (courseService != null && courseService.getById(rec.getCourseCode()) == null) {
+            throw new GuideApiException(404, "课程不存在或已撤下");
+        }
         GuideModels.FocusRecommendation focus = focusFromRec(rec, resolveKpName(studentNo, rec.getCourseCode(), rec.getKpId()));
         GuideModels.VersionInfo version = new GuideModels.VersionInfo(rec.getEvidenceVersion(), rec.getGradeVersion(),
                 rec.getRuleVersion(), rec.getFeedbackVersion(),
@@ -155,49 +177,64 @@ public class GuideRecommendationService {
         if (courseCode == null || courseCode.isBlank()) {
             throw new GuideApiException(400, "courseCode 不能为空");
         }
-        LoadedContext ctx = loadContext(studentNo, courseCode);
-        if (request != null && request.version() != null && !request.version().isBlank()
-                && !request.version().equals(ctx.version.key())) {
-            throw new GuideApiException(409, "数据版本已更新，请刷新页面后再试");
-        }
-        GuideModels.HomeResponse home = buildHome(ctx);
-        GuideModels.FocusRecommendation focus = home.focus();
-        if (focus == null) {
-            return new GuideModels.RefreshResponse("ready", null, home.version(), null);
-        }
-        GuideRecommendation rec = findRecById(focus.recId());
-        if (rec == null) {
-            return new GuideModels.RefreshResponse("ready", null, home.version(), focus);
-        }
-        if ("pending".equals(rec.getStatus()) || "pending".equals(rec.getModelStatus())) {
-            return new GuideModels.RefreshResponse("pending", rec.getRecId(), home.version(), focus);
-        }
-        boolean realModel = agenticClient != null && !agenticClient.isMockMode() && agenticClient.isConfiguredForRealAi();
-        if ("failed".equals(rec.getModelStatus()) && realModel) {
-            // 手动重试：同一 recId 重置失败状态，重新生成一次
-            List<GuideModels.FocusRecommendation> candidateFocuses = ruleFocusesFor(ctx, rec.getRecId());
-            if (!candidateFocuses.isEmpty()) {
-                GuideModels.FocusRecommendation ruleFocus = candidateFocuses.get(0);
-                rec.setSource("rule");
-                rec.setStatus("pending");
-                rec.setModelStatus("pending");
-                rec.setFailureCategory(null);
-                rec.setKpId(ruleFocus.kpId());
-                rec.setReason(ruleFocus.reason());
-                rec.setCheckText(ruleFocus.check());
-                rec.setPriority(ruleFocus.priority() == null ? null : BigDecimal.valueOf(ruleFocus.priority()));
-                rec.setEvidenceIdsJson(toJson(ruleFocus.evidenceIds()));
-                rec.setStepsJson(toJson(ruleFocus.steps()));
-                rec.setAlternativeJson(toJson(ruleFocus.alternative()));
-                rec.setUpdatedAt(LocalDateTime.now(clock));
-                recommendationMapper.updateById(rec);
-                startModelAsync(rec.getRecId(), rec.getCompositeVersion(), candidateFocuses,
-                        sanitizedInput(ctx, ruleFocus));
-                GuideModels.FocusRecommendation pendingFocus = withStatus(ruleFocus, "rule", "pending", null, null);
-                return new GuideModels.RefreshResponse("pending", rec.getRecId(), home.version(), pendingFocus);
+        synchronized (createLock(studentNo, courseCode)) {
+            LoadedContext ctx = loadContext(studentNo, courseCode);
+            if (request != null && request.version() != null && !request.version().isBlank()
+                    && !request.version().equals(ctx.version.key())) {
+                throw new GuideApiException(409, "数据版本已更新，请刷新页面后再试");
             }
+            GuideModels.HomeResponse home = buildHome(ctx);
+            GuideModels.FocusRecommendation focus = home.focus();
+            if (focus == null) {
+                return new GuideModels.RefreshResponse("ready", null, home.version(), null);
+            }
+            GuideRecommendation rec = findRecById(focus.recId());
+            if (rec == null) {
+                return new GuideModels.RefreshResponse("ready", null, home.version(), focus);
+            }
+            if ("pending".equals(rec.getStatus()) || "pending".equals(rec.getModelStatus())) {
+                return new GuideModels.RefreshResponse("pending", rec.getRecId(), home.version(), focus);
+            }
+            boolean realModel = agenticClient != null && !agenticClient.isMockMode()
+                    && agenticClient.isConfiguredForRealAi();
+            if ("failed".equals(rec.getModelStatus()) && realModel) {
+                // 手动重试：条件更新认领同一 recId（只能认领一次、且拒绝已替换记录）
+                List<GuideModels.Candidate> selectedCandidates = selectedCandidatesFor(ctx);
+                List<GuideModels.FocusRecommendation> candidateFocuses =
+                        resolveRuleFocuses(ctx, rec.getRecId(), selectedCandidates);
+                if (!candidateFocuses.isEmpty()) {
+                    GuideModels.FocusRecommendation ruleFocus = candidateFocuses.get(0);
+                    String compositeVersion = rec.getCompositeVersion();
+                    GuideRecommendation retry = new GuideRecommendation();
+                    retry.setRecId(rec.getRecId());
+                    retry.setSource("rule");
+                    retry.setStatus("pending");
+                    retry.setModelStatus("pending");
+                    retry.setFailureCategory(null);
+                    retry.setKpId(ruleFocus.kpId());
+                    retry.setReason(ruleFocus.reason());
+                    retry.setCheckText(ruleFocus.check());
+                    retry.setPriority(ruleFocus.priority() == null ? null : BigDecimal.valueOf(ruleFocus.priority()));
+                    retry.setEvidenceIdsJson(toJson(ruleFocus.evidenceIds()));
+                    retry.setStepsJson(toJson(ruleFocus.steps()));
+                    retry.setAlternativeJson(toJson(ruleFocus.alternative()));
+                    retry.setUpdatedAt(LocalDateTime.now(clock));
+                    int claimed = recommendationMapper.claimFailedRetry(retry, compositeVersion);
+                    if (claimed <= 0) {
+                        GuideRecommendation latest = findRecById(rec.getRecId());
+                        GuideModels.FocusRecommendation latestFocus = latest == null ? focus
+                                : focusFromRec(latest, focus.kpName());
+                        return new GuideModels.RefreshResponse("ready", rec.getRecId(), home.version(),
+                                latestFocus != null ? latestFocus : focus);
+                    }
+                    startModelAsync(rec.getRecId(), compositeVersion, candidateFocuses,
+                            sanitizedInput(ctx, ruleFocus, selectedCandidates, candidateFocuses));
+                    GuideModels.FocusRecommendation pendingFocus = withStatus(ruleFocus, "rule", "pending", null, null);
+                    return new GuideModels.RefreshResponse("pending", rec.getRecId(), home.version(), pendingFocus);
+                }
+            }
+            return new GuideModels.RefreshResponse("ready", rec.getRecId(), home.version(), focus);
         }
-        return new GuideModels.RefreshResponse("ready", rec.getRecId(), home.version(), focus);
     }
 
     public GuideModels.FeedbackResponse feedback(String studentNo, String recId,
@@ -220,6 +257,9 @@ public class GuideRecommendationService {
         if (!Objects.equals(studentNo, rec.getStudentNo())) {
             throw new GuideApiException(403, "无权操作该推荐");
         }
+        if (courseService != null && courseService.getById(rec.getCourseCode()) == null) {
+            throw new GuideApiException(404, "课程不存在或已撤下");
+        }
         Set<String> allowedActions = allowedActionIds(rec);
         if (!allowedActions.contains(actionId)) {
             throw new GuideApiException(400, "actionId 不属于该推荐");
@@ -237,10 +277,20 @@ public class GuideRecommendationService {
             boolean sameEvent = Objects.equals(existing.getEvent(), event);
             boolean sameStep = Objects.equals(existing.getStepId(), request.stepId());
             if (!sameEvent || !sameStep) {
-                existing.setEvent(event);
-                existing.setStepId(request.stepId());
-                existing.setUpdatedAt(now);
-                feedbackMapper.updateById(existing);
+                // 数据库条件更新：open 不得降级已存储的 skip/评价；并发下以 UPDATE 结果为准
+                int updated = feedbackMapper.updateEventIfAllowed(recId, actionId, request.stepId(), event, now);
+                if (updated > 0) {
+                    existing.setEvent(event);
+                    existing.setStepId(request.stepId());
+                    existing.setUpdatedAt(now);
+                } else {
+                    // 条件未命中必须确认数据库实际事件后才返回成功；回读失败时不能沿用旧内存值
+                    GuideRecommendationFeedback latest = findFeedback(recId, actionId);
+                    if (latest == null) {
+                        throw new GuideApiException(409, "反馈状态已变化，请重试");
+                    }
+                    existing = latest;
+                }
             }
         } else {
             GuideRecommendationFeedback fb = new GuideRecommendationFeedback();
@@ -253,14 +303,49 @@ public class GuideRecommendationService {
             fb.setEvent(event);
             fb.setCreatedAt(now);
             fb.setUpdatedAt(now);
-            feedbackMapper.insert(fb);
-            existing = fb;
+            try {
+                feedbackMapper.insert(fb);
+                existing = fb;
+            } catch (RuntimeException insertError) {
+                // 两个首次反馈并发插入：唯一键冲突后回读已有记录，再走同一条条件更新合并
+                GuideRecommendationFeedback raced = findFeedback(recId, actionId);
+                if (raced == null) {
+                    throw insertError;
+                }
+                if (!Objects.equals(raced.getEvent(), event) || !Objects.equals(raced.getStepId(), request.stepId())) {
+                    int updated = feedbackMapper.updateEventIfAllowed(recId, actionId, request.stepId(), event, now);
+                    if (updated > 0) {
+                        raced.setEvent(event);
+                        raced.setStepId(request.stepId());
+                        raced.setUpdatedAt(now);
+                    } else {
+                        GuideRecommendationFeedback latest = findFeedback(recId, actionId);
+                        if (latest == null) {
+                            throw new GuideApiException(409, "反馈状态已变化，请重试");
+                        }
+                        raced = latest;
+                    }
+                }
+                existing = raced;
+            }
         }
         String fbVersion = feedbackVersion(studentNo, rec.getCourseCode());
         String versionKey = joinVersion(rec.getEvidenceVersion(), rec.getGradeVersion(), RULE_VERSION, fbVersion);
-        return new GuideModels.FeedbackResponse(recId, actionId, event,
+        return new GuideModels.FeedbackResponse(recId, actionId,
+                existing.getEvent() == null ? event : existing.getEvent(),
                 existing.getUpdatedAt() == null ? null : existing.getUpdatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
                 versionKey);
+    }
+
+    private GuideRecommendationFeedback findFeedback(String recId, String actionId) {
+        try {
+            return feedbackMapper.selectOne(new LambdaQueryWrapper<GuideRecommendationFeedback>()
+                    .eq(GuideRecommendationFeedback::getRecId, recId)
+                    .eq(GuideRecommendationFeedback::getActionId, actionId)
+                    .last("LIMIT 1"));
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private LoadedContext loadContext(String studentNo, String courseCode) {
@@ -295,16 +380,12 @@ public class GuideRecommendationService {
                     GuideSupport.formatTime(ctx.asOf()), ctx.version());
         }
         GuideModels.StudySnapshot study = ctx.studyRead().snapshot();
-        GuideModels.ProgressSummary progress = buildProgress(study);
-        GuideModels.TaskCounts taskCounts = buildTaskCounts(study);
+        GuideModels.ProgressSummary progress = buildProgress(study, ctx.evidences());
+        GuideModels.TaskCounts taskCounts = buildTaskCounts(study, ctx.asOf());
         List<GuideModels.UrgentTask> urgent = buildUrgentTasks(study, ctx.asOf());
         GuideModels.RecentChange recentChange = buildRecentChange(ctx.studentNo(), ctx.courseCode(), study, ctx.asOf());
 
-        Set<String> skipped = skippedKpIds(ctx.studentNo(), ctx.courseCode(), ctx.version(), ctx.asOf());
-        List<GuideModels.Candidate> selectedCandidates = new ArrayList<>(ctx.ranking().candidates());
-        if (!skipped.isEmpty()) {
-            selectedCandidates.removeIf(c -> c != null && c.evidence() != null && skipped.contains(c.evidence().kpId()));
-        }
+        List<GuideModels.Candidate> selectedCandidates = selectedCandidatesFor(ctx);
         GuideModels.Candidate focusCandidate = selectedCandidates.isEmpty() ? null : selectedCandidates.get(0);
 
         if (focusCandidate == null) {
@@ -313,54 +394,71 @@ public class GuideRecommendationService {
                     sourceStatus, GuideSupport.formatTime(ctx.asOf()), ctx.version());
         }
 
-        GuideRecommendation existing = findRecByComposite(ctx.studentNo(), ctx.courseCode(), ctx.version().key());
-        String recId = existing != null ? existing.getRecId()
-                : "rec-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
-        List<GuideModels.FocusRecommendation> candidateFocuses = new ArrayList<>();
-        for (GuideModels.Candidate c : selectedCandidates) {
-            if (candidateFocuses.size() >= 3) {
-                break;
-            }
-            candidateFocuses.add(actionResolver.resolve(recId, c, study, ctx.asOf(), "rule", "pending"));
-        }
-        GuideModels.FocusRecommendation ruleFocus = candidateFocuses.get(0);
         boolean realModel = agenticClient != null && !agenticClient.isMockMode() && agenticClient.isConfiguredForRealAi();
-
         GuideModels.FocusRecommendation responseFocus;
-        if (existing != null) {
-            if ("llm".equals(existing.getSource()) && "ready".equals(existing.getStatus())) {
-                String existingName = findNodeName(ctx.studyRead().snapshot(), existing.getKpId());
-                GuideModels.FocusRecommendation stored = focusFromRec(existing,
-                        existingName != null ? existingName : ruleFocus.kpName());
-                responseFocus = stored != null ? stored : withRecState(ruleFocus, existing);
+        GuideRecommendation activeRec;
+        String responseRecId;
+        List<GuideModels.FocusRecommendation> candidateFocuses;
+        GuideModels.FocusRecommendation ruleFocus;
+        boolean startModel = false;
+
+        // 同一学生+课程的推荐创建串行化：避免两个并发 /home 都未命中版本后互相替换对方的新记录
+        synchronized (createLock(ctx.studentNo(), ctx.courseCode())) {
+            GuideRecommendation existing = findRecByComposite(ctx.studentNo(), ctx.courseCode(), ctx.version().key());
+            String recId = existing != null ? existing.getRecId()
+                    : "rec-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+            candidateFocuses = resolveRuleFocuses(ctx, recId, selectedCandidates);
+            ruleFocus = candidateFocuses.get(0);
+            responseRecId = recId;
+            if (existing != null) {
+                activeRec = existing;
+                if ("llm".equals(existing.getSource()) && "ready".equals(existing.getStatus())) {
+                    String existingName = findNodeName(ctx.studyRead().snapshot(), existing.getKpId());
+                    GuideModels.FocusRecommendation stored = focusFromRec(existing,
+                            existingName != null ? existingName : ruleFocus.kpName());
+                    responseFocus = stored != null ? stored : withRecState(ruleFocus, existing);
+                } else {
+                    responseFocus = withRecState(ruleFocus, existing);
+                }
             } else {
-                responseFocus = withRecState(ruleFocus, existing);
-            }
-        } else {
-            boolean shouldStart = realModel;
-            String modelStatus = !realModel ? (agenticClient != null && agenticClient.isMockMode() ? "mock" : "disabled")
-                    : (shouldStart ? "pending" : "disabled");
-            responseFocus = withStatus(ruleFocus, "rule", modelStatus, null, null);
-            GuideRecommendation rec = new GuideRecommendation();
-            rec.setRecId(recId);
-            rec.setStudentNo(ctx.studentNo());
-            rec.setCourseCode(ctx.courseCode());
-            rec.setKpId(ruleFocus.kpId());
-            rec.setSource("rule");
-            rec.setStatus(shouldStart ? "pending" : "ready");
-            rec.setModelStatus(modelStatus);
-            rec.setPriority(ruleFocus.priority() == null ? null : BigDecimal.valueOf(ruleFocus.priority()));
-            fillVersionFields(rec, ctx.version());
-            fillFocusFields(rec, ruleFocus);
-            rec.setCreatedAt(LocalDateTime.now(clock));
-            rec.setUpdatedAt(LocalDateTime.now(clock));
-            recommendationMapper.insert(rec);
-            existing = rec;
-            if (shouldStart) {
-                startModelAsync(recId, ctx.version().key(), candidateFocuses, sanitizedInput(ctx, ruleFocus));
+                boolean shouldStart = realModel;
+                String modelStatus = !realModel ? (agenticClient != null && agenticClient.isMockMode() ? "mock" : "disabled")
+                        : (shouldStart ? "pending" : "disabled");
+                responseFocus = withStatus(ruleFocus, "rule", modelStatus, null, null);
+                GuideRecommendation rec = new GuideRecommendation();
+                rec.setRecId(recId);
+                rec.setStudentNo(ctx.studentNo());
+                rec.setCourseCode(ctx.courseCode());
+                rec.setKpId(ruleFocus.kpId());
+                rec.setSource("rule");
+                rec.setStatus(shouldStart ? "pending" : "ready");
+                rec.setModelStatus(modelStatus);
+                rec.setPriority(ruleFocus.priority() == null ? null : BigDecimal.valueOf(ruleFocus.priority()));
+                fillVersionFields(rec, ctx.version());
+                fillFocusFields(rec, ruleFocus);
+                rec.setCreatedAt(LocalDateTime.now(clock));
+                rec.setUpdatedAt(LocalDateTime.now(clock));
+                // 先插入新记录再替换旧记录：插入失败时旧记录保持可用；替换失败则补偿删除新记录
+                recommendationMapper.insert(rec);
+                try {
+                    recommendationMapper.markReplaced(ctx.studentNo(), ctx.courseCode(), recId, LocalDateTime.now(clock));
+                } catch (RuntimeException e) {
+                    try {
+                        recommendationMapper.deleteById(recId);
+                    } catch (Exception cleanupError) {
+                        log.warn("Rollback new guide recommendation failed recId={}: {}", recId, cleanupError.getMessage());
+                    }
+                    throw e;
+                }
+                activeRec = rec;
+                startModel = shouldStart;
             }
         }
-        sourceStatus.add(modelStatusSource(existing));
+        if (startModel) {
+            startModelAsync(responseRecId, ctx.version().key(), candidateFocuses,
+                    sanitizedInput(ctx, ruleFocus, selectedCandidates, candidateFocuses));
+        }
+        sourceStatus.add(modelStatusSource(activeRec));
         return new GuideModels.HomeResponse(progress, trend, taskCounts, urgent, responseFocus, recentChange,
                 sourceStatus, GuideSupport.formatTime(ctx.asOf()), ctx.version());
     }
@@ -368,23 +466,37 @@ public class GuideRecommendationService {
     private void startModelAsync(String recId, String compositeKey,
                                  List<GuideModels.FocusRecommendation> candidateFocuses,
                                  Map<String, Object> sanitizedInput) {
-        CompletableFuture<GuideModels.ModelOutcome> future = CompletableFuture.supplyAsync(
-                () -> modelClient.analyze(candidateFocuses, sanitizedInput), executor);
+        long startNanos = System.nanoTime();
+        CompletableFuture<GuideModels.ModelOutcome> future;
+        try {
+            future = CompletableFuture.supplyAsync(
+                    () -> modelClient.analyze(candidateFocuses, sanitizedInput), executor);
+        } catch (RuntimeException e) {
+            log.warn("guide model submit rejected recId={} version={} failure=rejected", recId, compositeKey);
+            applyModelOutcome(recId, compositeKey, GuideModels.ModelOutcome.failure("rejected"), 0L);
+            return;
+        }
         future.orTimeout(Math.max(properties.getModelTimeoutMs(), 100), TimeUnit.MILLISECONDS)
                 .exceptionally(ex -> {
                     Throwable cause = unwrap(ex);
                     String cat = cause instanceof TimeoutException ? "timeout" : "other";
                     return GuideModels.ModelOutcome.failure(cat);
                 })
-                .thenAccept(outcome -> applyModelOutcome(recId, compositeKey, outcome));
+                .thenAccept(outcome -> {
+                    long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
+                    applyModelOutcome(recId, compositeKey, outcome, elapsedMs);
+                });
     }
 
-    private void applyModelOutcome(String recId, String compositeKey, GuideModels.ModelOutcome outcome) {
+    private void applyModelOutcome(String recId, String compositeKey, GuideModels.ModelOutcome outcome,
+                                   long elapsedMs) {
         try {
             GuideRecommendation rec = findRecById(recId);
-            if (rec == null || !Objects.equals(compositeKey, rec.getCompositeVersion())) {
+            if (rec == null || "replaced".equals(rec.getStatus())
+                    || !Objects.equals(compositeKey, rec.getCompositeVersion())) {
                 // 旧异步结果不得覆盖新版本
-                log.info("Ignore stale guide model result recId={} composite={}", recId, compositeKey);
+                log.info("Ignore stale guide model result recId={} composite={} replaced={}", recId, compositeKey,
+                        rec != null && "replaced".equals(rec.getStatus()));
                 return;
             }
             LocalDateTime now = LocalDateTime.now(clock);
@@ -404,7 +516,13 @@ public class GuideRecommendationService {
                 rec.setAlternativeJson(toJson(f.alternative()));
                 rec.setUpdatedAt(now);
                 rec.setGeneratedAt(now);
-                recommendationMapper.updateById(rec);
+                int updated = recommendationMapper.updateOutcomeIfCurrent(rec, compositeKey);
+                if (updated <= 0) {
+                    log.info("Ignore stale guide model result recId={} composite={} (conditional update missed)",
+                            recId, compositeKey);
+                    return;
+                }
+                log.info("guide model source=llm recId={} version={} elapsedMs={}", recId, compositeKey, elapsedMs);
             } else {
                 String category = outcome == null || outcome.failureCategory() == null ? "other"
                         : outcome.failureCategory();
@@ -414,8 +532,14 @@ public class GuideRecommendationService {
                 rec.setFailureCategory(category);
                 rec.setUpdatedAt(now);
                 rec.setGeneratedAt(now);
-                recommendationMapper.updateById(rec);
-                log.info("Guide model fallback recId={} category={}", recId, category);
+                int updated = recommendationMapper.updateOutcomeIfCurrent(rec, compositeKey);
+                if (updated <= 0) {
+                    log.info("Ignore stale guide model result recId={} composite={} (conditional update missed)",
+                            recId, compositeKey);
+                    return;
+                }
+                log.info("guide model source=fallback recId={} version={} elapsedMs={} failure={}", recId,
+                        compositeKey, elapsedMs, category);
             }
         } catch (Exception e) {
             log.warn("Apply guide model outcome failed recId={}: {}", recId, e.getMessage());
@@ -515,9 +639,15 @@ public class GuideRecommendationService {
                             .eq(GuideRecommendation::getStudentNo, studentNo)
                             .eq(GuideRecommendation::getCourseCode, courseCode)
                             .eq(GuideRecommendation::getCompositeVersion, compositeVersion)
-                            .orderByDesc(GuideRecommendation::getUpdatedAt)
-                            .last("LIMIT 1"));
-            return list == null || list.isEmpty() ? null : list.get(0);
+                            .orderByDesc(GuideRecommendation::getUpdatedAt));
+            if (list != null) {
+                for (GuideRecommendation r : list) {
+                    if (r != null && !"replaced".equals(r.getStatus())) {
+                        return r;
+                    }
+                }
+            }
+            return null;
         } catch (Exception e) {
             return null;
         }
@@ -530,16 +660,40 @@ public class GuideRecommendationService {
         return recommendationMapper.selectById(recId);
     }
 
-    private List<GuideModels.FocusRecommendation> ruleFocusesFor(LoadedContext ctx, String recId) {
-        List<GuideModels.FocusRecommendation> out = new ArrayList<>();
+    private List<GuideModels.Candidate> selectedCandidatesFor(LoadedContext ctx) {
+        Set<String> skipped = skippedKpIds(ctx.studentNo(), ctx.courseCode(), ctx.version(), ctx.asOf());
+        List<GuideModels.Candidate> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (GuideModels.Candidate c : ctx.ranking().candidates()) {
-            if (c == null || c.evidence() == null || !seen.add(c.evidence().kpId())) {
-                continue;
+            if (c == null || c.evidence() == null || c.evidence().kpId() == null) continue;
+            if (skipped.contains(c.evidence().kpId())) continue;
+            if (!seen.add(c.evidence().kpId())) continue;
+            out.add(c);
+            if (out.size() >= 3) break;
+        }
+        return out;
+    }
+
+    private List<GuideModels.FocusRecommendation> resolveRuleFocuses(LoadedContext ctx, String recId,
+                                                                     List<GuideModels.Candidate> selectedCandidates) {
+        if (selectedCandidates == null || selectedCandidates.isEmpty()) return List.of();
+        GuideModels.StudySnapshot study = ctx.studyRead().snapshot();
+        List<GuideModels.FocusRecommendation> baseFocuses = new ArrayList<>();
+        for (GuideModels.Candidate c : selectedCandidates) {
+            baseFocuses.add(actionResolver.resolve(recId, c, study, ctx.asOf(), "rule", "pending"));
+        }
+        List<GuideModels.FocusRecommendation> out = new ArrayList<>();
+        for (int i = 0; i < selectedCandidates.size(); i++) {
+            GuideModels.ActionStep nextPrimary = null;
+            if (i + 1 < baseFocuses.size()) {
+                List<GuideModels.ActionStep> nextSteps = baseFocuses.get(i + 1).steps();
+                if (nextSteps != null && !nextSteps.isEmpty()) nextPrimary = nextSteps.get(0);
             }
-            out.add(actionResolver.resolve(recId, c, ctx.studyRead().snapshot(), ctx.asOf(), "rule", "pending"));
-            if (out.size() >= 3) {
-                break;
+            if (nextPrimary == null) {
+                out.add(baseFocuses.get(i));
+            } else {
+                out.add(actionResolver.resolve(recId, selectedCandidates.get(i), study, ctx.asOf(),
+                        "rule", "pending", nextPrimary));
             }
         }
         return out;
@@ -614,6 +768,11 @@ public class GuideRecommendationService {
         return null;
     }
 
+    private Object createLock(String studentNo, String courseCode) {
+        int hash = Objects.hash(studentNo, courseCode);
+        return createLocks[(hash & 0x7fffffff) % createLocks.length];
+    }
+
     private void fillVersionFields(GuideRecommendation rec, GuideModels.VersionInfo version) {
         rec.setEvidenceVersion(version.evidenceVersion());
         rec.setGradeVersion(version.gradeVersion());
@@ -655,13 +814,16 @@ public class GuideRecommendationService {
         } catch (Exception ignored) {
             // ignore
         }
-        if (rec.getAlternativeJson() != null && !rec.getAlternativeJson().isBlank()) {
+        if (rec.getAlternativeJson() != null && !rec.getAlternativeJson().isBlank()
+                && !"null".equals(rec.getAlternativeJson().trim())) {
             allowed.add("alt");
         }
         return allowed;
     }
 
-    private Map<String, Object> sanitizedInput(LoadedContext ctx, GuideModels.FocusRecommendation focus) {
+    private Map<String, Object> sanitizedInput(LoadedContext ctx, GuideModels.FocusRecommendation focus,
+                                               List<GuideModels.Candidate> selectedCandidates,
+                                               List<GuideModels.FocusRecommendation> candidateFocuses) {
         Map<String, Object> input = new LinkedHashMap<>();
         input.put("courseCode", ctx.courseCode());
         input.put("targetKpId", focus.kpId());
@@ -671,21 +833,25 @@ public class GuideRecommendationService {
                 if (e != null && e.from() != null && e.to() != null) {
                     String type = e.type() == null ? "prerequisite" : e.type().toLowerCase(Locale.ROOT);
                     if ("prerequisite".equals(type) || "prereq".equals(type)) {
-                        prereqs.computeIfAbsent(e.from(), k -> new ArrayList<>()).add(e.to());
+                        prereqs.computeIfAbsent(e.to(), k -> new ArrayList<>()).add(e.from());
                     }
                 }
             }
         }
-        List<GuideModels.Candidate> candidates = ctx.ranking().candidates();
         List<Map<String, Object>> candidateList = new ArrayList<>();
         List<Map<String, Object>> actions = new ArrayList<>();
-        for (GuideModels.Candidate c : candidates) {
+        Set<String> targetCandidateIds = new LinkedHashSet<>();
+        for (GuideModels.Candidate c : selectedCandidates) {
             if (c == null || c.evidence() == null) {
                 continue;
             }
             GuideModels.KpEvidence ev = c.evidence();
+            if (ev.kpId() != null) {
+                targetCandidateIds.add(ev.kpId());
+            }
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("kpId", ev.kpId());
+            item.put("name", ev.name());
             item.put("category", c.category());
             item.put("priority", ev.priority());
             item.put("scorePct", ev.scorePct());
@@ -696,7 +862,7 @@ public class GuideRecommendationService {
             item.put("backlogCount", ev.backlogCount());
             item.put("canDrill", ev.canDrill());
             item.put("evidenceIds", ev.evidenceIds());
-            item.put("prerequisites", findPrereqs(ev.kpId(), prereqs));
+            item.put("prerequisites", new ArrayList<>(prereqs.getOrDefault(ev.kpId(), List.of())));
             List<String> errorTags = new ArrayList<>();
             if (ev.scorePct() != null && ev.scorePct() < 60) {
                 errorTags.add("score_low");
@@ -713,57 +879,92 @@ public class GuideRecommendationService {
             item.put("errorTags", errorTags);
             candidateList.add(item);
         }
-        // 行动白名单来自规则候选（每个候选的 steps/alternative）
-        for (GuideModels.Candidate c : candidates) {
-            if (c == null || c.evidence() == null) {
+        // 行动白名单直接来自已计算的规则推荐
+        for (GuideModels.FocusRecommendation f : candidateFocuses) {
+            if (f == null) {
                 continue;
             }
-            GuideModels.FocusRecommendation f = actionResolver.resolve("rule", c, ctx.studyRead().snapshot(),
-                    ctx.asOf(), "rule", "pending");
-            for (GuideModels.ActionStep s : f.steps()) {
-                Map<String, Object> a = new LinkedHashMap<>();
-                a.put("kpId", f.kpId());
-                a.put("stepId", s.stepId());
-                a.put("type", s.type());
-                a.put("kind", s.kind());
-                a.put("id", s.id());
-                a.put("startSec", s.startSec());
-                a.put("endSec", s.endSec());
-                a.put("taskNo", s.taskNo());
-                actions.add(a);
+            if (f.steps() != null) {
+                for (GuideModels.ActionStep s : f.steps()) {
+                    if (s == null) {
+                        continue;
+                    }
+                    Map<String, Object> a = new LinkedHashMap<>();
+                    a.put("kpId", f.kpId());
+                    a.put("stepId", s.stepId());
+                    a.put("title", s.title());
+                    a.put("type", s.type());
+                    a.put("kind", s.kind());
+                    a.put("id", s.id());
+                    a.put("startSec", s.startSec());
+                    a.put("endSec", s.endSec());
+                    a.put("taskNo", s.taskNo());
+                    actions.add(a);
+                }
             }
             if (f.alternative() != null) {
+                GuideModels.AlternativeAction alt = f.alternative();
                 Map<String, Object> a = new LinkedHashMap<>();
                 a.put("kpId", f.kpId());
                 a.put("stepId", "alt");
-                a.put("type", f.alternative().type());
-                a.put("kind", f.alternative().kind());
-                a.put("id", f.alternative().id());
-                a.put("startSec", f.alternative().startSec());
-                a.put("endSec", f.alternative().endSec());
-                a.put("taskNo", f.alternative().taskNo());
+                a.put("title", alternativeTitle(alt, candidateFocuses));
+                a.put("type", alt.type());
+                a.put("kind", alt.kind());
+                a.put("id", alt.id());
+                a.put("startSec", alt.startSec());
+                a.put("endSec", alt.endSec());
+                a.put("taskNo", alt.taskNo());
                 actions.add(a);
             }
         }
         input.put("candidates", candidateList);
         input.put("prerequisites", prereqs);
         input.put("actions", actions);
+        input.put("targetCandidateIds", new ArrayList<>(targetCandidateIds));
         return input;
     }
 
-    private List<String> findPrereqs(String kpId, Map<String, List<String>> prereqsBySource) {
-        List<String> out = new ArrayList<>();
-        if (prereqsBySource != null) {
-            prereqsBySource.forEach((from, tos) -> {
-                if (tos != null && tos.contains(kpId)) {
-                    out.add(from);
-                }
-            });
-        }
-        return out;
+    private boolean sameAction(GuideModels.ActionStep s, GuideModels.AlternativeAction a) {
+        return s != null && a != null
+                && Objects.equals(s.type(), a.type())
+                && Objects.equals(s.kind(), a.kind())
+                && Objects.equals(s.id(), a.id())
+                && Objects.equals(s.taskNo(), a.taskNo());
     }
 
-    private GuideModels.ProgressSummary buildProgress(GuideModels.StudySnapshot study) {
+    private String alternativeTitle(GuideModels.AlternativeAction alt,
+                                    List<GuideModels.FocusRecommendation> candidateFocuses) {
+        if (alt == null) {
+            return "备选行动";
+        }
+        if (candidateFocuses != null) {
+            for (GuideModels.FocusRecommendation f : candidateFocuses) {
+                if (f == null || f.steps() == null) {
+                    continue;
+                }
+                for (GuideModels.ActionStep s : f.steps()) {
+                    if (sameAction(s, alt) && s.title() != null && !s.title().isBlank()) {
+                        return s.title();
+                    }
+                }
+            }
+        }
+        if ("task".equals(alt.type()) && alt.taskNo() != null && !alt.taskNo().isBlank()) {
+            return "完成任务：" + alt.taskNo();
+        }
+        return "备选行动";
+    }
+
+    private GuideModels.ProgressSummary buildProgress(GuideModels.StudySnapshot study,
+                                                      List<GuideModels.KpEvidence> evidences) {
+        Map<String, GuideModels.KpEvidence> byKp = new HashMap<>();
+        if (evidences != null) {
+            for (GuideModels.KpEvidence ev : evidences) {
+                if (ev != null && ev.kpId() != null) {
+                    byKp.putIfAbsent(ev.kpId(), ev);
+                }
+            }
+        }
         int total = 0;
         int mastered = 0;
         int evidenced = 0;
@@ -778,20 +979,22 @@ public class GuideRecommendationService {
                 continue;
             }
             total++;
-            String state = GuideEvidenceAssembler.stateFromMastery(n.mastery());
+            GuideModels.KpEvidence ev = byKp.get(n.kpId());
+            String state = ev == null || ev.state() == null ? "unknown" : ev.state();
             counts.merge(state, 1, Integer::sum);
-            if (n.mastery() != null) {
+            if (ev != null && (ev.g() != null || ev.m() != null)) {
                 evidenced++;
             }
             if ("mastered".equals(state)) {
                 mastered++;
             }
         }
-        return new GuideModels.ProgressSummary(mastered, total, evidenced, true, null, null, counts);
+        return new GuideModels.ProgressSummary(mastered, total, evidenced, total > 0, null, null, counts);
     }
 
-    private GuideModels.TaskCounts buildTaskCounts(GuideModels.StudySnapshot study) {
+    private GuideModels.TaskCounts buildTaskCounts(GuideModels.StudySnapshot study, OffsetDateTime asOf) {
         List<GuideModels.StudyTask> tasks = validStudyTasks(study);
+        Set<String> doneStates = Set.of("submitted", "graded", "completed", "done", "passed");
         int total = tasks.size();
         int done = 0;
         int pending = 0;
@@ -800,21 +1003,24 @@ public class GuideRecommendationService {
         int overdue = 0;
         for (GuideModels.StudyTask t : tasks) {
             String state = stateOfTask(t);
-            switch (state) {
-                case "completed", "done", "graded", "passed", "submitted" -> done++;
-                default -> {
+            boolean completed = doneStates.contains(state);
+            OffsetDateTime deadline = GuideSupport.parseOffset(t.deadline());
+            boolean overdueFlag = !completed && deadline != null && deadline.isBefore(asOf)
+                    && !"returned".equals(state);
+            if (completed) {
+                done++;
+                if ("submitted".equals(state)) {
+                    awaiting++;
                 }
-            }
-            switch (state) {
-                case "submitted" -> awaiting++;
-                case "pending" -> {
-                    if (GuideEvidenceAssembler.isBacklog(t)) {
-                        pending++;
-                    }
+            } else {
+                if ("returned".equals(state)) {
+                    returned++;
                 }
-                case "returned" -> returned++;
-                case "overdue" -> overdue++;
-                default -> {
+                if (overdueFlag || "overdue".equals(state)) {
+                    overdue++;
+                }
+                if (!"returned".equals(state) && !overdueFlag && !"overdue".equals(state)) {
+                    pending++;
                 }
             }
         }
@@ -869,7 +1075,22 @@ public class GuideRecommendationService {
         if (assessment == null || assessment.results() == null) {
             return List.of();
         }
-        List<GuideModels.GradeRecord> sorted = new ArrayList<>(assessment.results());
+        List<GuideModels.GradeRecord> sorted = new ArrayList<>();
+        Map<GuideModels.GradeRecord, Double> pctByRecord = new java.util.IdentityHashMap<>();
+        for (GuideModels.GradeRecord r : assessment.results()) {
+            if (r == null || !r.published()) continue;
+            Double pct = null;
+            if (r.score() != null && r.maxScore() != null && r.maxScore() > 0) {
+                pct = GuideSupport.round1(r.score() * 100.0 / r.maxScore());
+            } else if (r.scorePct() != null) {
+                pct = r.scorePct();
+            }
+            // 先校验有效百分比，再截最近 7 条；无效/缺满分记录不能挤掉更早的有效点
+            if (pct == null || pct < 0 || pct > 100) continue;
+            Double finalPct = GuideSupport.round1(pct);
+            pctByRecord.put(r, finalPct);
+            sorted.add(r);
+        }
         sorted.sort(Comparator
                 .comparing((GuideModels.GradeRecord r) -> GuideSupport.parseOffset(r.gradedAt()),
                         Comparator.nullsFirst(Comparator.naturalOrder()))
@@ -879,37 +1100,83 @@ public class GuideRecommendationService {
         }
         List<GuideModels.TrendPoint> out = new ArrayList<>();
         for (GuideModels.GradeRecord r : sorted) {
-            Double pct = r.scorePct();
-            if (pct == null && r.score() != null && r.maxScore() != null && r.maxScore() > 0) {
-                pct = GuideSupport.round1(r.score() * 100.0 / r.maxScore());
-            }
             out.add(new GuideModels.TrendPoint(r.taskNo(), r.taskName(), r.submissionId(), r.attemptNo(),
-                    r.revision(), r.score(), r.maxScore(), pct, r.gradedAt(), r.kpIds(), r.feedback()));
+                    r.revision(), r.score(), r.maxScore(), pctByRecord.get(r), r.gradedAt(), r.kpIds(),
+                    r.feedback()));
         }
         return out;
     }
 
     private GuideModels.RecentChange buildRecentChange(String studentNo, String courseCode,
                                                        GuideModels.StudySnapshot study, OffsetDateTime asOf) {
+        GuideModels.StudyDrill latest = null;
         if (study != null && study.recentDrills() != null) {
-            GuideModels.StudyDrill latest = study.recentDrills().stream()
-                    .filter(d -> d != null && d.finishedAt() != null)
-                    .max(Comparator.comparing(d -> {
+            latest = study.recentDrills().stream()
+                    .filter(Objects::nonNull)
+                    .sorted(Comparator.comparing((GuideModels.StudyDrill d) -> {
                         OffsetDateTime t = GuideSupport.parseOffset(d.finishedAt());
                         return t == null ? OffsetDateTime.MIN : t;
-                    }))
-                    .orElse(study.recentDrills().isEmpty() ? null : study.recentDrills().get(0));
-            if (latest != null) {
-                String name = null;
-                for (GuideModels.StudyNode n : study.nodes()) {
-                    if (n != null && Objects.equals(n.kpId(), latest.kpId())) {
-                        name = n.name();
-                        break;
+                    }).reversed())
+                    .findFirst().orElse(null);
+        }
+        if (latest != null && latest.masteryBefore() != null && latest.masteryAfter() != null) {
+            String name = findNodeName(study, latest.kpId());
+            return new GuideModels.RecentChange(latest.attemptId(), latest.kpId(), name,
+                    latest.correctCount(), latest.total(), latest.masteryBefore(), latest.masteryAfter(),
+                    latest.finishedAt(), "drill");
+        }
+        if (latest != null && latest.attemptId() != null && !latest.attemptId().isBlank()) {
+            try {
+                List<LearningAnswerEvidence> evidences = answerEvidenceMapper.selectList(
+                        new LambdaQueryWrapper<LearningAnswerEvidence>()
+                                .eq(LearningAnswerEvidence::getStudentNo, studentNo)
+                                .eq(LearningAnswerEvidence::getCourseCode, courseCode)
+                                .eq(LearningAnswerEvidence::getKnowledgePointId, latest.kpId())
+                                .eq(LearningAnswerEvidence::getSourceId, latest.attemptId()));
+                List<String> evidenceIds = new ArrayList<>();
+                if (evidences != null) {
+                    for (LearningAnswerEvidence ev : evidences) {
+                        if (ev != null && ev.getEvidenceId() != null && !ev.getEvidenceId().isBlank()) {
+                            evidenceIds.add(ev.getEvidenceId());
+                        }
                     }
                 }
-                return new GuideModels.RecentChange(latest.attemptId(), latest.kpId(), name,
-                        latest.correctCount(), latest.total(), latest.masteryBefore(), latest.masteryAfter(),
-                        latest.finishedAt(), "drill");
+                if (!evidenceIds.isEmpty()) {
+                    List<KnowledgeMasteryHistory> rows = historyMapper.selectList(
+                            new LambdaQueryWrapper<KnowledgeMasteryHistory>()
+                                    .eq(KnowledgeMasteryHistory::getStudentNo, studentNo)
+                                    .eq(KnowledgeMasteryHistory::getCourseCode, courseCode)
+                                    .in(KnowledgeMasteryHistory::getEvidenceId, evidenceIds)
+                                    .orderByAsc(KnowledgeMasteryHistory::getCreatedAt));
+                    if (rows != null && !rows.isEmpty()) {
+                        // 同一批次可能写多条前后快照：取批内首条 beforeScore 与末条 afterScore 聚合，避免错配
+                        KnowledgeMasteryHistory first = rows.stream().filter(Objects::nonNull)
+                                .filter(h -> h.getBeforeScore() != null).findFirst().orElse(null);
+                        KnowledgeMasteryHistory last = null;
+                        for (int i = rows.size() - 1; i >= 0; i--) {
+                            KnowledgeMasteryHistory h = rows.get(i);
+                            if (h != null && h.getAfterScore() != null) {
+                                last = h;
+                                break;
+                            }
+                        }
+                        if (first != null && last != null) {
+                            String kpId = latest.kpId() != null ? latest.kpId() : first.getKnowledgePointId();
+                            if (kpId == null) kpId = first.getKnowledgePointId();
+                            String name = findNodeName(study, kpId);
+                            if (name == null) {
+                                name = resolveKpName(studentNo, courseCode, kpId);
+                            }
+                            String finishedAt = latest.finishedAt() != null ? latest.finishedAt()
+                                    : GuideSupport.formatTime(last.getCreatedAt());
+                            return new GuideModels.RecentChange(latest.attemptId(), kpId, name,
+                                    latest.correctCount(), latest.total(), first.getBeforeScore(),
+                                    last.getAfterScore(), finishedAt, "history");
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // fall through to latest history
             }
         }
         try {

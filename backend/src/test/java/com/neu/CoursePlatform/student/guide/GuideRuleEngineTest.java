@@ -93,21 +93,137 @@ class GuideRuleEngineTest {
 
     @Test
     void weakPrerequisiteIsPromotedBeforeTargetWithRelation() {
-        GuideModels.StudySnapshot study = new GuideModels.StudySnapshot("1", "g1", "e1",
-                List.of(new GuideModels.StudyNode("201", "先修", null, 3, true),
-                        new GuideModels.StudyNode("202", "目标", null, 3, true)),
-                List.of(new GuideModels.StudyEdge("201", "202", "prerequisite")),
-                List.of(), List.of(), List.of(), List.of(), List.of());
-        GuideModels.AssessmentSnapshot assessment = new GuideModels.AssessmentSnapshot("1", "v1", List.of(),
-                List.of(), List.of(new GuideModels.KpScoreRecord("201", "先修", 59.0, 3, null, null, "test"),
-                new GuideModels.KpScoreRecord("202", "目标", 20.0, 3, null, null, "test")),
-                "test", "ok", null, null);
+        GuideModels.StudySnapshot study = weakPrereqStudy();
+        GuideModels.AssessmentSnapshot assessment = weakPrereqAssessment();
         OffsetDateTime at = GuideTestFixtures.at();
         GuideModels.RankingResult ranking = ranker.rank(assembler.assemble(study, assessment, at), study, at);
         assertNotNull(ranking.focus());
         assertEquals("201", ranking.focus().evidence().kpId());
         assertEquals("目标", ranking.focus().relationTargetName());
         assertEquals(2, ranking.candidates().size());
+    }
+
+    @Test
+    void prereqWithLearningMasteryAllowsNextNewPoint() {
+        GuideModels.StudySnapshot study = new GuideModels.StudySnapshot("1", "g1", "e1",
+                List.of(new GuideModels.StudyNode("201", "先修", 70, 3, true),
+                        new GuideModels.StudyNode("202", "新点", null, 4, true)),
+                List.of(new GuideModels.StudyEdge("201", "202", "prerequisite")),
+                List.of(), List.of(), List.of(), List.of(), List.of());
+        GuideModels.AssessmentSnapshot assessment = new GuideModels.AssessmentSnapshot("1", "v1", List.of(),
+                List.of(), List.of(), "test", "ok", null, null);
+        OffsetDateTime at = GuideTestFixtures.at();
+        GuideModels.RankingResult ranking = ranker.rank(assembler.assemble(study, assessment, at), study, at);
+        assertNotNull(ranking.focus());
+        assertEquals("202", ranking.focus().evidence().kpId());
+        assertEquals("new", ranking.focus().category());
+    }
+
+    @Test
+    void relationReasonIsNotDuplicated() {
+        GuideModels.StudySnapshot study = weakPrereqStudy();
+        GuideModels.AssessmentSnapshot assessment = weakPrereqAssessment();
+        OffsetDateTime at = GuideTestFixtures.at();
+        GuideModels.RankingResult ranking = ranker.rank(assembler.assemble(study, assessment, at), study, at);
+        GuideModels.FocusRecommendation focus = resolver.resolve("r", ranking.focus(), study, at, "rule", "mock");
+        assertEquals("201", focus.kpId());
+        assertTrue(focus.reason().contains("先补《先修》"));
+        assertEquals(focus.reason().indexOf("先补《先修》"), focus.reason().lastIndexOf("先补《先修》"));
+        assertTrue(focus.reason().contains("最近得分率为 59%"));
+        assertFalse(focus.reason().contains("。先补《"));
+    }
+
+    @Test
+    void ruleCheckUsesUnifiedTemplate() {
+        OffsetDateTime at = GuideTestFixtures.at();
+        JsonNode input = GuideTestFixtures.baseInput();
+        GuideModels.StudySnapshot study = GuideTestFixtures.study(input);
+        GuideModels.AssessmentSnapshot assessment = GuideTestFixtures.assessment(input);
+        GuideModels.RankingResult ranking = ranker.rank(assembler.assemble(study, assessment, at), study, at);
+        GuideModels.FocusRecommendation focus = resolver.resolve("r", ranking.focus(), study, at, "rule", "mock");
+        assertEquals("换一组“列表切片”题目，不看提示独立完成并说明理由。", focus.check());
+
+        JsonNode coldInput = GuideTestFixtures.scenarioInput(3);
+        GuideModels.StudySnapshot coldStudy = GuideTestFixtures.study(coldInput);
+        GuideModels.AssessmentSnapshot coldAssessment = GuideTestFixtures.assessment(coldInput);
+        GuideModels.RankingResult coldRanking = ranker.rank(
+                assembler.assemble(coldStudy, coldAssessment, at), coldStudy, at);
+        GuideModels.FocusRecommendation coldFocus = resolver.resolve("r", coldRanking.focus(), coldStudy, at,
+                "rule", "mock");
+        assertEquals("换一组“" + coldFocus.kpName() + "”题目，不看提示独立完成并说明理由。", coldFocus.check());
+    }
+
+    @Test
+    void secondCandidatePrimaryBecomesAlternative() {
+        GuideModels.StudySnapshot study = new GuideModels.StudySnapshot("1", "g1", "e1",
+                List.of(new GuideModels.StudyNode("401", "主薄弱", 10, 3, true),
+                        new GuideModels.StudyNode("402", "次薄弱", 40, 3, false)),
+                List.of(), List.of(),
+                List.of(new GuideModels.StudyResource("upload", "701", "视频", "video",
+                        List.of("401"), 0, 10, null, true)),
+                List.of(), List.of(), List.of());
+        GuideModels.AssessmentSnapshot assessment = new GuideModels.AssessmentSnapshot("1", "v1", List.of(),
+                List.of(), List.of(), "test", "ok", null, null);
+        OffsetDateTime at = GuideTestFixtures.at();
+        GuideModels.RankingResult ranking = ranker.rank(assembler.assemble(study, assessment, at), study, at);
+        assertNotNull(ranking.focus());
+        assertEquals("401", ranking.focus().evidence().kpId());
+        GuideModels.Candidate secondCandidate = ranking.candidates().stream()
+                .filter(c -> "402".equals(c.evidence().kpId())).findFirst().orElse(null);
+        assertNotNull(secondCandidate);
+        GuideModels.FocusRecommendation secondFocus = resolver.resolve("r2", secondCandidate, study, at,
+                "rule", "mock");
+        GuideModels.ActionStep secondPrimary = secondFocus.steps().get(0);
+        GuideModels.FocusRecommendation focus = resolver.resolve("r", ranking.focus(), study, at, "rule", "mock",
+                secondPrimary);
+        assertNotNull(focus.alternative());
+        assertEquals(secondPrimary.type(), focus.alternative().type());
+        assertEquals("map", focus.alternative().type());
+        assertEquals("402", focus.alternative().kpId());
+        assertEquals("402", focus.alternative().id());
+
+        GuideModels.FocusRecommendation noSecond = resolver.resolve("r", ranking.focus(), study, at, "rule", "mock");
+        assertNotNull(noSecond.alternative());
+        assertFalse("402".equals(noSecond.alternative().id()));
+    }
+
+    @Test
+    void recentGoodDrillRequiresBothRecentDrillsGood() {
+        JsonNode input = GuideTestFixtures.baseInput();
+        GuideModels.StudySnapshot base = GuideTestFixtures.study(input);
+        GuideModels.AssessmentSnapshot assessment = GuideTestFixtures.assessment(input);
+        OffsetDateTime at = GuideTestFixtures.at();
+
+        GuideModels.StudyDrill oldBad = new GuideModels.StudyDrill("D8", "102", "R7", "N4", 1, 3,
+                "2026-12-18T11:00:00+08:00", 55, 55);
+        GuideModels.StudyDrill latestGood = new GuideModels.StudyDrill("D9", "102", "R7", "N4", 2, 3,
+                "2026-12-18T12:06:00+08:00", 55, 58);
+
+        GuideModels.StudySnapshot oldFirst = withDrills(base, List.of(oldBad, latestGood));
+        GuideModels.RankingResult rankingOldFirst = ranker.rank(
+                assembler.assemble(oldFirst, assessment, at), oldFirst, at);
+        GuideModels.FocusRecommendation focusOldFirst = resolver.resolve("r", rankingOldFirst.focus(), oldFirst, at,
+                "rule", "mock");
+        assertEquals("resource", focusOldFirst.steps().get(0).type());
+
+        GuideModels.StudySnapshot newFirst = withDrills(base, List.of(latestGood, oldBad));
+        GuideModels.RankingResult rankingNewFirst = ranker.rank(
+                assembler.assemble(newFirst, assessment, at), newFirst, at);
+        GuideModels.FocusRecommendation focusNewFirst = resolver.resolve("r", rankingNewFirst.focus(), newFirst, at,
+                "rule", "mock");
+        assertEquals("resource", focusNewFirst.steps().get(0).type());
+
+        GuideModels.StudyDrill oldGood = new GuideModels.StudyDrill("D7", "102", "R7", "N4", 2, 3,
+                "2026-12-18T10:00:00+08:00", 50, 55);
+        GuideModels.StudyDrill latestGood3 = new GuideModels.StudyDrill("D9", "102", "R7", "N4", 3, 3,
+                "2026-12-18T12:06:00+08:00", 55, 60);
+        GuideModels.StudySnapshot bothGood = withDrills(base, List.of(oldGood, latestGood3));
+        GuideModels.RankingResult rankingBothGood = ranker.rank(
+                assembler.assemble(bothGood, assessment, at), bothGood, at);
+        GuideModels.FocusRecommendation focusBothGood = resolver.resolve("r", rankingBothGood.focus(), bothGood, at,
+                "rule", "mock");
+        assertEquals("map", focusBothGood.steps().get(0).type());
+        assertTrue(focusBothGood.reason().contains("已练达标"));
     }
 
     @Test
@@ -241,6 +357,114 @@ class GuideRuleEngineTest {
         assertNotNull(kp102);
         assertEquals(57.5, kp102.priority(), 0.0001);
         assertEquals(2, kp102.taskDenominator());
+    }
+
+    @Test
+    void replayFactorSupportsPassesAndDocReplaysFallback() {
+        assertEquals(0.5, assembler.replayFactor(
+                new GuideModels.StudyBehavior("102", "video", "701", 0, 20, 2, null, null, null)), 0.0001);
+        assertEquals(0.0, assembler.replayFactor(
+                new GuideModels.StudyBehavior("102", "video", "701", 0, 20, 1, null, null, null)), 0.0001);
+        assertEquals(1.0, assembler.replayFactor(
+                new GuideModels.StudyBehavior("102", "video", "701", 0, 20, 5, null, null, null)), 0.0001);
+        assertEquals(0.0, assembler.replayFactor(
+                new GuideModels.StudyBehavior("102", "video", "701", 0, 20, 5, 0, null, null)), 0.0001);
+        assertEquals(1.0, assembler.replayFactor(
+                new GuideModels.StudyBehavior("102", "doc", "702", null, null, null, 3, null, null)), 0.0001);
+        assertEquals(0.3333, assembler.replayFactor(
+                new GuideModels.StudyBehavior("102", "doc", "702", null, null, null, 1, null, null)), 0.0001);
+        assertEquals(0.0, assembler.replayFactor(
+                new GuideModels.StudyBehavior("102", "doc", "702", null, null, 3, null, null, null)), 0.0001);
+    }
+
+    @Test
+    void behaviorOutsideSevenDaysIsIgnored() {
+        JsonNode input = GuideTestFixtures.baseInput();
+        GuideModels.StudySnapshot base = GuideTestFixtures.study(input);
+        GuideModels.AssessmentSnapshot assessment = GuideTestFixtures.assessment(input);
+        OffsetDateTime at = GuideTestFixtures.at();
+
+        GuideModels.StudyBehavior oldBehavior = new GuideModels.StudyBehavior("102", "upload", "701", 120, 150,
+                3, 2, null, 30, at.minusDays(8).toString());
+        GuideModels.KpEvidence oldKp = find(assembler.assemble(withBehavior(base, oldBehavior), assessment, at), "102");
+        assertNotNull(oldKp);
+        assertEquals(0.0, oldKp.r(), 0.0001);
+        assertEquals(0, oldKp.replayCount());
+        assertTrue(oldKp.kpBehaviors().isEmpty());
+        assertTrue(oldKp.evidenceIds().stream().noneMatch(id -> id.startsWith("video:")));
+        assertEquals(47.5, oldKp.priority(), 0.0001);
+
+        GuideModels.StudyBehavior recent = new GuideModels.StudyBehavior("102", "upload", "701", 120, 150,
+                3, 2, null, 30, at.minusDays(1).toString());
+        GuideModels.KpEvidence recentKp = find(assembler.assemble(withBehavior(base, recent), assessment, at), "102");
+        assertNotNull(recentKp);
+        assertEquals(1.0, recentKp.r(), 0.0001);
+        assertEquals(2, recentKp.replayCount());
+        assertTrue(recentKp.evidenceIds().contains("video:701:120"));
+        assertEquals(57.5, recentKp.priority(), 0.0001);
+
+        GuideModels.StudyBehavior legacy = new GuideModels.StudyBehavior("102", "upload", "701", 120, 150,
+                3, 2, null, 30, null);
+        GuideModels.KpEvidence legacyKp = find(assembler.assemble(withBehavior(base, legacy), assessment, at), "102");
+        assertNotNull(legacyKp);
+        assertEquals(57.5, legacyKp.priority(), 0.0001);
+    }
+
+    @Test
+    void stateFromEvidenceUsesBothGradeAndMastery() {
+        assertEquals("weak", GuideEvidenceAssembler.stateFromEvidence(null, 40.0, 0.6, null));
+        assertEquals("learning", GuideEvidenceAssembler.stateFromEvidence(null, 70.0, 0.3, null));
+        assertEquals("learning", GuideEvidenceAssembler.stateFromEvidence(null, 90.0, 0.1, null));
+        assertEquals("mastered", GuideEvidenceAssembler.stateFromEvidence(90, 70.0, 0.3, 0.1));
+        assertEquals("weak", GuideEvidenceAssembler.stateFromEvidence(90, 40.0, 0.6, 0.1));
+        assertEquals("mastered", GuideEvidenceAssembler.stateFromEvidence(90, 90.0, 0.1, 0.1));
+        assertEquals("mastered", GuideEvidenceAssembler.stateFromEvidence(85, null, null, 0.15));
+        assertEquals("learning", GuideEvidenceAssembler.stateFromEvidence(84, null, null, 0.16));
+        assertEquals("unknown", GuideEvidenceAssembler.stateFromEvidence(null, null, null, null));
+        assertEquals("weak", GuideEvidenceAssembler.stateFromEvidence(30, 80.0, 0.2, 0.7));
+    }
+
+    @Test
+    void assembleStateUsesGradeWhenMasteryMissing() {
+        GuideModels.StudySnapshot study = new GuideModels.StudySnapshot("1", "g1", "e1",
+                List.of(new GuideModels.StudyNode("102", "列表切片", null, 3, true)),
+                List.of(), List.of(), List.of(), List.of(), null, List.of());
+        GuideModels.AssessmentSnapshot assessment = new GuideModels.AssessmentSnapshot("1", "v1", List.of(), List.of(),
+                List.of(new GuideModels.KpScoreRecord("102", "列表切片", 90.0, 3, null, null, "test")),
+                "test", "ok", null, null);
+        List<GuideModels.KpEvidence> evidences = assembler.assemble(study, assessment, GuideTestFixtures.at());
+        GuideModels.KpEvidence kp102 = find(evidences, "102");
+        assertNotNull(kp102);
+        assertEquals("learning", kp102.state());
+        assertEquals(10.0, kp102.priority(), 0.0001);
+        assertTrue(kp102.evidenceIds().contains("grade:kp:102"));
+    }
+
+    private GuideModels.StudySnapshot withBehavior(GuideModels.StudySnapshot base, GuideModels.StudyBehavior behavior) {
+        return new GuideModels.StudySnapshot(base.courseCode(), base.graphVersion(), base.evidenceVersion(),
+                base.nodes(), base.edges(), base.abilities(), base.resources(), base.tasks(),
+                List.of(behavior), base.recentDrills());
+    }
+
+    private GuideModels.StudySnapshot withDrills(GuideModels.StudySnapshot base, List<GuideModels.StudyDrill> drills) {
+        return new GuideModels.StudySnapshot(base.courseCode(), base.graphVersion(), base.evidenceVersion(),
+                base.nodes(), base.edges(), base.abilities(), base.resources(), base.tasks(),
+                base.behavior(), drills);
+    }
+
+    private GuideModels.StudySnapshot weakPrereqStudy() {
+        return new GuideModels.StudySnapshot("1", "g1", "e1",
+                List.of(new GuideModels.StudyNode("201", "先修", null, 3, true),
+                        new GuideModels.StudyNode("202", "目标", null, 3, true)),
+                List.of(new GuideModels.StudyEdge("201", "202", "prerequisite")),
+                List.of(), List.of(), List.of(), List.of(), List.of());
+    }
+
+    private GuideModels.AssessmentSnapshot weakPrereqAssessment() {
+        return new GuideModels.AssessmentSnapshot("1", "v1", List.of(),
+                List.of(), List.of(new GuideModels.KpScoreRecord("201", "先修", 59.0, 3, null, null, "test"),
+                new GuideModels.KpScoreRecord("202", "目标", 20.0, 3, null, null, "test")),
+                "test", "ok", null, null);
     }
 
     private GuideModels.KpEvidence find(List<GuideModels.KpEvidence> list, String kpId) {

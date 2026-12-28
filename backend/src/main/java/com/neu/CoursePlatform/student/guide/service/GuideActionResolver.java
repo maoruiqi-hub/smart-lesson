@@ -20,6 +20,13 @@ public class GuideActionResolver {
     public GuideModels.FocusRecommendation resolve(String recId, GuideModels.Candidate candidate,
                                                    GuideModels.StudySnapshot study, OffsetDateTime asOf,
                                                    String source, String modelStatus) {
+        return resolve(recId, candidate, study, asOf, source, modelStatus, null);
+    }
+
+    public GuideModels.FocusRecommendation resolve(String recId, GuideModels.Candidate candidate,
+                                                   GuideModels.StudySnapshot study, OffsetDateTime asOf,
+                                                   String source, String modelStatus,
+                                                   GuideModels.ActionStep secondCandidatePrimary) {
         GuideModels.KpEvidence ev = candidate.evidence();
         String kpId = ev.kpId();
         String kpName = ev.name();
@@ -111,7 +118,8 @@ public class GuideActionResolver {
                     s.endSec(), s.kpId(), s.taskNo(), s.title()));
         }
 
-        GuideModels.AlternativeAction alternative = buildAlternative(kpId, normalizedSteps, task, drill, doc);
+        GuideModels.AlternativeAction alternative = buildAlternative(kpId, normalizedSteps, task, drill, doc,
+                secondCandidatePrimary);
         String reason = buildReason(candidate, recentGood, video, normalizedSteps);
         String check = buildCheck(category, kpName);
 
@@ -122,9 +130,24 @@ public class GuideActionResolver {
     public GuideModels.AlternativeAction buildAlternative(String kpId, List<GuideModels.ActionStep> steps,
                                                           GuideModels.StudyTask task, boolean drill,
                                                           GuideModels.StudyResource doc) {
+        return buildAlternative(kpId, steps, task, drill, doc, null);
+    }
+
+    public GuideModels.AlternativeAction buildAlternative(String kpId, List<GuideModels.ActionStep> steps,
+                                                          GuideModels.StudyTask task, boolean drill,
+                                                          GuideModels.StudyResource doc,
+                                                          GuideModels.ActionStep secondCandidatePrimary) {
         boolean hasTask = steps.stream().anyMatch(s -> "task".equals(s.type()));
         if (task != null && !hasTask) {
             return new GuideModels.AlternativeAction("alt", "task", "task", task.taskNo(), null, null, kpId, task.taskNo());
+        }
+        if (secondCandidatePrimary != null) {
+            String targetKpId = secondCandidatePrimary.kpId() == null || secondCandidatePrimary.kpId().isBlank()
+                    ? kpId : secondCandidatePrimary.kpId();
+            return new GuideModels.AlternativeAction("alt", secondCandidatePrimary.type(),
+                    secondCandidatePrimary.kind(), secondCandidatePrimary.id(),
+                    secondCandidatePrimary.startSec(), secondCandidatePrimary.endSec(),
+                    targetKpId, secondCandidatePrimary.taskNo());
         }
         boolean hasDrill = steps.stream().anyMatch(s -> "drill".equals(s.type()));
         if (drill && !hasDrill) {
@@ -145,8 +168,9 @@ public class GuideActionResolver {
                                GuideModels.StudyResource video, List<GuideModels.ActionStep> steps) {
         GuideModels.KpEvidence ev = candidate.evidence();
         List<String> parts = new ArrayList<>();
+        String relation = null;
         if (candidate.relationTargetName() != null) {
-            parts.add("先补《" + ev.name() + "》，它是《" + candidate.relationTargetName() + "》的先修。");
+            relation = "先补《" + ev.name() + "》，它是《" + candidate.relationTargetName() + "》的先修。";
         }
         if (ev.scorePct() != null) {
             parts.add("最近得分率为 " + trimNumber(ev.scorePct()) + "%");
@@ -161,8 +185,8 @@ public class GuideActionResolver {
             parts.add("同段视频已回看 " + ev.replayCount() + " 次");
         }
         String fact;
-        if (candidate.relationTargetName() != null) {
-            fact = parts.get(0) + (parts.size() > 1 ? joinFactTail(parts) : "");
+        if (relation != null) {
+            fact = parts.isEmpty() ? relation : relation + joinFactTail(parts) + "。";
         } else if (parts.isEmpty()) {
             if ("cold_start".equals(candidate.category())) {
                 fact = "《" + ev.name() + "》尚无作答证据，先从首次诊断开始。";
@@ -202,13 +226,7 @@ public class GuideActionResolver {
     }
 
     private String buildCheck(String category, String kpName) {
-        return switch (category) {
-            case "cold_start" -> "完成首次诊断后，系统会根据作答结果生成下一步建议。";
-            case "new" -> "完成《" + kpName + "》首次诊断后，系统会按新证据更新建议。";
-            case "task" -> "提交任务后，系统会按最新成绩或证据更新建议。";
-            case "behavior" -> "完成对应练习后，再看系统更新。";
-            default -> "练完后回到原关，确认《" + kpName + "》的掌握度是否提升。";
-        };
+        return "换一组“" + kpName + "”题目，不看提示独立完成并说明理由。";
     }
 
     private GuideModels.StudyResource pickVideo(List<GuideModels.StudyResource> resources, String kpId) {
@@ -315,18 +333,33 @@ public class GuideActionResolver {
         if (study == null || study.recentDrills() == null) {
             return null;
         }
-        return study.recentDrills().stream()
+        List<GuideModels.StudyDrill> drills = study.recentDrills().stream()
                 .filter(d -> d != null && kpId.equals(d.kpId()) && d.total() != null && d.total() > 0
-                        && d.correctCount() != null && d.correctCount() * 3 >= d.total() * 2)
+                        && d.correctCount() != null)
                 .filter(d -> {
                     OffsetDateTime t = GuideSupport.parseOffset(d.finishedAt());
                     return t == null || !t.isBefore(asOf.minusDays(7));
                 })
-                .max(Comparator.comparing(d -> {
+                .sorted(Comparator.comparing((GuideModels.StudyDrill d) -> {
                     OffsetDateTime t = GuideSupport.parseOffset(d.finishedAt());
                     return t == null ? OffsetDateTime.MIN : t;
-                }))
-                .orElse(null);
+                }).reversed())
+                .toList();
+        if (drills.isEmpty()) {
+            return null;
+        }
+        GuideModels.StudyDrill latest = drills.get(0);
+        if (!isGoodDrill(latest)) {
+            return null;
+        }
+        if (drills.size() >= 2 && !isGoodDrill(drills.get(1))) {
+            return null;
+        }
+        return latest;
+    }
+
+    private boolean isGoodDrill(GuideModels.StudyDrill d) {
+        return d.correctCount() * 3 >= d.total() * 2;
     }
 
     private String trimNumber(double v) {

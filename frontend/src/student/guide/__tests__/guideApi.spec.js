@@ -15,7 +15,8 @@ import {
   refreshGuide,
   getGuideRecommendation,
   postGuideFeedback,
-  getLatestTowerRun
+  getLatestTowerRun,
+  getGuideArchive
 } from '../api'
 
 describe('guide api', () => {
@@ -41,6 +42,8 @@ describe('guide api', () => {
     expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/student/guide/recommendations/rec-1/feedback', {
       actionId: 's0', event: 'open', stepId: 's0'
     })
+    await getGuideArchive('1')
+    expect(mockAxiosInstance.get).toHaveBeenLastCalledWith('/api/student/guide/archive', { params: { courseCode: '1' } })
     await getLatestTowerRun('7701', '1')
     expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/students/7701/tower-run/latest', {
       params: { course_id: '1' }
