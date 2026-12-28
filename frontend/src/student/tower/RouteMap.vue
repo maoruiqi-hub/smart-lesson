@@ -156,10 +156,10 @@ watch(picked,()=>{
 <style scoped>
 .route-stage {
   flex:1; position:relative; display:grid; grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr; align-items:center;
-  min-height:530px; color:#f8edcf; background:linear-gradient(180deg,#06080c26,#06080c42),var(--map) center/100% 100% no-repeat;
+  min-height:530px; color:#f8edcf; background:url('./art/tower-route-map.jpg') center/cover no-repeat;
 }
 .route-bar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:8px clamp(12px,3vw,40px)}
-.route-bar h1 {margin:0;color:#ffe7b4;font:600 clamp(15px,1.3vw,18px)/1.5 var(--serif);text-shadow:0 1px 4px #140900,0 0 10px #140900}
+.route-bar h1 {margin:0;padding:4px 14px;border:1px solid #a27b43;border-radius:999px;background:#281b12e8;color:#ffe7b4;font:600 clamp(14px,1.2vw,16px)/1.45 var(--serif);text-shadow:0 1px 2px #140900}
 .node-panel h2 {margin:4px 0 0;font:700 clamp(27px,2.5vw,42px)/1.35 var(--serif);color:#ffeac4}
 .kicker {color:#e9bb74;font-size:14px;font-weight:600;letter-spacing:.1em}
 .route-tools {display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
@@ -169,7 +169,7 @@ watch(picked,()=>{
 .route-stage button:hover:enabled {color:#fff4d8;filter:brightness(1.15)}
 .route-stage button:focus-visible,.route-scroll:focus-visible {outline:2px solid #dfab53;outline-offset:3px}
 .map-stage {position:relative;align-self:stretch;min-width:0}
-.route-scroll {position:absolute;inset:2% 8%;scrollbar-gutter:stable both-edges;overflow:auto;scrollbar-width:thin;scrollbar-color:#68431b73 transparent;overscroll-behavior:contain}
+.route-scroll {position:absolute;inset:2% clamp(16px,17%,260px);scrollbar-gutter:stable both-edges;overflow:auto;scrollbar-width:thin;scrollbar-color:#68431b73 transparent;overscroll-behavior:contain}
 .route-map {position:relative;height:max(100%,calc(var(--rows) * 103px + 36px));min-width:calc(var(--cols) * 108px)}
 .paths {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .paths path {fill:none;stroke:#513114ab;stroke-width:2.5;stroke-dasharray:5 6;vector-effect:non-scaling-stroke;stroke-linecap:round}

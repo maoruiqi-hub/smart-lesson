@@ -512,7 +512,7 @@
 
 .study .field-banner {
   background: linear-gradient(95deg, #2a130efc 1%, #3b1d11ed 32%, #301508a6 67%, #21100c49),
-    url('../../assets/game/backgrounds/generated/bg-route-map-act1.jpg') center 38% / 174% auto;
+    url('../tower/art/tower-route-map.jpg') center 45% / cover;
   color: #f5f6e8;
   border-radius: 15px;
   border: 1px solid #b99150;

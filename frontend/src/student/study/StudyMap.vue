@@ -569,7 +569,7 @@ onBeforeUnmount(() => {
   box-shadow: inset 0 0 0 2px white;
 }
 .atlas-scene {
-  background: #b78b58 url('../../assets/game/backgrounds/generated/bg-route-map-act1.jpg') center / 181% 112%;
+  background: #23150e;
   isolation: isolate;
   position: relative;
 }
