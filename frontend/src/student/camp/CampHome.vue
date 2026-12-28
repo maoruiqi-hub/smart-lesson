@@ -4,7 +4,7 @@
     <div class="ember-screen">
       <HallStatus v-if="exploring" :bounty-route="bountyRoute" :game="game" :course-name="courseName" @show="panel=$event" />
       <CampHeader v-else :game="game" :course-name="courseName" @show="panel = $event">
-        <button class="link records" @click="panel='study'">角色资料</button>
+        <button class="link records" @click="panel='study'">个人资料</button>
       </CampHeader>
       <div :class="exploring ? 'hall-stage' : 'stage'">
         <ExplorationHall v-if="exploring" :manifest="hall" :student="student" :course-id="courseId"
@@ -36,7 +36,7 @@
       :key="panel"
       :kind="panel"
       :class="{ 'profile-dialog': panel==='study', 'honor-dialog': panel==='achievements' }"
-      :title="{ study:'角色资料', achievements:'成就勋章墙', bag: '角色与背包', tour:'新手指引', help: '玩法手册' }[panel]"
+      :title="{ study:'个人资料', achievements:'成就勋章墙', bag: '角色与背包', tour:'新手指引', help: '玩法手册' }[panel]"
       :game="game"
       :ended="ended"
       :busy="busy"

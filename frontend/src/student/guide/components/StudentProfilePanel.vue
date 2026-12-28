@@ -13,7 +13,7 @@
         <div class="header-main">
           <el-button v-if="!modal" class="back-button" @click="$router.replace(archiveBack)">{{ archiveBack.name === 'TowerMap' ? '‹ 返回战报' : '‹ 返回营地' }}</el-button>
           <p class="kicker">星火营地</p>
-          <h1 v-if="!modal">角色资料</h1>
+          <h1 v-if="!modal">个人资料</h1>
           <p class="header-sub">{{ user.name || user.username }}　·　{{ courseName }}</p>
         </div>
         <div class="header-side">
@@ -269,7 +269,6 @@ onBeforeUnmount(() => {
 .data-shell { width: min(1180px, 100%); margin: 0 auto; }
 .data-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 8px 22px 22px; border-bottom: 1px solid rgba(232, 184, 91, .28); }
 .header-main { min-width: 0; }
-.back-button { margin-bottom: 18px; border-color: rgba(238, 181, 91, .36); color: #f8ebcb; background: rgba(255, 255, 255, .08); }
 .kicker { margin: 0 0 7px; color: #dfa54f; font-size: 11px; font-weight: 800; letter-spacing: .16em; }
 h1 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: clamp(32px, 5vw, 50px); letter-spacing: .08em; }
 .header-sub { margin: 10px 0 0; color: #d6c19d; }
@@ -298,10 +297,7 @@ h1 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: clamp(32
 .source-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 16px; color: #bda883; font-size: 12px; }
 .version-note { margin-left: auto; word-break: break-all; }
 .ability-tab { display: grid; gap: 16px; }
-:deep(.el-tabs__item) { color: #d6c19d; }
-:deep(.el-tabs__item.is-active) { color: #ffda85; }
 :deep(.el-tabs__active-bar) { background-color: #e8b85b; }
-:deep(.el-tabs__nav-wrap::after) { background-color: rgba(232, 184, 91, .2); }
 :deep(.el-collapse) { border: none; background: transparent; }
 :deep(.el-collapse-item__header), :deep(.el-collapse-item__wrap) { background: transparent; color: #f5dfb8; border-color: rgba(232, 184, 91, .2); }
 @media (max-width: 820px) {

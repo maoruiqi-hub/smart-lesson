@@ -1,9 +1,9 @@
 <template>
   <div class="hall-status">
     <div class="identity">
-      <button class="portrait avatar" aria-label="角色资料" title="角色资料与退出登录" @click="emit('show','study')" />
+      <button class="portrait avatar" aria-label="个人资料" title="个人资料与退出登录" @click="emit('show','study')" />
       <div class="account">
-        <button class="student" title="角色资料与退出登录" @click="emit('show','study')">
+        <button class="student" title="个人资料与退出登录" @click="emit('show','study')">
           <b>{{ user.name || user.username }}</b><Stamp :id="15" />
         </button>
         <button class="subject" title="切换课程" @click="router.push({name:'CourseList'})">

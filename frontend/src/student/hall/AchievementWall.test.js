@@ -16,7 +16,7 @@ const tab = (w, i) => w.findAll('.categories button')[i].trigger('click')
 const ok = data => ({ data: { code: 200, data } })
 const board = (name, points) => ({ badges: [{ day: '2026-12-26', name, medal: 'flame' }], points })
 
-describe('营地和角色资料共用的勋章墙', () => {
+describe('营地和个人资料共用的勋章墙', () => {
   it('按需加载不同来源，悬赏入口能带回原战报', async () => {
     vi.clearAllMocks()
     loadBadges.mockResolvedValueOnce([{ id:'first', name:'踏上石阶', earnedAt:1 }])

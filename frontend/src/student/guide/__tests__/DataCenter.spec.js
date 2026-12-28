@@ -127,11 +127,12 @@ describe('DataCenter 学习驾驶舱', () => {
     guide.refreshTimedOut.value = false
   })
 
-  it('从战报进入角色资料后切换标签，仍可返回原局原战报', async () => {
+  it('从战报进入个人资料后切换标签，仍可返回原局原战报', async () => {
     guide.home.value = sampleHome()
     const { wrapper, router } = await mountCenter('/data-center?courseId=1&tab=profile&from=report&runId=R7&reportId=E4')
     await wrapper.get('#tab-ability').trigger('click')
     await flushPromises()
+    expect(wrapper.get('h1').text()).toBe('个人资料')
     expect(wrapper.get('.back-button').text()).toContain('返回战报')
     await wrapper.get('.back-button').trigger('click')
     await flushPromises()

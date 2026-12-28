@@ -1,12 +1,9 @@
 <template>
   <section class="route-stage" aria-label="登塔路线图">
-    <div class="act-header">
-      <div>
-        <span class="kicker">{{ run.journey ? placement ? '第一关' : `${modeNames[run.journey.difficulty]} · 第 ${battleNumber(run)} 关` : `第 ${run.section || 1} 章` }}</span>
-        <h1>{{ placement ? '首关试炼' : '登塔路线' }}</h1>
-      </div>
+    <div class="route-bar">
+      <h1>{{ run.journey ? placement ? '第一关' : `${modeNames[run.journey.difficulty]} · 第 ${battleNumber(run)} 关` : `第 ${run.section || 1} 章` }} · {{ placement ? '首关试炼' : '登塔路线' }}</h1>
       <div class="route-tools">
-        <button v-if="run.journey?.difficulty" :disabled="busy" @click="emit('difficulty')">切换难度 ›</button>
+        <button v-if="run.journey?.difficulty" :disabled="busy" @click="emit('difficulty')">切换难度</button>
         <button v-if="!placement" @click="locate">定位当前关</button>
         <button @click="emit('history')">历次战报</button>
       </div>
@@ -161,11 +158,14 @@ watch(picked,()=>{
   flex:1; position:relative; display:grid; grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr; align-items:center;
   min-height:530px; color:#f8edcf; background:linear-gradient(180deg,#06080c26,#06080c42),var(--map) center/100% 100% no-repeat;
 }
-.act-header {text-align:center;padding:12px 0;display:grid;justify-items:center;gap:8px;background:#160e09cc}
-.act-header h1,.node-panel h2 {margin:4px 0 0;font:700 clamp(27px,2.5vw,42px)/1.35 var(--serif);color:#ffeac4}
+.route-bar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:8px clamp(12px,3vw,40px)}
+.route-bar h1 {margin:0;color:#ffe7b4;font:600 clamp(15px,1.3vw,18px)/1.5 var(--serif);text-shadow:0 1px 4px #140900,0 0 10px #140900}
+.node-panel h2 {margin:4px 0 0;font:700 clamp(27px,2.5vw,42px)/1.35 var(--serif);color:#ffeac4}
 .kicker {color:#e9bb74;font-size:14px;font-weight:600;letter-spacing:.1em}
-.route-tools {display:flex;justify-content:center;gap:20px;flex-wrap:wrap}
-.route-stage button:not(.route-node):not(.spire-button){color:#f1d5a0;font-size:15px;text-shadow:0 1px 4px #140900}
+.route-tools {display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.route-stage .route-tools button {min-height:32px;padding:0 13px;border:1px solid #a27b43;border-radius:999px;background:#281b12ed;color:#f1d5a0;font-size:14px}
+.route-stage .route-tools button:is(:hover:enabled,:focus-visible) {border-color:#ecc476;background:#45301c;color:#fff4d8}
+.route-stage button:not(.route-tools button):not(.route-node):not(.spire-button){color:#f1d5a0;font-size:15px;text-shadow:0 1px 4px #140900}
 .route-stage button:hover:enabled {color:#fff4d8;filter:brightness(1.15)}
 .route-stage button:focus-visible,.route-scroll:focus-visible {outline:2px solid #dfab53;outline-offset:3px}
 .map-stage {position:relative;align-self:stretch;min-width:0}
@@ -198,7 +198,8 @@ watch(picked,()=>{
 @media(max-width:700px) {
   .route-scroll {inset:0}
   .route-stage {min-height:450px}
-  .route-tools {gap:12px}
+  .route-tools {gap:5px}
+  .route-stage .route-tools button {padding:0 9px;font-size:13px}
   .node-icon,.future img {width:48px;height:48px}
   .route-node strong,.future span {font-size:12px}
 }

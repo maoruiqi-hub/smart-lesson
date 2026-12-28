@@ -31,8 +31,8 @@
   font: 16px/1.55 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
   background: #0b1114;
 }
-.ember button,
-.ember select {
+.ember button:not(:where(.data-center *)),
+.ember select:not(:where(.data-center *)) {
   color: inherit;
   font: inherit;
   border: none;
@@ -40,7 +40,7 @@
   cursor: pointer;
   padding: 0;
 }
-.ember button {
+.ember button:not(:where(.data-center *)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -48,52 +48,52 @@
   min-height: 40px;
   transition: filter 0.16s, background-color 0.16s, color 0.16s;
 }
-.ember button:disabled {
+.ember button:not(:where(.data-center *)):disabled {
   opacity: 0.57;
   cursor: not-allowed;
 }
-.ember button:not(:disabled):hover {
+.ember button:not(:where(.data-center *)):not(:disabled):hover {
   color: #fff5ce;
   filter: brightness(1.22);
 }
-.ember button:focus-visible,
-.ember select:focus-visible {
+.ember button:not(:where(.data-center *)):focus-visible,
+.ember select:not(:where(.data-center *)):focus-visible {
   outline: 3px solid #7fffea;
   outline-offset: 4px;
 }
-.ember b,
-.ember h1,
-.ember h2,
-.ember h3 {
+.ember b:not(:where(.data-center *)),
+.ember h1:not(:where(.data-center *)),
+.ember h2:not(:where(.data-center *)),
+.ember h3:not(:where(.data-center *)) {
   font-family: var(--serif);
   letter-spacing: 0.04em;
 }
-.ember h1,
-.ember h2,
-.ember h3,
-.ember p {
+.ember h1:not(:where(.data-center *)),
+.ember h2:not(:where(.data-center *)),
+.ember h3:not(:where(.data-center *)),
+.ember p:not(:where(.data-center *)) {
   margin: 0;
 }
-.ember p {
+.ember p:not(:where(.data-center *)) {
   color: var(--dim);
   line-height: 1.8;
 }
-.ember small,
+.ember small:not(:where(.data-center *)),
 .ember .small {
   font-size: 13px;
   line-height: 1.65;
   color: var(--dim);
 }
-.ember h1 {
+.ember h1:not(:where(.data-center *)) {
   font-size: 36px;
 }
-.ember h2 {
+.ember h2:not(:where(.data-center *)) {
   font-size: 26px;
 }
-.ember h3 {
+.ember h3:not(:where(.data-center *)) {
   font-size: 21px;
 }
-.ember strong {
+.ember strong:not(:where(.data-center *)) {
   color: var(--gold);
 }
 .ember em {
@@ -152,7 +152,7 @@
   display: flex;
   flex-direction: column;
 }
-.ember header {
+.ember :where(.ember-screen) > header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -162,7 +162,7 @@
   height: 82px;
   gap: 18px;
 }
-.ember header:after {
+.ember :where(.ember-screen) > header:after {
   content: '';
   position: absolute;
   top: 80px;
@@ -898,7 +898,7 @@
   width: 1px;
   overflow: hidden;
 }
-.ember button:active {
+.ember button:not(:where(.data-center *)):active {
   filter: brightness(0.85);
 }
 @media (max-width: 990px) {
@@ -951,14 +951,14 @@
   }
 }
 @media (max-width: 800px) {
-  .ember header {
+  .ember :where(.ember-screen) > header {
     height: auto;
     padding: 10px 4%;
     gap: 8px;
     flex-wrap: wrap;
     min-height: 68px;
   }
-  .ember header:after {
+  .ember :where(.ember-screen) > header:after {
     display: none;
   }
   .ember .avatar {
@@ -1118,10 +1118,10 @@
   .ember .page {
     padding: 12px 0 25px;
   }
-  .ember h1 {
+  .ember h1:not(:where(.data-center *)) {
     font-size: 28px;
   }
-  .ember h2 {
+  .ember h2:not(:where(.data-center *)) {
     font-size: 22px;
   }
   .ember .entry b {
@@ -1176,11 +1176,11 @@
   }
 }
 @media (max-width: 570px) {
-  .ember header {
+  .ember :where(.ember-screen) > header {
     padding: 10px 5% 6px;
     gap: 0;
   }
-  .ember header > .row:first-child {
+  .ember :where(.ember-screen) > header > .row:first-child {
     width: 100%;
     justify-content: space-between;
   }
@@ -1334,10 +1334,10 @@
   background: linear-gradient(120deg, #112628f2, #0a161df2);
 }
 @media (min-width: 801px) and (max-height: 835px) {
-  .ember header {
+  .ember :where(.ember-screen) > header {
     height: 68px;
   }
-  .ember header:after {
+  .ember :where(.ember-screen) > header:after {
     top: 67px;
   }
   .ember .dock {
@@ -1453,16 +1453,16 @@
 .ember:not(.home) .backdrop:after {
   background: #0a0b0bc2;
 }
-.ember header,
+.ember :where(.ember-screen) > header,
 .ember .dock {
   background: #121413f2;
   border-color: #bda27745;
 }
-.ember header {
+.ember :where(.ember-screen) > header {
   height: 74px;
   padding-inline: 4.3%;
 }
-.ember header:after,
+.ember :where(.ember-screen) > header:after,
 .ember .dock:before,
 .ember .glass:before,
 .ember .glass:after,
@@ -1492,7 +1492,7 @@
   font-family: inherit;
   font-size: 17px;
 }
-.ember header .stats {
+.ember :where(.ember-screen) > header .stats {
   font-variant-numeric: tabular-nums;
 }
 .ember .stats span {
@@ -1564,11 +1564,11 @@
 .ember .token:focus-visible {
   outline-offset: 2px;
 }
-.ember button:focus-visible,
-.ember select:focus-visible {
+.ember button:not(:where(.data-center *)):focus-visible,
+.ember select:not(:where(.data-center *)):focus-visible {
   outline: 2px solid #f9d69a;
 }
-.ember button:not(:disabled):hover {
+.ember button:not(:where(.data-center *)):not(:disabled):hover {
   filter: brightness(1.1);
 }
 .ember .glass {
@@ -2245,7 +2245,7 @@
   min-height: 34svh;
 }
 @media (min-width: 801px) and (max-height: 835px) {
-  .ember header {
+  .ember :where(.ember-screen) > header {
     height: 65px;
   }
   .ember .dock,
@@ -2360,7 +2360,7 @@
   }
 }
 @media (max-width: 800px) {
-  .ember header {
+  .ember :where(.ember-screen) > header {
     height: auto;
     min-height: 63px;
     padding: 9px 4%;
@@ -2693,7 +2693,7 @@
   }
 }
 @media (max-width: 570px) {
-  .ember header {
+  .ember :where(.ember-screen) > header {
     padding: 11px 5% 5px;
   }
   .ember .stats {
