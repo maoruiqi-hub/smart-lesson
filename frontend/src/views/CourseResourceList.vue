@@ -1,5 +1,5 @@
 <template>
-  <StudyMaterials v-if="isLearner" :key="$route.fullPath" />
+  <StudyMaterials v-if="isLearner" :key="$route.params.code" />
   <template v-else>
   <div>
     <el-button @click="$router.back()" style="margin-bottom:12px">← 返回课程</el-button>

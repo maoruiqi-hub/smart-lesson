@@ -68,3 +68,36 @@ export function coverageHint(ratio, duration, unique) {
   const remaining = Math.ceil(Math.max(0, duration * ratio - Math.max(0, Number(unique) || 0)) - 1e-6)
   return remaining > 0 ? `看完 ${Math.round(ratio * 100)}% 自动完成，还差 ${remaining} 秒` : '已看够要求时长，等待确认完成记录'
 }
+
+// 聚合接口先返回上传文件，再返回按课程顺序排列的课时。
+export function resourceDirectory(resources, nodes) {
+  const points = new Map(nodes.map(n => [n.kpId, n]))
+  const chapters = new Map()
+  const lessons = new Map()
+  function chapterFor(row) {
+    const inferred = row.kpIds.map(k => points.get(k)?.chapter).filter(Boolean)
+    const title = row.chapter?.trim() || (new Set(inferred).size === 1 && inferred[0]) || '未分章'
+    if (!chapters.has(title)) chapters.set(title, { title, units: [], other: [] })
+    return chapters.get(title)
+  }
+  for (const row of resources) {
+    if (row.kind !== 'lesson') continue
+    const unit = { id: row.id, title: row.title, rows: [row] }
+    lessons.set(row.id, unit)
+    chapterFor(row).units.push(unit)
+  }
+  for (const row of resources) {
+    if (row.kind === 'lesson') continue
+    const ids = row.kpIds.map(k => String(points.get(k)?.lessonNo ?? '').trim())
+    const unit = ids[0] && ids.every(id => id === ids[0]) && lessons.get(ids[0])
+    if (unit) unit.rows.push(row)
+    else chapterFor(row).other.push(row)
+  }
+  return [...chapters.values()].map(({ title, units, other }, index) => {
+    if (other.length) units.push({ id: '', title: '其他资料', rows: other })
+    return {
+      title, key: 'c' + index,
+      units: units.map((unit, i) => ({ ...unit, key: 'c' + index + 'u' + i, rows: materialGroups(unit.rows) }))
+    }
+  })
+}

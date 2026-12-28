@@ -5,7 +5,7 @@ import router from '../../router'
 import { backToRun, context, materialLink, pointLink, sendWork, reason } from './api'
 import StudyMap from './StudyMap.vue'
 import { positions, nearestRoom, roomFor, trailOptions } from './trailMap'
-import { dateLabel, dueSoon, progress, segmentText, coverageHint, materialGroups } from './presentation'
+import { dateLabel, dueSoon, progress, segmentText, coverageHint, materialGroups, resourceDirectory } from './presentation'
 import StudyShell from './StudyShell.vue'
 import StudyMaterials from './StudyMaterials.vue'
 import TaskBoard from './TaskBoard.vue'
@@ -26,7 +26,7 @@ vi.mock('../../api', () => ({
   getCourseByCode: vi.fn(async () => ({ data: { code: 200, data: { courseName: '示例课' } } })),
   submitTask: vi.fn(),
   getCourseResourcePreview: vi.fn(async () => ({
-    data: { code: 200, data: { previewType: 'video', previewUrl: '/api/resources/701/stream' } },
+    data: { code: 200, data: { previewType: 'video', previewUrl: '/api/resources/701/stream', downloadUrl: '/api/resources/701/download' } },
   })),
   getLessonDetail: vi.fn(async () => ({
     data: { code: 200, data: { courseCode: '1', resourceType: 'video', resourceUrl: 'resource/lesson.mp4' } },
@@ -42,7 +42,7 @@ const render = (component, route, props = {}) =>
   mount(component, {
     props,
     global: {
-      provide: { [routeLocationKey]: route, [routerKey]: router },
+      provide: { [routeLocationKey]: route, [routerKey]: component === StudyMaterials ? { replace: vi.fn() } : router },
       stubs: {
         RouterLink: {
           props: ['to'],
@@ -419,7 +419,7 @@ describe('B study navigation and feedback', () => {
     const w = render(StudyMaterials, course)
     await flushPromises()
     expect(w.findAll('.supply')).toHaveLength(2)
-    expect(w.findAll('a.cover')).toHaveLength(1)
+    expect(w.findAll('.supply a.secondary')).toHaveLength(1)
     await w.get('[aria-label="学习记录"]').setValue('resume')
     expect(w.findAll('.supply')).toHaveLength(1)
     expect(w.text()).toContain('从 02:03 继续')
@@ -539,6 +539,105 @@ describe('限时悬赏', () => {
     expect(api.get).toHaveBeenCalledWith('/api/student/bounties/b-1', { params: { courseCode: '1' } })
     expect(w.get('.drill-session').text()).toContain('满分勋章 · 余烬之心')
     expect(api.post).toHaveBeenCalledTimes(1)
+    w.unmount()
+  })
+})
+
+describe('R02 纯课程资源', () => {
+  const file = { kind:'upload', id:'701', media:'video', title:'切片', kpIds:['a'], canOpen:true }
+  const nodes = [{ kpId:'a', lessonNo:'8', chapter:'序列' }, { kpId:'b', lessonNo:'9', chapter:'序列' }]
+  const lesson = { ...file, kind:'lesson', id:'8', title:'索引', contentKey:'video' }
+  it('遵循课时顺序，跨课时同内容不合并，多义和无归属资源不丢失', () => {
+    const result = resourceDirectory([
+      file, { ...file, id:'702', kpIds:['a','b'] }, { ...file, id:'703', kpIds:[] },
+      lesson, { ...lesson, id:'9', kpIds:['b'] }, { ...file, id:'704', kpIds:['a','missing'], chapter:'序列' }
+    ], nodes)
+    expect(result.map(c => c.title)).toEqual(['序列','未分章'])
+    expect(result[0].units.map(u => u.rows.map(r => r.id))).toEqual([['8','701'],['9'],['702','704']])
+    expect(result[1].units[0].rows[0].id).toBe('703')
+  })
+
+  it('折叠后组合搜索自动展开，清空恢复，打开完整资料不带任务或切片', async () => {
+    api.get.mockResolvedValueOnce(ok({nodes, resources:[
+      lesson, { ...file, segments:[{kpId:'a',startSec:12,endSec:25}] },
+      { ...file, id:'702', media:'pdf', title:'切片讲义' }
+    ]}))
+    const w = render(StudyMaterials, {params:{code:'1'},query:{kpId:'a',taskNo:'503'}})
+    try {
+      await flushPromises()
+      expect(api.get).toHaveBeenCalledTimes(1)
+      expect(getCourseResourcePreview).not.toHaveBeenCalled()
+      expect(w.text()).not.toMatch(/任务|错题|推荐/)
+      await w.get('.unit').trigger('click')
+      expect(w.get('.unit').attributes('aria-expanded')).toBe('false')
+      await w.get('input').setValue('切片')
+      await w.get('[aria-label="选择资源类型"]').setValue('video')
+      expect(w.get('.unit').attributes('aria-expanded')).toBe('true')
+      expect(w.findAll('.supply')).toHaveLength(1)
+      expect(w.vm.router.replace).toHaveBeenLastCalledWith({query:expect.objectContaining({media:'video',search:'切片',closed:'c0u0'})})
+      const target = w.getComponent('.supply a').props('to')
+      expect(target.query).toEqual({courseId:'1', from:'resources', kpId:'a'})
+      await w.get('input').setValue('不存在')
+      expect(w.text()).toContain('没有符合筛选条件')
+      await w.get('.tools button').trigger('click')
+      expect(w.get('.unit').attributes('aria-expanded')).toBe('false')
+      expect(api.get).toHaveBeenCalledTimes(1)
+    } finally { w.unmount() }
+  })
+
+  it('同课时同一视频去重后按有进度的来源续播，不带任务和片段终点', async () => {
+    api.get.mockResolvedValueOnce(ok({ nodes, resources:[
+      { ...lesson, lastAt:100, lastSec:180, durationSec:180 },
+      { ...file, contentKey:'video', lastAt:200, lastSec:45, durationSec:180 }
+    ] }))
+    const w = render(StudyMaterials, {params:{code:'1'},query:{record:'resume'}})
+    await flushPromises()
+    expect(w.findAll('.supply')).toHaveLength(1)
+    const target = w.getComponent('.resume').props('to')
+    expect(target.name).toBe('CourseResourcePreview')
+    expect(target.params).toEqual({resourceId:'701'})
+    expect(target.query).toEqual({courseId:'1', kpId:'a', from:'resources', startSec:'45'})
+    w.unmount()
+  })
+
+  it('空目录不引导跳转图谱', async () => {
+    const w = render(StudyMaterials, course)
+    await flushPromises()
+    expect(w.text()).toContain('本课程暂无资料')
+    expect(w.find('.library a').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it.each([undefined,'999','504','505','503'])('阅读入口 taskNo=%s 只允许精确绑定触发完成事件', async taskNo => {
+    getCourseResourcePreview.mockResolvedValueOnce(ok({ previewType:'text', previewUrl:'/view' }))
+    api.get.mockResolvedValueOnce(ok({nodes,resources:[file],tasks:[
+      {taskNo:'503', taskName:'指定阅读',material:file},
+      {taskNo:'504', taskName:'其他课时',material:{...file,kind:'lesson'}},
+      {taskNo:'505', taskName:'其他材料',material:{...file,id:'702'}},
+      {taskNo:'506', taskName:'另一项阅读',material:file}
+    ]}))
+    const w = render(StudyPlayer,{params:{resourceId:'701'},query:{courseId:'1',taskNo}})
+    await flushPromises()
+    await w.get('iframe').trigger('load')
+    await flushPromises()
+    expect(w.text()).not.toMatch(/其他课时|其他材料|另一项阅读|下载原文件/)
+    expect(w.text().includes('完成阅读')).toBe(taskNo==='503')
+    expect(w.find('a[href="TaskDetail"]').exists()).toBe(taskNo==='503')
+    if (taskNo==='503') await w.get('aside button.primary').trigger('click')
+    await flushPromises()
+    const types = api.post.mock.calls.flatMap(([,batch]) => batch.events.map(e => e.type))
+    expect(types).toContain('open')
+    expect(types.includes('finish_reading')).toBe(taskNo==='503')
+    w.unmount()
+  })
+
+  it.each([undefined,'503'])('视频学习 taskNo=%s 仅任务模式显示达标比例', async taskNo => {
+    api.get.mockResolvedValueOnce(ok({nodes,resources:[{...file,durationSec:180}],
+      tasks:[{taskNo:'503',material:file,videoRatio:0.8}]}))
+    const w = render(StudyPlayer,{params:{resourceId:'701'},query:{courseId:'1',taskNo}})
+    await flushPromises()
+    expect(w.text().includes('80% 自动完成')).toBe(taskNo==='503')
+    expect(w.get('a[download]').attributes('href')).toBe('/practical-training/api/resources/701/download')
     w.unmount()
   })
 })

@@ -60,6 +60,7 @@ const route = useRoute()
 const router = useRouter()
 // 筛选时保留列表实例和输入焦点。
 const studentViewKey = computed(() => {
+  if (route.name === 'CourseResources') return 'resources-' + courseId.value
   if (route.name === 'KnowledgeGraph') return 'graph-' + courseId.value
   if (route.name === 'TaskList') return JSON.stringify([route.path, route.query.tab, route.query.attempt, route.query.practice])
   return route.fullPath

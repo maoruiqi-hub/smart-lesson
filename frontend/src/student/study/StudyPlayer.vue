@@ -64,9 +64,9 @@
             </div>
           </div>
           <div class="st-row spread">
-            <a v-if="!mediaFailed" :href="fileUrl" target="_blank" rel="noopener" @click="download">下载原文件</a>
+            <a v-if="fileUrl" :href="fileUrl" download target="_blank" rel="noopener" @click="download">下载原文件</a>
             <a
-              v-if="!['video', 'text', 'pdf', 'img', 'image'].includes(type)"
+              v-if="fileUrl && !['video', 'text', 'pdf', 'img', 'image'].includes(type)"
               :href="fileUrl"
               target="_blank"
               rel="noopener"
@@ -76,7 +76,7 @@
           </div>
         </article>
         <aside class="st-stack">
-          <div class="st-panel st-stack">
+          <div v-if="type === 'video' || bound.length" class="st-panel st-stack">
             <h3><Icon name="compass" />学习进度</h3>
             <div v-if="type === 'video'" class="st-stack">
               <div class="st-row spread">
@@ -191,7 +191,7 @@ const { video, handlers, warning, reached, opened, open, finish, download } = us
       bound.value.forEach((t) => {
         if (result.completed.includes(t.taskNo)) t.state = 'completed'
       })
-    else if (event === 'finish_reading' && !bound.value.some((t) => t.state === 'completed'))
+    else if (event === 'finish_reading' && bound.value.length && !bound.value.some((t) => t.state === 'completed'))
       warning.value = '已记下阅读进度，暂时没有关联的阅读任务。'
   },
 })
@@ -202,6 +202,7 @@ const path = (url) => (url ? '/practical-training/' + url.replace(/^\/+/, '') : 
 async function load() {
   loading.value = true
   error.value = ''
+  bound.value = []
   src.value = ''
   mediaFailed.value = false
   try {
@@ -228,7 +229,8 @@ async function load() {
         unique.value = Math.max(unique.value, material.uniqueSec || 0)
         point.value = data.nodes?.find((p) => p.kpId === kp.value)
         duration.value = material.durationSec || 0
-        bound.value = data.tasks.filter((t) => t.material?.id === id && t.material?.kind === kind)
+        bound.value = data.tasks.filter(t => t.taskNo === route.query.taskNo &&
+          t.material?.kind === kind && String(t.material.id) === id)
       })
       .catch(() => {
         warning.value = '学习记录暂不可用，仍可查看材料。'

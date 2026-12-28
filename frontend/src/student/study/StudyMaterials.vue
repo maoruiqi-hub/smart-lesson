@@ -1,171 +1,129 @@
 <template>
   <StudyShell title="资源中心" :error="error" @retry="load">
-    <template #summary
-      ><div class="st-stat" v-if="all.length">
-        学习材料 <strong>{{ visible.length }} / {{ all.length }}</strong>
-      </div></template
-    >
-    <div class="st-stack">
-      <PersonalPath v-if="!loading && !term && !chapter && !media && !filter" library :data="data" :history="history" :focus="kp"/>
-      <details v-if="!loading && archive.length && !term && !chapter && !media && !filter" class="st-panel archive">
-        <summary>已掌握或已复习的错题切片 · {{ archive.length }} 个知识点</summary>
-        <router-link v-for="entry in archive" :key="entry.point.kpId" :to="materialLink(route,entry.clip.video,entry.point.kpId)">
-          <Icon name="play"/> {{entry.point.name}} · {{entry.clip.video.title}}　{{segmentText(entry.clip.segment)}}
-        </router-link>
-      </details>
-      <h2 v-if="all.length">全部资源</h2>
-      <div v-if="all.length" class="library-filters">
-        <input type="search" v-model.trim="term" class="st-input" placeholder="搜索材料名称" aria-label="搜索材料名称" />
-        <select v-if="chapters.length" class="st-input" v-model="chapter" aria-label="选择章节">
-          <option value="">全部章节</option>
-          <option v-for="name in chapters" :key="name">{{ name }}</option>
-        </select>
-        <select class="st-input" v-model="kp" aria-label="选择知识点">
-          <option value="">全部知识点</option>
-          <option v-for="p in data.nodes" :key="p.kpId" :value="p.kpId">{{ p.name }}</option>
-        </select>
-        <select class="st-input" v-model="media" aria-label="选择资源类型">
+    <template #summary><span v-if="!loading && !error" class="st-stat">{{ count }} 份资料</span></template>
+    <section class="library st-panel">
+      <div class="tools">
+        <input v-model="term" type="search" class="st-input" aria-label="搜索课程资源" placeholder="搜索章节、课时或资料名称" />
+        <select v-model="media" class="st-input" aria-label="选择资源类型">
           <option value="">全部类型</option>
-          <option v-for="m in types" :key="m" :value="m">{{ mediaName(m) }}</option>
+          <option v-for="type in types" :key="type" :value="type">{{ mediaName(type) }}</option>
         </select>
-        <select class="st-input" v-model="filter" aria-label="学习记录">
-          <option value="">全部资源</option>
-          <option value="recent">最近看过</option>
-          <option value="resume">继续学习</option>
+        <select v-model="record" class="st-input" aria-label="学习记录">
+          <option value="">全部记录</option>
+          <option value="seen">已查看</option>
+          <option value="resume">可续播</option>
         </select>
+        <button v-if="filtering" class="secondary" @click="clear">清空筛选</button>
       </div>
-      <p v-if="loading">正在读取课程材料…</p>
-      <p v-else-if="!error && !visible.length" class="st-panel">
-        {{ all.length ? '没有符合条件的材料。' : '本课还没有发布材料。' }}
-        <button v-if="all.length" @click="clearFilters">清空筛选</button>
-        <router-link v-else :to="{name:'KnowledgeGraph',params:{code:route.params.code}}">去知识图谱看看</router-link>
-      </p>
-      <div class="library">
-        <article v-for="r in visible" :key="r.kind + r.id" class="st-panel supply">
-          <component
-            :is="r.canOpen ? 'router-link' : 'div'"
-            :to="r.canOpen ? materialLink(route, r, kp) : undefined"
-            :aria-label="r.canOpen ? '打开' + r.title : undefined"
-            class="cover"
-            :class="{ paper: r.media !== 'video', lesson: r.kind === 'lesson' }"
-          >
-            <span>{{ r.kind === 'lesson' ? '课时' : '课程资料' }} · {{ mediaName(r.media) }}</span>
-            <Icon :name="r.media === 'video' ? 'play' : 'book'" />
-            <small v-if="r.durationSec">{{ timeLabel(r.durationSec) }}</small>
-          </component>
-          <div class="supply-copy st-stack">
-            <div>
-              <h2>{{ r.title }}</h2>
-              <small>{{
-                data.nodes
-                  .filter((n) => r.kpIds.includes(n.kpId))
-                  .map((n) => n.name)
-                  .join(' · ') || '未关联知识点'
-              }}</small>
-            </div>
-            <div v-if="r.media === 'video'">
-              <div v-if="r.durationSec" class="meter">
-                <i :style="{ width: progress(r.uniqueSec, r.durationSec) + '%' }" />
+      <p v-if="loading" role="status">正在读取课程资料…</p>
+      <template v-else-if="!error">
+        <p v-if="!directory.length">本课程暂无资料。</p>
+        <p v-else-if="!count" role="status">没有符合筛选条件的资料。</p>
+        <section v-for="chapter in visible" :key="chapter.key" class="chapter">
+          <button class="fold" :aria-expanded="expanded(chapter)" @click="toggle(chapter)">
+            <Icon name="book" /> {{ chapter.title }} <small>{{ chapter.units.length }} 组</small>
+          </button>
+          <div v-show="expanded(chapter)">
+            <section v-for="unit in chapter.units" :key="unit.key">
+              <button class="fold unit" :aria-expanded="expanded(unit)" @click="toggle(unit)">
+                {{ unit.title }} <small>{{ unit.rows.length }} 份</small>
+              </button>
+              <div v-show="expanded(unit)">
+                <article v-for="row in unit.rows" :key="row.kind + ':' + row.id" class="supply">
+                  <Icon :name="row.media === 'video' ? 'play' : 'book'" />
+                  <div class="info">
+                    <h2>{{ row.title }}</h2>
+                    <small>{{ mediaName(row.media) }}<template v-if="row.durationSec"> · {{ timeLabel(row.durationSec) }}</template></small>
+                  </div>
+                  <template v-if="row.canOpen">
+                    <router-link v-if="resumable(row)" class="resume" :to="link(row, true)">从 {{ timeLabel(row.lastSec) }} 继续</router-link>
+                    <router-link class="secondary" :to="link(row)">{{ row.media === 'video' ? '播放' : '打开' }}</router-link>
+                  </template>
+                  <small v-else>暂不可用</small>
+                </article>
               </div>
-              <div class="st-row spread">
-                <small
-                  >已观看 {{ Math.floor(r.uniqueSec || 0) }} 秒
-                  {{ r.durationSec ? '· ' + progress(r.uniqueSec, r.durationSec) + '%' : '' }}</small
-                >
-                <small v-if="replayed(r)">近七天回看了 {{ replayed(r) }} 个片段</small>
-              </div>
-            </div>
-            <details v-if="r.sources.length > 1" class="source-list">
-              <summary>同一份材料的 {{ r.sources.length }} 个入口</summary>
-              <small>观看进度按入口分别记录。完成任务时，请从任务指定的入口进入。</small>
-              <div v-for="source in r.sources" :key="source.kind+source.id">
-                <router-link v-if="source.canOpen" :to="materialLink(route, source, kp)">
-                  {{ source.kind === 'lesson' ? '课时' : '课程资料' }} · {{ source.title }}
-                  {{ boundTask(source) ? '（任务指定）' : '' }} ›
-                </router-link>
-                <small v-else>{{ source.title }} 暂不可用</small>
-              </div>
-            </details>
-            <small v-if="r.lastAt">上次打开　{{ dateLabel(r.lastAt) }}</small>
-            <div v-if="r.canOpen" class="st-actions">
-              <router-link class="primary" :to="materialLink(route, r, kp)">
-                {{ segment(r) ? '定位 ' + timeLabel(segment(r).startSec) : '打开材料' }} <Icon name="arrow" />
-              </router-link>
-              <router-link
-                v-if="r.lastSec > 0 && (!r.durationSec || r.lastSec < r.durationSec)"
-                class="secondary"
-                :to="materialLink(route, r, kp, true)"
-                >从 {{ timeLabel(r.lastSec) }} 继续</router-link
-              >
-            </div>
-            <div v-else class="st-row">材料暂时不可用
-              <router-link v-if="r.kpIds.length" :to="{name:'KnowledgePointDetail',params:{knowledgePointId:r.kpIds[0]},query:{courseId:context(route).courseId,from:'resources'}}">阅读知识点讲解</router-link>
-            </div>
+            </section>
           </div>
-        </article>
-      </div>
-    </div>
+        </section>
+      </template>
+    </section>
   </StudyShell>
 </template>
+
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
-import { timeLabel, dateLabel, progress, materialGroups,segmentText } from './presentation'
-import Icon from './TrailIcon.vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import StudyShell from './StudyShell.vue'
-import { context, materialLink, snapshot } from './api'
-import {mistakeHistory,clipFor,recommendations} from './personal'
-import PersonalPath from './PersonalPath.vue'
-const history=ref({rows:[]})
-const route = useRoute(),
-  kp = ref(route.query.kpId || ''),
-  term = ref(''), chapter = ref(''),
-  media = ref(''),
-  filter = ref(''),
-  error = ref(''),
-  loading = ref(true)
-const data = ref({ nodes: [], resources: [] })
-const archive=computed(()=>{
-  const active=new Set(recommendations(data.value,history.value.rows).map(x=>x.point.kpId))
-  const mistakes=new Set(history.value.rows.map(row=>String(row.knowledgePointId)))
-  return data.value.nodes.filter(n=>(!kp.value||n.kpId===kp.value)&&!active.has(n.kpId)&&mistakes.has(n.kpId))
-    .map(point=>({point,clip:clipFor(data.value.resources,point.kpId)})).filter(row=>row.clip)
-})
-const segment = (r) => r.segments?.find((s) => s.kpId === kp.value)
-const replayed = (r) =>
-  data.value.behavior?.filter((w) => w.id === r.id && w.kind === r.kind && w.replays > 0).length
-const mediaName = (m) =>
-  ({ video: '视频', text: '文本', image: '图片', pdf: 'PDF', ppt: '幻灯片', word: '文档' }[m] || m)
-const types = computed(() => [...new Set(data.value.resources.map((r) => r.media))])
-const all = computed(() => materialGroups(data.value.resources, data.value.tasks))
-const sections = computed(() => new Map(data.value.nodes.map(n => [n.kpId, n.chapter])))
-const chaptersFor = row => [row.chapter, ...row.kpIds.map(id => sections.value.get(id))].filter(Boolean)
-const chapters = computed(() => [...new Set(data.value.resources.flatMap(chaptersFor))])
-const boundTask = row => data.value.tasks?.some(t => t.material?.kind===row.kind && t.material.id===row.id)
-function clearFilters() { term.value = chapter.value = kp.value = media.value = filter.value = '' }
-const visible = computed(() => materialGroups(
-  data.value.resources
-    .filter(
-      (r) =>
-        (!term.value || String(r.title).toLowerCase().includes(term.value.toLowerCase())) &&
-        (!chapter.value || chaptersFor(r).includes(chapter.value)) &&
-        (!kp.value || r.kpIds.includes(kp.value)) &&
-        (!media.value || r.media === media.value) &&
-        (!filter.value || r.lastAt) &&
-        (filter.value !== 'resume' || (r.lastSec > 0 && (!r.durationSec || r.lastSec < r.durationSec)))
-    )
-    .sort((a, b) => (new Date(b.lastAt).getTime() || 0) - (new Date(a.lastAt).getTime() || 0)),
-  data.value.tasks
-))
+import Icon from './TrailIcon.vue'
+import { materialLink, snapshot } from './api'
+import { resourceDirectory, timeLabel } from './presentation'
+
+const route = useRoute()
+const router = useRouter()
+const directory = ref([])
+const loading = ref(true)
+const error = ref('')
+const term = ref(String(route.query.search || ''))
+const media = ref(route.query.media || '')
+const record = ref(route.query.record || '')
+const collapsed = ref(String(route.query.closed || '').split(',').filter(Boolean))
+const filteredClosed = ref(String(route.query.matchesClosed || '').split(',').filter(Boolean))
+const keyword = computed(() => term.value.trim().toLowerCase())
+const filtering = computed(() => Boolean(keyword.value || media.value || record.value))
+const folds = computed(() => filtering.value ? filteredClosed.value : collapsed.value)
+const expanded = item => !folds.value.includes(item.key)
+function toggle(item) {
+  const list = folds.value
+  if (expanded(item)) list.push(item.key)
+  else list.splice(list.indexOf(item.key), 1)
+}
+function clear() {
+  term.value = media.value = record.value = ''
+}
+watch([term, media, record], () => { filteredClosed.value = [] })
+watch([term, media, record, collapsed, filteredClosed], () => {
+  router.replace({ query: {
+    ...route.query, search: term.value || undefined, media: media.value || undefined,
+    record: record.value || undefined, closed: collapsed.value.join(',') || undefined,
+    matchesClosed: filteredClosed.value.join(',') || undefined
+  } })
+}, { deep: true })
+
+const mediaName = type => ({
+  video: '视频', text: '文本', image: '图片', img: '图片', pdf: 'PDF', ppt: 'PPT 课件', word: '文档'
+}[type] || type || '其他')
+const types = computed(() => [...new Set(directory.value.flatMap(c => c.units.flatMap(u => u.rows.map(r => r.media))))])
+const resumable = row => row.canOpen && row.media === 'video' && row.lastSec > 0 &&
+  (!row.durationSec || row.lastSec < row.durationSec)
+// 同一内容的课时与上传入口分别记进度，续播必须回到有记录的那个入口。
+function matchRow(row, nameMatched) {
+  if (media.value && media.value !== row.media) return
+  const matches = row.sources.filter(source =>
+    (nameMatched || source.title?.toLowerCase().includes(keyword.value)) &&
+    (record.value !== 'seen' || source.lastAt) &&
+    (record.value !== 'resume' || resumable(source)))
+  const available = matches.filter(source => source.canOpen)
+  return available.find(resumable) || available.find(source => source.lastAt) || available[0] || matches[0]
+}
+const visible = computed(() => directory.value.map(chapter => ({
+  ...chapter,
+  units: chapter.units.map(unit => ({
+    ...unit,
+    rows: unit.rows.map(row => matchRow(row, !keyword.value ||
+      [chapter.title, unit.title].some(title => title?.toLowerCase().includes(keyword.value)))).filter(Boolean)
+  })).filter(u => u.rows.length)
+})).filter(c => c.units.length))
+const count = computed(() => visible.value.reduce((n, c) => n + c.units.reduce((m, u) => m + u.rows.length, 0), 0))
+function link(row, resume = false) {
+  return materialLink({ params: route.params, query: { from: 'resources' } }, row, undefined, resume)
+}
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [record,mistakes]=await Promise.all([snapshot(route.params.code),mistakeHistory(route.params.code)])
-    data.value=record
-    history.value=mistakes
-    if (data.value.unavailable?.includes('resources')) error.value = '课程资源服务暂不可用'
-    if (data.value.unavailable?.includes('graph')) kp.value = ''
+    const data = await snapshot(route.params.code)
+    if (data.unavailable.includes('resources')) error.value = '课程资源服务暂不可用'
+    else directory.value = resourceDirectory(data.resources, data.nodes)
   } catch (e) {
     error.value = e.message
   } finally {
@@ -176,80 +134,27 @@ onMounted(load)
 </script>
 
 <style scoped>
-.archive summary {cursor:pointer;font-weight:bold}
-.archive a {display:block;margin-top:10px}
-.library-filters {display:grid;grid-template-columns:1.6fr repeat(4,minmax(0,1fr));gap:12px}
-.library-filters .st-input {width:100%;min-width:0}
-.source-list {border-block:1px solid #b097603d;padding:10px 0;line-height:1.8;font-size:14px}
-.source-list summary {cursor:pointer;color:#1a5649}
-.source-list small {display:block;line-height:1.5;margin:6px 0}
-@media (max-width:800px){.library-filters{grid-template-columns:1fr 1fr}.library-filters input{grid-column:1/-1}}
-.library {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 338px), 1fr));
-  gap: 20px;
-}
-.library .supply {
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.supply .cover {
-  position: relative;
-  height: 174px;
-  display: grid;
-  place-items: center;
-  color: #fff9e4;
-  background: linear-gradient(#381a1166, #190b06aa), url('../../assets/game/backgrounds/generated/bg-route-map-act1.jpg') center 40% / cover;
-}
-.supply .cover.lesson {
-  background-position: center 90%;
-  background-size: 140%;
-}
-.supply .cover.paper {
-  background: repeating-linear-gradient(45deg, transparent, transparent 16px, #fff4c81a 17px 18px),
-    linear-gradient(140deg, #7a4526, #bf883d);
-}
-.supply a.cover:hover > svg {
-  transform: scale(1.08);
-}
-.cover > svg {
-  transition: transform 0.15s;
-  width: 64px;
-  height: 64px;
-  stroke-width: 1.35;
-  filter: drop-shadow(0 2px 5px #082c23);
-}
-.cover span,
-.cover small {
-  font-size: 12px;
-  position: absolute;
-  background: #102e2bd9;
-  padding: 4px 10px;
-  border-radius: 6px;
-  color: #fff8ec;
-}
-.cover span {
-  left: 14px;
-  top: 14px;
-}
-.cover small {
-  right: 14px;
-  bottom: 14px;
-}
-.supply-copy {
-  padding: 21px;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.supply-copy .meter {
-  margin-bottom: 6px;
-}
-.supply-copy .st-actions {
-  margin-top: auto;
-  font-size: 14px;
+.library { padding: clamp(12px, 3vw, 30px); color: #412b18 }
+.tools, .supply, .fold { display:flex; align-items:center; gap:12px }
+.tools { flex-wrap:wrap; margin-bottom:18px }
+.tools input { flex:1 1 240px; min-width:0 }
+.tools select { width:auto; flex:0 1 auto }
+.chapter { overflow:hidden; border:1px solid #ceb383; border-radius:10px; margin-top:14px }
+.library .fold { width:100%; padding:15px 18px; font-size:18px; font-weight:700; text-align:left; background:linear-gradient(105deg,#352619,#594124); color:#fff1ce }
+.fold small { color:inherit; margin-left:auto; font-size:13px; font-weight:400; white-space:nowrap }
+.fold::after { content:''; border:solid currentColor; border-width:0 2px 2px 0; width:7px; height:7px; transform:rotate(-45deg); margin:0 4px }
+.fold[aria-expanded=true]::after { transform:rotate(45deg) }
+.library .unit { padding:13px 20px; font-size:16px; background:#efdfbd; color:#53371e; border-top:1px solid #c8ad77 }
+.supply { padding:14px 22px; background:#fff9ec; border-top:1px solid #e4d5b7; flex-wrap:wrap }
+.supply:hover { background:#fff2d7 }
+.supply svg { color:#97521e; width:24px; height:24px }
+.info { flex:1; min-width:100px; overflow-wrap:anywhere }
+.info h2 { font-size:16px; margin:0 0 4px; color:#3e291a }
+.supply small { color:#755537 }
+.resume { color:#87441c; text-decoration:underline }
+@media(max-width:600px) {
+  .supply { padding:12px; gap:10px }
+  .info { flex-basis:75% }
+  .resume { margin-right:auto }
 }
 </style>
