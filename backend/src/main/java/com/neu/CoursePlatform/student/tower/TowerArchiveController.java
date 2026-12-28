@@ -19,10 +19,12 @@ public class TowerArchiveController {
     private final Auth auth;
     private final TowerRoutes routes;
     private final BattleService battles;
+    private final TutorService tutor;
 
     private final JourneyAchievements achievements;
 
-    public TowerArchiveController(JdbcTemplate db, Auth auth, TowerRoutes routes, BattleService battles, JourneyAchievements achievements) {
+    public TowerArchiveController(JdbcTemplate db, Auth auth, TowerRoutes routes, BattleService battles, JourneyAchievements achievements, TutorService tutor) {
+        this.tutor=tutor;
         this.achievements=achievements;
         this.db = db;
         this.auth = auth;
@@ -144,6 +146,14 @@ public class TowerArchiveController {
         } catch (IllegalArgumentException invalid) {
             return Result.conflict(invalid.getMessage());
         }
+    }
+
+    @PostMapping("/students/{studentNo}/tower-run/v2/{runId}/nodes/{nodeId}/tutor")
+    public Result<TutorService.Reply> ask(@PathVariable String studentNo, @PathVariable String runId,
+            @PathVariable String nodeId, @RequestParam("course_id") String course,
+            @RequestBody TutorService.Ask ask, HttpServletRequest request) {
+        check(studentNo,course,request);
+        return Result.ok(tutor.ask(studentNo,course,runId,nodeId,ask));
     }
 
     private void check(String studentNo,String course,HttpServletRequest request) {

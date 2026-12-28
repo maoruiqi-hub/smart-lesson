@@ -24,6 +24,11 @@ export const visitRoom = (student, course, run, node) =>
   api.post(base(student) + '/' + encodeURIComponent(run) + '/nodes/' + encodeURIComponent(node) + '/visit',
     null, { params: { course_id: course } })
 
+export function askTutor(student,run,body) {
+  const path = [run.runId,'nodes',run.battle.nodeId,'tutor'].map(encodeURIComponent).join('/')
+  return api.post(base(student)+'/'+path,body,{params:{course_id:run.courseCode},timeout:22000})
+}
+
 export async function battleAction(student, run, op, action) {
   const url = [encodeURIComponent(run.runId), 'nodes', encodeURIComponent(action.nodeId), op].join('/')
   try {

@@ -9,6 +9,9 @@
       </div>
       <div class="topRight">
         <strong v-if="b.placement" class="trial-note">首关新手保护：本关答错不扣血，答完后选择后续难度</strong>
+        <button v-if="canAsk" class="tutor-button" :disabled="busy || !!modal" @click="tutorOpen=true">
+          AI 导师 <small>{{ b.review || drill ? '仅提示' : b.tutorRewarded ? '已领取' : '首问 +5 金' }}</small>
+        </button>
         <button class="pauser" :disabled="busy" @click="emit('pause')">Ⅱ　暂停</button>
       </div>
     </div>
@@ -213,12 +216,15 @@
         </button>
       </section>
     </template>
+    <AiTutorPanel v-if="canAsk" :key="turnKey" :open="tutorOpen" :run="run" :point="point"
+      @close="tutorOpen=false" @sync="syncTutor" @reload="emit('reload')" />
   </section>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getCurrentUser, getStudentId } from '../../utils/authContext'
+import AiTutorPanel from './AiTutorPanel.vue'
 import Stamp from '../camp/Stamp.vue'
 import WitchActor from './WitchActor.vue'
 import { draftFor } from './turnDraft'
@@ -233,7 +239,7 @@ const props = defineProps({
   choosing: Boolean,
   notice: String,
 })
-const emit = defineEmits(['back', 'path', 'pause', 'turn', 'help', 'next', 'repair'])
+const emit = defineEmits(['tutor','reload','back', 'path', 'pause', 'turn', 'help', 'next', 'repair'])
 
 const user = getCurrentUser()
 const picks = ref([])
@@ -241,6 +247,19 @@ const poseKey = ref(0)
 let autoNextTimer = null
 
 const b = computed(() => props.run.battle)
+const tutorOpen = ref(false)
+const canAsk = computed(() => !props.choosing && !props.feed && b.value.question &&
+  ['answering','bonus','drill'].includes(b.value.phase))
+const point = computed(() => props.run.nodes?.find(n=>n.kpId===b.value.question?.kpId)?.kpName || props.node.kpName || b.value.title)
+const turnKey = computed(() => JSON.stringify([props.run.runId,b.value.evaluationId,b.value.packId,b.value.turnIndex,b.value.question?.questionId]))
+watch([turnKey,canAsk],()=>{ tutorOpen.value=false })
+function syncTutor(reply) {
+  if (reply.revision < b.value.revision) return
+  if (reply.revision !== b.value.revision) {
+    draftFor(getStudentId(),props.run,{...b.value,revision:reply.revision}).save(picks.value)
+  }
+  emit('tutor',reply)
+}
 const afterPractice = computed(() => !!(props.feed && b.value.practiceId && !b.value.answeredCount))
 const drill = computed(() => b.value.phase === 'drill' || afterPractice.value || b.value.outcome === 'skipped')
 const drillCount = computed(() => (afterPractice.value ? b.value.drillScore : b.value.correctCount))
@@ -307,7 +326,7 @@ function advanceNow() {
 }
 
 watch(
-  [() => b.value.revision, () => !!props.feed, () => props.modal],
+  [turnKey, () => !!props.feed, () => props.modal],
   () => {
     clearAutoNext()
     poseKey.value += 1
@@ -349,7 +368,7 @@ function submit() {
 }
 
 function keydown(e) {
-  if (props.modal || props.busy || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing) return
+  if (tutorOpen.value || props.modal || props.busy || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing) return
   if (e.key === 'Escape') {
     e.preventDefault()
     emit(props.choosing ? 'back' : 'pause')
@@ -441,6 +460,16 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.battleArena .tutor-button {
+  display:flex;flex-direction:column;gap:2px;white-space:nowrap;line-height:1.15;
+  padding:5px 13px;border:1px solid #dcac65;border-radius:12px;background:#281f2c;color:#fff0d1;font-weight:700;
+}
+.battleArena .tutor-button small {color:#ffcc78;font-size:12px}
+@media(max-width:760px) {
+  .arenaTop {flex-wrap:wrap}
+  .arenaTop .topRight {margin-left:auto;gap:6px}
+  .arenaTop .trial-note {min-width:0}
 }
 /* Main Stage */
 .arenaField {

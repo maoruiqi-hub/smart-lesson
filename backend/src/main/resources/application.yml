@@ -75,3 +75,9 @@ mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+ai:
+  external:
+    base-url: ${AI_API_BASE_URL:https://api.deepseek.com/v1}
+    api-key: ${AI_API_KEY:${DEEPSEEK_API_KEY:}}
+    model: ${AI_MODEL:deepseek-chat}

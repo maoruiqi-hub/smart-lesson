@@ -54,7 +54,7 @@ public class BattleService {
         catch (Exception e) { throw new IllegalStateException(e); }
     }
 
-    private Battle latest(String run) {
+    Battle latest(String run) {
         var rows = db.queryForList("select snapshot_json from tower_v2_action where run_id=? order by revision desc limit 1",String.class,run);
         if (!rows.isEmpty()) return decode(rows.get(0),Battle.class);
         var b=new Battle();

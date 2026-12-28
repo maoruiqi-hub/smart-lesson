@@ -47,7 +47,7 @@
         <div class="spread"><button class="link" @click="showHistory()">历次战报</button></div>
       </div>
       <BattleRoom v-else-if="immersive" :run="run" :node="node" :feed="feed" :choosing="page==='event'" :busy="busy" :modal="quickId ? 'knowledge' : panel"  :notice="notice"
-        @back="backMap" @pause="panel='pause'" @help="panel='help'" @path="path" @turn="turn" @next="next" @repair="send('repair')"/>
+        @tutor="mergeTutor" @reload="load" @back="backMap" @pause="panel='pause'" @help="panel='help'" @path="path" @turn="turn" @next="next" @repair="send('repair')"/>
       <RouteMap v-else-if="node" ref="mapView" @difficulty="panel='difficulty'" :run="run" :node="node" :busy="busy"
         @select="selectNode" @open="openRoom" @history="showHistory()" @learn="learn()">
         <template #supply>
@@ -282,6 +282,10 @@ async function advanceFromMap(revision){
   if(disposed)return
   if(linked)return router.replace(destination('map',{courseId:course}))
   accept({...data,battle,currentNodeId:room.nodeId})
+}
+function mergeTutor({coins,revision,tutorRewarded}) {
+  // Only the wallet and draft version can change. Keep the live turn and feedback intact.
+  Object.assign(b.value,{coins,revision,tutorRewarded})
 }
 function send(op,extra={},advance=false){return perform(async()=>{
   const prior=b.value

@@ -69,6 +69,7 @@ final class Battle {
         }
         return played;
     }
+    public Set<String> tutorRewardedNodes = new LinkedHashSet<>();
     public Set<String> rested = new LinkedHashSet<>();
 
     enum Product {
@@ -212,6 +213,7 @@ final class Battle {
             return v;
         }
         v.put("review",review);
+        v.put("tutorRewarded",tutorRewardedNodes.contains(nodeId));
         v.put("placement",placement);
         v.put("evaluationId",evaluationId);
         v.put("packId",packId);
@@ -243,7 +245,7 @@ final class Battle {
         } else {
             var card = pack.get(answers.size());
             v.put("turnIndex",answers.size()+1);
-            v.put("question",Map.of("questionId",card.questionId(),"stem",card.stem(),
+            v.put("question",Map.of("questionId",card.questionId(),"stem",card.stem(),"kpId",Objects.toString(card.kpId(),""),
                     "options",card.options(),"type",card.type(),"intentDamage",enemyHp==0 || drill || placement ? 0 : 10));
         }
         return v;
