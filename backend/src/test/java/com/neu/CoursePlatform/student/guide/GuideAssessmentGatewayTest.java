@@ -505,4 +505,19 @@ class GuideAssessmentGatewayTest {
         assertThrows(HttpAssessmentGateway.AssessmentValidationException.class,
                 () -> httpGateway(props, rt).fetch("7701", "1", at));
     }
+
+    @Test
+    void httpGatewayFailsWholeFetchWhenKnowledgeScoresJsonHasTrailingValue() {
+        GuideProperties props = httpProps();
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(rt).build();
+        expectGetJson(server, "http://external.example/api/v1/students/7701/results?courseCode=1", """
+                {"gradeVersion":"v9","results":[
+                  {"taskNo":"501","submissionId":"81","attemptNo":1,"revision":1,"status":"graded","published":true,"score":16,"maxScore":20}
+                ]}""");
+        expectGetJson(server, "http://external.example/api/v1/students/7701/knowledge-scores?courseCode=1", """
+                {"gradeVersion":"v9","kpScores":[]} {"extra":1}""");
+        assertThrows(HttpAssessmentGateway.AssessmentValidationException.class,
+                () -> httpGateway(props, rt).fetch("7701", "1", at));
+    }
 }

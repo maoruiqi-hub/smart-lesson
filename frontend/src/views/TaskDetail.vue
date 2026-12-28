@@ -107,7 +107,7 @@ const loadMySubmissionRecord = async () => {
       .sort((a, b) => Number(b.attemptNumber || 0) - Number(a.attemptNumber || 0)
         || String(b.submitTime || '').localeCompare(String(a.submitTime || ''))
         || String(b.submissionId || '').localeCompare(String(a.submissionId || '')))
-    latestSubmission.value = mine.find(item => item.status !== 'superseded') || mine[0] || null
+    latestSubmission.value = mine.find(item => item.status !== 'superseded') || null
   } catch {
     latestSubmission.value = null
   } finally {

@@ -1,5 +1,6 @@
 package com.neu.CoursePlatform.student.guide.service;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neu.CoursePlatform.entity.LearningTask;
@@ -180,7 +181,9 @@ public class HttpAssessmentGateway {
         }
         JsonNode kpRoot;
         try {
-            kpRoot = objectMapper.readTree(response.getBody());
+            kpRoot = objectMapper.reader()
+                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(response.getBody());
         } catch (Exception e) {
             throw new AssessmentValidationException("知识点分数响应解析失败");
         }
