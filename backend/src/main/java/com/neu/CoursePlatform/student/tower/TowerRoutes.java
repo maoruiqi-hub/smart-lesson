@@ -42,14 +42,116 @@ public class TowerRoutes {
             throw new IllegalArgumentException("请先通过首关，再选择新的难度");
         var planner=new TowerJourney(studies.read(student,course),packs.catalog(student,course));
         var plan=planner.extend(old,cleared,mode,perfect);
-        int retained=0;
-        for (var n:old.nodes()) {
-            if (cleared.contains(n.nodeId()) || n.optional() && cleared.containsAll(n.requires())) retained++;
-            else db.update("delete from student_tower_node where run_id=? and node_id=? and status<>'cleared'",run,n.nodeId());
-        }
-        insertNodes(run,plan.nodes().subList(retained,plan.nodes().size()),retained);
+        replaceTail(run,old,plan);
         db.update("update student_tower_run set ai_snapshot_json=? where run_id=?",encode(plan),run);
         return next(run,plan,null);
+    }
+
+    // Caller already holds the student lock. Never mutate the battle action log here.
+    public String reorder(String student,String course,List<String> recommended) {
+        var rows=db.queryForList("""
+            select run_id,ai_snapshot_json,current_node_id from student_tower_run
+            where student_no=? and course_code=? and route_source='t62' and status='active' for update
+            """,student,course);
+        if (rows.isEmpty()) return "新开局将在统一试炼后应用最新目标";
+        var row=rows.get(0);
+        String run=(String)row.get("run_id"),raw=(String)row.get("ai_snapshot_json");
+        var old=plan(raw);
+        if (old.journey()!=null && old.journey().difficulty().isEmpty()) return "统一试炼不变，选难度时应用";
+        var keep=new HashSet<>(db.queryForList("""
+            select node_id from student_tower_node where run_id=? and status in ('cleared','failed')
+            """,String.class,run));
+        var actions=db.queryForList("select snapshot_json from tower_v2_action where run_id=? order by revision desc limit 1",String.class,run);
+        String current=(String)row.get("current_node_id");
+        boolean playing=false;
+        try {
+            if (!actions.isEmpty()) {
+                var b=json.readTree(actions.get(0));
+                playing=Set.of("answering","bonus","drill").contains(b.path("phase").asText()) && !b.path("review").asBoolean();
+                if (!"map".equals(b.path("phase").asText())) {
+                    for (String key:List.of("nodeId","eventId")) if (b.hasNonNull(key)) keep.add(b.get(key).asText());
+                }
+                b.path("strategies").fieldNames().forEachRemaining(keep::add);
+            }
+        } catch (JsonProcessingException e) { throw new IllegalStateException("战斗存档无法读取",e); }
+        for (var n:old.nodes()) if (n.boundEliteId()!=null &&
+                (keep.contains(n.nodeId()) || keep.contains(n.boundEliteId()))) {
+            keep.add(n.nodeId());
+            keep.add(n.boundEliteId());
+        }
+        if (old.journey()==null) return reorderLegacy(run,raw,old,keep,recommended,current);
+        var mode=TowerJourney.Mode.parse(old.journey().difficulty());
+        if (old.nodes().stream().filter(n->keep.contains(n.nodeId()) && n.enemyHp()>0).count()>=mode.total(old.journey()))
+            return "当前关与通关记录已保留，暂无后续关卡";
+        var bank=packs.catalog(student,course);
+        var study=studies.read(student,course);
+        if (study.points().stream().noneMatch(p->!bank.getOrDefault(p.id(),List.of()).isEmpty()))
+            return "暂无可用题库，保留原路线";
+        var planner=new TowerJourney(new TowerStudyReader.Study(study.version(),study.points(),study.links(),recommended),bank);
+        var updated=planner.extend(old,keep,mode,old.journey().firstPerfect());
+        replaceTail(run,old,updated);
+        String next=playing?current:next(run,updated,current);
+        db.update("update student_tower_run set ai_snapshot_json=?,current_node_id=?,updated_at=current_timestamp where run_id=?",
+                encode(updated),next,run);
+        return "已更新后续关卡，当前战斗与进度不变";
+    }
+
+    // The planner copies the protected prefix (including open supplies) with stable IDs.
+    private void replaceTail(String run,TowerPlanner.Plan old,TowerPlanner.Plan updated) {
+        var ids=new HashSet<String>();
+        updated.nodes().forEach(n->ids.add(n.nodeId()));
+        int retained=0;
+        for (var n:old.nodes()) {
+            if (ids.contains(n.nodeId())) retained++;
+            else if (db.update("delete from student_tower_node where run_id=? and node_id=? and status<>'cleared'",
+                    run,n.nodeId())!=1) throw new ResponseStatusException(CONFLICT,"路线已变化，请刷新");
+        }
+        insertNodes(run,updated.nodes().subList(retained,updated.nodes().size()),retained);
+    }
+
+    private TowerPlanner.Room inColumn(TowerPlanner.Room room,int col) {
+        return new TowerPlanner.Room(room.nodeId(),room.kpId(),room.kpName(),room.roomType(),room.row(),col,
+                room.requires(),room.optional(),room.boundEliteId(),room.reason(),room.mastery(),room.total(),room.enemyHp());
+    }
+
+    // Legacy branch routes have no frozen journey packs. Only swap sibling ordinary battles.
+    private String reorderLegacy(String run,String raw,TowerPlanner.Plan old,Set<String> keep,List<String> priorities,String current) {
+        if (raw.contains("\"game\"")) return "旧版存档已保留，新开局生效";
+        var nodes=new ArrayList<>(old.nodes());
+        boolean changed=false;
+        for (int i=0;i<nodes.size();i++) {
+            var slot=nodes.get(i);
+            if (!"battle".equals(slot.roomType()) || keep.contains(slot.nodeId()) || slot.requires().isEmpty()) continue;
+            int best=i;
+            for (int j=i+1;j<nodes.size();j++) {
+                var n=nodes.get(j);
+                if (!"battle".equals(n.roomType()) || keep.contains(n.nodeId()) || !slot.requires().equals(n.requires())) continue;
+                int rank=priorities.indexOf(n.kpId()), prior=priorities.indexOf(nodes.get(best).kpId());
+                if (rank>=0 && (prior<0 || rank<prior)) best=j;
+            }
+            if (best==i) continue;
+            var preferred=nodes.get(best);
+            nodes.set(i,inColumn(preferred,slot.col()));
+            nodes.set(best,inColumn(slot,preferred.col()));
+            changed=true;
+        }
+        if (!changed) return "旧版路线无可调整的同级关卡";
+        var orders=new HashMap<String,Integer>();
+        db.query("select node_id,node_order from student_tower_node where run_id=?",
+                (org.springframework.jdbc.core.RowCallbackHandler) r->orders.put(r.getString(1),r.getInt(2)),run);
+        for(int i=0;i<nodes.size();i++) {
+            var prior=old.nodes().get(i);
+            var node=nodes.get(i);
+            if (!node.nodeId().equals(prior.nodeId())) {
+                db.update("update student_tower_node set node_order=?,col_no=? where run_id=? and node_id=?",
+                        orders.get(prior.nodeId()),node.col(),run,node.nodeId());
+            }
+        }
+        var updated=new TowerPlanner.Plan(old.graphVersion(),old.rulesVersion(),old.focusKpId(),nodes,
+                old.remaining(),old.warnings(),old.section(),old.remainingIds());
+        db.update("update student_tower_run set ai_snapshot_json=?,current_node_id=?,updated_at=current_timestamp where run_id=?",
+                encode(updated),keep.contains(current)?current:next(run,updated,current),run);
+        return "已调整旧版路线同级关卡顺序";
     }
 
     void start(String student, String course, String focus) {

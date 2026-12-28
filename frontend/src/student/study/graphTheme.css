@@ -45,9 +45,6 @@
 
     grid-template-columns: minmax(0, 1fr) clamp(350px, 26%, 450px);
   }
-  .study .network-view.expanded .atlas-index {
-    display: none;
-  }
   .study .network-view.expanded .space {
     height: max(412px, calc(100dvh - 283px));
   }
@@ -70,9 +67,6 @@
   }
   .study .network-view .inspector {
     order: 1;
-  }
-  .study .network-view .map-column .atlas-index {
-    order: 2;
   }
 }
 @media (max-width: 660px) {

@@ -76,3 +76,11 @@ CREATE TABLE IF NOT EXISTS t62_contest_registration (
   PRIMARY KEY (student_no, course_code, contest_id),
   FOREIGN KEY (course_code, contest_id) REFERENCES t62_contest(course_code, contest_id)
 );
+
+CREATE TABLE IF NOT EXISTS t62_student_goal (
+  student_no VARCHAR(128) NOT NULL, course_code VARCHAR(128) NOT NULL,
+  preset VARCHAR(24) NOT NULL, goal_text TEXT NOT NULL, recommended_json TEXT NOT NULL,
+  source VARCHAR(16) NOT NULL, graph_version TEXT NOT NULL, goal_version BIGINT NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(student_no, course_code)
+);

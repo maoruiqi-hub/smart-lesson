@@ -1,6 +1,4 @@
-import { tones } from './learningNetwork'
-import { states } from './api'
-export const palette = { mastered: '#137356', weak: '#bc561b', learning: '#316aab', unknown: '#64736d' }
+import { tones, categories } from './learningNetwork'
 export function roomFor(rooms, id) {
   const matches = rooms.filter((r) => String(r.kpId) === id)
   const enterable = (r) => ['available', 'failed'].includes(r.status)
@@ -86,7 +84,7 @@ export function trailOptions(nodes, edges, focus, rooms, width, height) {
   const padY = compact ? 62 : Math.round(height * 0.23)
   const data = layer.map(({ p, x, y }) => {
     const room = roomFor(rooms, p.kpId),
-      active = focus === p.kpId
+      active = focus === p.kpId, category=p.category || (p.state==='mastered'?'mastered':'unmastered')
     const size = (dense ? 20 : compact ? 30 : 38) + (active ? 9 : 0)
     return {
       id: p.kpId,
@@ -95,8 +93,8 @@ export function trailOptions(nodes, edges, focus, rooms, width, height) {
       y: padY + y * (height - 2 * padY - 31),
       symbol: 'circle',
       itemStyle: {
-        color: active ? tones[p.state] : '#10253a',
-        borderColor: tones[p.state], borderWidth: 2, shadowColor: tones[p.state], shadowBlur: active ? 22 : 10
+        color: tones[category],
+        borderColor: tones[category], borderWidth: 2, shadowColor: tones[category], shadowBlur: active ? 22 : 10
       },
       symbolSize: size,
       label: {
@@ -105,7 +103,7 @@ export function trailOptions(nodes, edges, focus, rooms, width, height) {
         distance: 8,
         backgroundColor: active ? '#1a3047' : '#0a1a29',
         color: active ? '#fff' : '#cee1ee',
-        borderColor: active ? tones[p.state] : '#2e465a',
+        borderColor: active ? tones[category] : '#2e465a',
         borderWidth: 1.3,
         borderRadius: 7,
         padding: [5, 10],
@@ -120,12 +118,16 @@ export function trailOptions(nodes, edges, focus, rooms, width, height) {
         formatter: () =>
           p.name +
           '  ' +
-          states[p.state] +
+          categories[category] +
           (p.mastery == null ? '' : ' ' + p.mastery + '%') +
           (room?.status === 'locked' ? ' · 关卡锁定' : ''),
       },
     }
   })
+  const selected=data.find(n=>n.id===focus)
+  const zoom=selected ? data.reduce((z,n)=>Math.min(z,
+    (width/2-40)/Math.max(1,Math.abs(n.x-selected.x)),
+    (height/2-42)/Math.max(1,Math.abs(n.y-selected.y))),1) : 1
   // Invisible extent points keep ECharts zoom centred on small or one-dimensional graphs.
   for (const [index, [x, y]] of [[0, 0], [width, height]].entries())
     data.push({ id: `__extent:${index}`, silent: true, x, y, symbol: 'none', label: { show: false }, tooltip: { show: false } })
@@ -136,13 +138,15 @@ export function trailOptions(nodes, edges, focus, rooms, width, height) {
       {
         type: 'graph',
         layout: 'none',
+        zoom: Math.max(0.5,zoom),
+        center: selected ? [selected.x,selected.y] : undefined,
         left: 0,
         right: 0,
         top: 0,
         bottom: 0,
         roam: true,
         draggable: true,
-        scaleLimit: { min: 0.6, max: 3 },
+        scaleLimit: { min: 0.5, max: 3 },
         data,
         nodeScaleRatio: 0.3,
         emphasis: { focus: 'adjacency' },

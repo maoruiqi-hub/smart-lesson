@@ -15,6 +15,13 @@ import static com.neu.CoursePlatform.student.study.StudySupport.*;
 public class StudyController {
     private final Auth auth;
     private final StudyService service;
+    private final StudyGoalService goals;
+
+    @PutMapping("/study/goal")
+    public Result<?> goal(HttpSession session,@RequestBody StudyGoalService.Change change) {
+        require(session.getAttribute("teacher")==null,403,"请使用学生账号");
+        return Result.ok(goals.save(student(session),change));
+    }
     private final StudyTasks tasks;
     private final StudyEvents events;
     private final DrillService drills;

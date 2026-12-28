@@ -1,16 +1,7 @@
 <template>
   <div class="network-stage">
     <div class="view-bar">
-      <div class="layers" aria-label="关系图层">
-        <button
-          v-for="layer in options"
-          :key="layer.key"
-          :aria-pressed="mode === layer.key"
-          @click="changeMode(layer)"
-        >
-          {{ layer.title }}
-        </button>
-      </div>
+      <span>全课知识点 · {{ graph.nodes.length }}</span>
       <button class="orbit" :aria-pressed="spinning" @click="spinning = !spinning">
         {{ spinning ? '暂停旋转' : '自动旋转' }}
       </button>
@@ -29,7 +20,7 @@
             fill="none"
             :stroke="edge.color"
             :stroke-width="edge.direct ? 1.65 : 1.05"
-            :stroke-dasharray="edge.direct ? null : edge.type === 'material' ? '3 6' : '1 2'"
+            :stroke-dasharray="edge.direct ? null : '3 6'"
             :marker-end="edge.direct ? 'url(#' + uid + ')' : null"
           />
           <circle
@@ -99,7 +90,7 @@
           class="vertex"
           tabindex="0"
           role="button"
-          :aria-label="p.label + ' ' + p.meta + ' ' + types[p.type]"
+          :aria-label="p.label + ' ' + p.meta + ' ' + categories[p.category]"
           :aria-pressed="p.id === active"
           :transform="'translate(' + p.x + ' ' + p.y + ')'"
           @click="open(p)"
@@ -109,6 +100,7 @@
           @keydown.space.stop.prevent="open(p, true)"
         >
           <title>{{ types[p.type] }} · {{ p.label }} {{ p.meta }}</title>
+          <circle v-if="p.category==='recommended'" class="beacon" :r="p.radius+4" fill="none" :stroke="p.color" stroke-width="2"/>
           <circle :r="Math.max(16, p.radius + 4)" fill="transparent" />
           <g v-if="p.box" :transform="'translate(' + (p.box.x - p.x) + ' ' + (p.box.y - p.y) + ')'">
             <line
@@ -132,8 +124,8 @@
             />
             <text
               text-anchor="middle"
-              :fill="p.strong ? '#fff6e5' : '#f5ecdd'"
-              :font-weight="p.strong ? 650 : 450"
+              fill="#fff6e5"
+              font-weight="650"
               :font-size="p.box.font"
               y="5"
             >
@@ -160,12 +152,6 @@
         <button aria-label="重置视图" @click="reset"><Icon name="compass" /></button>
       </div>
     </div>
-    <div class="type-key" aria-label="节点类型">
-      <span v-for="type in layer.layers" :key="type" :style="{ color: tones[type] }">
-        {{ { skill: '⬡', resource: '◇', task: '□', error: '◎', drill: '△' }[type] }}
-        {{ types[type] }} {{ layout.particles.filter((n) => n.type === type).length }}
-      </span>
-    </div>
     <div class="view-caption">
       <span>{{ hoverText || modeDescription }}</span>
       <span>{{ Math.round(camera.scale * 100) }}%　拖动旋转 · 滚轮缩放</span>
@@ -175,54 +161,21 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
-import { networkLayout, project, types, tones } from './learningNetwork'
+import { networkLayout, project, types, categories } from './learningNetwork'
 import { drawField } from './networkScene'
 import Icon from './TrailIcon.vue'
 const props = defineProps({ graph: Object, focus: String, active: String })
-const emit = defineEmits(['choose', 'inspect', 'layer'])
+const emit = defineEmits(['choose', 'inspect'])
 const uid = useId(),
   field = ref(),
   scene = ref(),
   hover = ref(''),
-  mode = ref('all'),
   spinning = ref(false)
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const camera = reactive({ width: 850, height: 520, scale: 1, yaw: 0, pitch: 0 })
 const viewBox = computed(() => '0 0 ' + camera.width + ' ' + camera.height)
-const options = [
-  {
-    key: 'all',
-    title: '全景',
-    layers: ['skill', 'task', 'error', 'drill', 'resource'],
-    hint: '实线箭头指向后续知识点，点选节点或连线查看详情。',
-  },
-  { key: 'path', title: '知识脉络', layers: ['skill'], hint: '查看知识点之间的先修路径和课程能力映射。' },
-  {
-    key: 'study',
-    title: '资料与任务',
-    layers: ['task', 'resource'],
-    hint: '查看关联材料和任务，点击资料可定位讲解时间。',
-  },
-  { key: 'history', title: '个人记录', layers: ['error', 'drill'], hint: '查看错题来源和近期专项记录。' },
-]
-const layer = computed(() => options.find((x) => x.key === mode.value))
-function changeMode(item) {
-  mode.value = item.key
-  hover.value = ''
-  emit('layer', item)
-  reset()
-}
-const layout = computed(() =>
-  networkLayout(props.graph, props.focus, props.active, layer.value.layers, camera.width, camera.height)
-)
-const modeDescription = computed(() => {
-  const count = props.graph.nodes.filter(
-    (n) => n.type === 'knowledge' || layer.value.layers.includes(n.type)
-  ).length
-  if (layout.value.particles.length < count)
-    return '聚焦附近 ' + layout.value.particles.length + ' / ' + count + ' 个节点，其余可从索引或详情打开。'
-  return layer.value.hint
-})
+const layout = computed(() => networkLayout(props.graph,props.focus,camera.width,camera.height))
+const modeDescription = '点击知识点或连线查看详情'
 const axes = computed(() =>
   [
     [22, 0, 0, 'X', '#72d1ff'],
@@ -254,13 +207,10 @@ const positions = computed(() =>
   layout.value.particles
     .map((n) => {
       const v = project(n.x, n.y, n.z, camera)
-      const strong = n.type === 'knowledge',
-        active = n.id === props.active
-      const r = strong ? (n.kpId === props.focus ? 39 : 24) : active ? 11 : 8
+      const r = n.kpId === props.focus ? 39 : Math.min(24,110/Math.sqrt(props.graph.nodes.length))
       return {
         ...n,
         ...v,
-        strong,
         radius: Math.max(5, r * Math.min(1.28, v.k) * (camera.width < 580 ? 0.76 : 1)),
       }
     })
@@ -274,16 +224,15 @@ const display = computed(() => {
   const sorted = [...positions.value].sort(
     (a, b) =>
       Number(b.id === props.active) - Number(a.id === props.active) ||
-      Number(b.strong) - Number(a.strong) ||
       b.z - a.z
   )
   const narrow = camera.width < 580
   for (const p of sorted) {
-    const font = (p.strong ? 15 : 12.5) - (narrow ? 1 : 0)
+    const font = 15 - (narrow ? 1 : 0)
     let text = p.label.length > (narrow ? 6 : 10) ? p.label.slice(0, narrow ? 5 : 9) + '…' : p.label
-    if (p.strong || p.type === 'error') text += '  ' + p.meta
+    text += '  ' + p.meta
     const w = [...text].reduce((sum, ch) => sum + (ch.charCodeAt(0) > 127 ? font : font * 0.61), 16),
-      h = p.strong ? 27 : 22
+      h = 27
     const off = p.radius + (p.id === props.active ? 11 : 4)
     for (const [dx, dy] of [
       [0, 1],
@@ -399,8 +348,8 @@ function reset() {
 function open(p, keyboard = false) {
   if (!keyboard && moved) return
   spinning.value = false
-  if (p.type === 'knowledge') emit('choose', p.kpId)
-  else emit('inspect', p.id)
+  if (p.type==='knowledge') emit('choose',p.kpId)
+  else emit('inspect',p.id)
 }
 function down(e) {
   if (e.button !== 0 || !e.isPrimary) return
@@ -472,23 +421,16 @@ onBeforeUnmount(() => {
 defineExpose({ reset, zoom })
 </script>
 <style scoped>
-.type-key {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 5px 19px;
-  padding: 8px 12px;
-  font-size: 12px;
-  background: #1c110fdb;
-  border-top: 1px solid #bc874c54;
+@media (prefers-reduced-motion:no-preference) {
+  .beacon {animation:signal 1.8s ease-in-out infinite alternate}
 }
+@keyframes signal {from{opacity:.45}to{opacity:1;filter:drop-shadow(0 0 6px #ffd452)}}
 .network-stage {
   color: #fff0d3;
   background: transparent;
 }
 .view-bar,
 .view-caption,
-.layers,
 .space-controls {
   display: flex;
   align-items: center;

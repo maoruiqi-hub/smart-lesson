@@ -27,11 +27,13 @@ final class TowerJourney {
 
     private final Map<String,List<QuestionRef>> bank;
     private final List<Point> points;
+    private final List<String> recommended;
     private final Map<String,List<String>> packs=new LinkedHashMap<>();
     private final List<Room> rooms=new ArrayList<>();
 
     TowerJourney(Study study,Map<String,List<QuestionRef>> bank) {
         this.bank=bank;
+        recommended=study.recommended();
         points=study.points().stream().filter(p->!bank.getOrDefault(p.id(),List.of()).isEmpty())
                 .sorted(Comparator.comparing(Point::id)).toList();
     }
@@ -61,6 +63,9 @@ final class TowerJourney {
         if (completed.isEmpty() || completed.size()>=total) throw new IllegalArgumentException("已超过这条路线的关数，请选择更长的路线");
         Room prev=completed.get(completed.size()-1);
         int offset=perfect?0:new Random(state.seed()).nextInt(mode.interval);
+        var byId=new HashMap<String,Point>();
+        for (Point point:points) byId.put(point.id(),point);
+        var priorities=recommended.stream().distinct().map(byId::get).filter(Objects::nonNull).iterator();
         for (int number=completed.size()+1;number<=total;number++) {
             if ((number==2 || number==4) && !hasSupply(prev)) {
                 rooms.add(new Room(id(),prev.kpId(),prev.kpName(),number==2?"shop":"rest",prev.row()+1,2,
@@ -68,11 +73,12 @@ final class TowerJourney {
             }
             boolean fixed=perfect && number<=3;
             Random random=fixed?null:new Random(state.seed() ^ (mode.ordinal()+1)*1009L ^ number*1000003L);
-            // The two fixed stages must be independent of mastery and previous runs.
+            // Preserve the perfect-run defaults unless a goal matches a playable point.
             var candidates=new ArrayList<>(points);
             String excluded=fixed?old.focusKpId():prev.kpId();
             if (candidates.size()>1) candidates.removeIf(p->excluded.equals(p.id()));
             Point point=candidates.get(fixed?(number-2+mode.ordinal())%candidates.size():random.nextInt(candidates.size()));
+            if (number<total && priorities.hasNext()) point=priorities.next();
             boolean boss=number==total;
             boolean elite=!boss && number>=3 && (number+offset-(mode==Mode.HARD?1:0))%mode.interval==0
                     && bank.get(point.id()).size()>=3;
@@ -102,7 +108,7 @@ final class TowerJourney {
         var pool=new ArrayList<QuestionRef>();
         if (boss) rooms.stream().filter(n->n.enemyHp()>0).map(Room::kpId).distinct()
                 .forEach(kp->pool.addAll(bank.getOrDefault(kp,List.of())));
-        if (pool.isEmpty()) pool.addAll(bank.get(point.id()));
+        if (pool.isEmpty()) pool.addAll(bank.getOrDefault(point.id(),List.of()));
         pool.sort(Comparator.comparing(QuestionRef::id));
         if (random!=null) Collections.shuffle(pool,random);
         var used=new HashSet<String>();

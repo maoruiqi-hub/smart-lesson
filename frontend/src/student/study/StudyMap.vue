@@ -6,9 +6,9 @@
     @retry="load"
   >
     <template #summary>
-      <div v-if="!detail && data?.nodes.length" class="st-stat">
-        全课已掌握 <strong>{{ mastered }} / {{ data.nodes.length }}</strong>
-        <div class="meter"><i :style="{ width: (mastered * 100) / data.nodes.length + '%' }" /></div>
+      <div v-if="!detail && visible.length" class="st-stat">
+        全课已掌握 <strong>{{ mastered }} / {{ visible.length }}</strong>
+        <div class="meter"><i :style="{ width: (mastered * 100) / visible.length + '%' }" /></div>
       </div>
       <div v-else-if="detail" class="st-row">
         <router-link v-if="course" :to="graphLink(local, focus)"><Icon name="back" /> 全课图谱</router-link>
@@ -26,6 +26,7 @@
     >
       <section v-if="!detail" class="map-column">
         <div class="atlas-frame">
+          <GoalEditor v-if="!stale" :key="course" :course="course" :goal="data.goal" @saved="applyGoal" @refresh="load"/>
           <div class="atlas-filter">
             <select class="st-input" v-model="chapter" aria-label="筛选章节">
               <option value="">全部章节</option>
@@ -40,17 +41,28 @@
                 placeholder="搜索知识点、章节或说明"
                 aria-label="搜索知识点"
             /></label>
-            <button :aria-pressed="filter === 'weak'" class="weak-toggle" @click="toggleState('weak')"><span />只看薄弱</button>
           </div>
-          <p v-if="graphError" class="st-alert">图谱暂时无法绘制，请使用下方知识点索引。</p>
+          <div class="map-legend" aria-label="知识点分类">
+            <button v-for="(label,key) in categories" :key="key" :aria-expanded="group===key"
+              @click="group=group===key?'':key">
+              <b :style="{background:tones[key]}"></b>{{label}} <strong>{{groups[key].length}}</strong>{{group===key?'▴':'▾'}}
+            </button>
+          </div>
+          <div v-if="group || search || chapter" class="matches">
+            <button v-for="p in listed" :key="p.kpId" :aria-pressed="p.kpId===focus" @click="choose(p.kpId)">
+              {{p.label}} · {{p.meta}}
+            </button>
+            <span v-if="!listed.length">暂无匹配知识点</span>
+          </div>
+          <p v-if="graphError" class="st-alert">图谱暂时无法绘制，请展开上方分类选择知识点。</p>
           <div v-else class="atlas-scene">
             <KnowledgeSpace v-if="space && visible.length && selected" :graph="network" :active="activeId" :focus="focus"
-              @choose="choose" @inspect="inspect" @layer="setLayer"/>
+              @choose="choose" @inspect="inspect"/>
             <div
               v-else-if="visible.length && !space"
               class="atlas-chart"
               ref="canvas"
-              aria-label="课程先修关系图，可拖动或缩放，下方有可键盘操作的列表"
+              aria-label="课程先修关系图，可拖动或缩放，上方有可键盘操作的分类列表"
             ></div>
             <div v-else class="atlas-empty">
               {{ data.nodes.length ? '没有匹配的知识点' : '课程暂未配置知识点' }}
@@ -61,30 +73,6 @@
               <button aria-label="缩小图谱" title="缩小" @click="zoom(0.82)"><Icon name="minus" /></button>
               <button aria-label="重置视图" title="重置视图" @click="draw()"><Icon name="compass" /></button>
             </div>
-            <div class="map-legend">
-              <button v-for="(text, state) in states" :key="state" :aria-pressed="filter === state" @click="toggleState(state)"
-                ><b :style="{ background: palette[state] }"></b
-                >{{ text.slice(2) }}
-                <strong>{{ data.nodes.filter((p) => p.state === state).length }}</strong></button
-              >
-            </div>
-          </div>
-        </div>
-        <div class="st-panel atlas-index">
-          <div class="st-row spread">
-            <h3><Icon name="list" />知识点索引</h3>
-            <small>选中知识点可查看说明、先修关系和个人记录</small>
-          </div>
-          <div class="point-list">
-            <button
-              v-for="p in visible"
-              :key="p.kpId"
-              :aria-pressed="focus === p.kpId"
-              @click="choose(p.kpId)"
-            >
-              <b :style="{ color: palette[p.state] }">●</b
-              >{{ p.name }}<small>{{ p.mastery == null ? '未评估' : p.mastery + '%' }}</small>
-            </button>
           </div>
         </div>
       </section>
@@ -95,8 +83,8 @@
         :related-count="relatedTasks.length"
         @finished="refreshMastery"
       />
-      <GraphInspector v-if="selected && !detail" ref="inspector" :layer="layerInfo"
-        :graph="network" :active="activeId" :focus="focus" :suggestion="suggestion" :local="local" :read-only="!!stale"
+      <GraphInspector v-if="selected && !detail" ref="inspector"
+        :graph="network" :active="activeId" :focus="focus" :local="local" :read-only="!!stale"
         :tower="target?backToRun(local,target):{name:'TowerMap',query:context(local,{kpId:focus,from:'graph'})}"
         @choose="choose" @inspect="inspect" @tutor="tutor=true"/>
       <Transition v-if="detail" name="drawer">
@@ -116,7 +104,7 @@
             </div>
             <div
               class="mastery-dial"
-              :style="{ '--tint': palette[selected.state], '--fill': (selected.mastery || 0) + '%' }"
+              :style="{ '--tint': network.index.get('kp:'+selected.kpId)?.color, '--fill': (selected.mastery || 0) + '%' }"
             >
               <div>
                 <strong>{{ selected.mastery == null ? '—' : selected.mastery + '%' }}</strong
@@ -172,20 +160,6 @@
               }}</small>
               <button class="secondary" @click="tutor = true"><Icon name="spark" />AI 答疑</button>
             </div>
-            <section class="st-line" v-if="!practice">
-              <h3>
-                <Icon name="task" />相关任务 <small>{{ relatedTasks.length }} 项</small>
-              </h3>
-              <router-link
-                v-for="t in relatedTasks"
-                :key="t.taskNo"
-                class="linked-task"
-                :to="taskLink(local, t.taskNo)"
-                >{{ t.taskName || t.taskType
-                }}<span class="st-tag" :class="t.state">{{ labels[t.state] }}</span></router-link
-              >
-              <small v-if="!relatedTasks.length">暂无关联任务</small>
-            </section>
             <div class="st-line st-stack" v-if="!practice">
               <small v-if="room?.status === 'locked'"
                 ><Icon name="lock" /> 本局关卡锁定，仍可学习和练习。</small
@@ -227,18 +201,20 @@
 import { computed, nextTick, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { echarts } from '../../utils/echarts'
+import { SVGRenderer } from 'echarts/renderers'
 import { getStudentId } from '../../utils/authContext'
 import KnowledgeSpace from './KnowledgeSpace.vue'
 import GraphInspector from './GraphInspector.vue'
-import {learningNetwork} from './learningNetwork'
+import GoalEditor from './GoalEditor.vue'
+import {learningNetwork,categories,tones} from './learningNetwork'
 import './graphTheme.css'
-import { recommendations,mistakeHistory } from './personal'
+import { mistakeHistory } from './personal'
 import {getKnowledgePointDetail} from '../../api'
 import AiTutorPanel from '../../components/AiTutorPanel.vue'
 import StudyShell from './StudyShell.vue'
 import Icon from './TrailIcon.vue'
 import { segmentText, materialGroups } from './presentation'
-import { nearestRoom, roomFor, trailOptions, palette } from './trailMap'
+import { nearestRoom, roomFor, trailOptions } from './trailMap'
 import DrillPanel from './DrillPanel.vue'
 import {
   snapshot,
@@ -246,13 +222,11 @@ import {
   practiceErrors,
   unwrap,
   context,
-  taskLink,
   pointLink,
   graphLink,
   materialLink,
   backToRun,
   states,
-  labels,
   stored,
   readMap,
 } from './api'
@@ -268,46 +242,24 @@ const data = ref(null),
   loading = ref(true),
   run = ref(null),
   mistakes = ref([])
-const filter = computed(() => typeof route.query.filter === 'string' && Object.hasOwn(states, route.query.filter) ? route.query.filter : ''),
-  search = ref(''),
+const group=ref('')
+const network=computed(()=>learningNetwork(data.value || {nodes:[]}))
+const groups=computed(()=>Object.fromEntries(Object.keys(categories).map(key=>
+  [key,network.value.nodes.filter(p=>p.category===key)])))
+const visible=computed(()=>network.value.nodes.map(n=>({...n.point,category:n.category})))
+const listed=computed(()=>group.value ? groups.value[group.value] : network.value.nodes.filter(({point:p})=>
+  (!chapter.value || chapter.value===p.chapter) &&
+  [p.name,p.chapter,p.description].join(' ').toLowerCase().includes(search.value.toLowerCase())))
+const search = ref(''),
   chapter = ref(''),
   tutor = ref(false),
   canvas = ref()
 const practice = computed(() => props.detail && route.query.mode === 'drill')
 const byId = computed(() => new Map((data.value?.nodes || []).map((n) => [n.kpId, n])))
 const chapters = computed(() => [...new Set(data.value?.nodes.map((p) => p.chapter).filter(Boolean))])
-const matching = computed(() =>
-  (data.value?.nodes || []).filter(
-    (p) =>
-      (!chapter.value || chapter.value === p.chapter) &&
-      (!filter.value || p.state === filter.value) &&
-      [p.name, p.chapter, p.description].join(' ').toLowerCase().includes(search.value.toLowerCase())
-  )
-)
-const visible = computed(() => {
-  const nodes = data.value?.nodes || [],
-    edges = data.value?.edges || []
-  const ids = new Set(matching.value.map((p) => p.kpId))
-  const adjacent = new Set()
-  if (chapter.value && !filter.value && !search.value) {
-    for (const e of edges) {
-      if (ids.has(e.from)) adjacent.add(e.to)
-      if (ids.has(e.to)) adjacent.add(e.from)
-    }
-  }
-  for (const id of ids) for (const e of edges) if (e.type === 'prerequisite' && e.to === id) ids.add(e.from)
-  return nodes.filter((p) => ids.has(p.kpId) || adjacent.has(p.kpId))
-})
-const space=ref(true),inspector=ref(),inspection=ref(''),expanded=ref(false),layerInfo=ref()
-const suggestion=computed(()=>{
-  const ids=new Set(matching.value.map(p=>p.kpId))
-  return recommendations(data.value,mistakes.value).find(x=>ids.has(x.point.kpId))
-})
-const focus = computed(() =>
-  props.detail
-    ? route.params.knowledgePointId
-    : matching.value.find((p) => p.kpId === route.query.kpId)?.kpId || suggestion.value?.point.kpId || matching.value[0]?.kpId
-)
+const space=ref(true),inspector=ref(),inspection=ref(''),expanded=ref(false)
+const focus=computed(()=>props.detail ? route.params.knowledgePointId :
+  byId.value.get(route.query.kpId)?.kpId || data.value?.goal?.recommended?.[0] || visible.value[0]?.kpId)
 const selected = computed(() => byId.value.get(focus.value))
 const prerequisites = computed(() =>
   data.value.edges
@@ -322,40 +274,28 @@ const materials = computed(() => materialGroups(
 ).sort((a, b) => Number(!!segmentLabel(b)) - Number(!!segmentLabel(a))))
 const relatedTasks = computed(() => data.value.tasks.filter((t) => t.kpIds.includes(focus.value)))
 const evidence = computed(() => mistakes.value.filter((e) => String(e.knowledgePointId) === focus.value))
-const network=computed(()=>learningNetwork(data.value,visible.value,mistakes.value,!!stale.value))
 const activeId=computed(()=>{
   const key=inspection.value
   return key && (network.value.index.has(key)||network.value.links.some(e=>e.id===key)) ? key : 'kp:'+focus.value
 })
-function setLayer(item){
-  inspection.value=''
-  layerInfo.value=item
-  inspector.value?.reveal()
-}
 function inspect(key){
-  layerInfo.value=undefined
   inspection.value=key
   if(key)inspector.value?.reveal()
 }
-watch([focus,space,filter,chapter,search],()=>{inspect('')})
+watch([focus,space],()=>inspect(''))
+watch([chapter,search],()=>{group.value=''})
 const rooms = computed(() => run.value?.nodes || [])
 const room = computed(() => roomFor(rooms.value, focus.value))
 const target = computed(() => {
   const n = nearestRoom(rooms.value, focus.value)
   return n ? { ...n, runId: run.value.runId, courseCode: course.value } : null
 })
-const mastered = computed(() => data.value?.nodes.filter((n) => n.state === 'mastered').length || 0)
+const mastered = computed(() => visible.value.filter(p=>p.state==='mastered' || p.mastery>=85).length)
 const sourceName = (s) =>
   ({ assessment: '作答评估', study_drill: '专项练习', battle_room: '塔内挑战', diagnosis_room: '诊断结果',
     tower: '登塔挑战', tower_drill: '备战练习', tower_review: '关卡复习', elite_room:'精英战', boss_room:'首领战', quiz:'课程测验' }[
     s
   ] || '个人掌握记录')
-function toggleState(state) {
-  const next = filter.value === state ? undefined : state
-  const kpId = route.query.kpId
-  const keepPoint = !next || byId.value.get(kpId)?.state === next
-  return router.replace({query:{...route.query, filter:next, kpId:keepPoint ? kpId : undefined}})
-}
 function resetFilters() {
   chapter.value = ''
   search.value = ''
@@ -370,14 +310,11 @@ async function choose(kpId) {
   if (props.detail) return router.push(pointLink(local.value, kpId))
   inspect('')
   const query = { ...route.query, kpId }
-  if (!matching.value.some((p) => p.kpId === kpId)) {
-    chapter.value = ''
-    search.value = ''
-    delete query.filter
-  }
+  delete query.filter
   await router.replace({ ...graphLink(local.value, kpId), query })
   await nextTick()
   inspector.value?.reveal()
+  if (!space.value) draw()
 }
 function segmentLabel(r) {
   const segment = r.segments?.find((s) => s.kpId === focus.value)
@@ -416,7 +353,8 @@ function draw() {
 function renderMap() {
   if (!canvas.value || !data.value) return dispose()
   if (!chart) {
-    chart = echarts.init(canvas.value)
+    echarts.use([SVGRenderer])
+    chart = echarts.init(canvas.value,null,{renderer:'svg'})
     chart.on('click', (e) => {
       if (e.dataType === 'edge') {
         const link=network.value.links.find(row=>row.from==='kp:'+e.data.source && row.to==='kp:'+e.data.target)
@@ -431,7 +369,7 @@ function renderMap() {
   chart.setOption(
     trailOptions(
       visible.value,
-      data.value.edges,
+      network.value.links.map(e=>({...e,from:e.from.slice(3),to:e.to.slice(3)})),
       focus.value,
       rooms.value,
       chart.getWidth(),
@@ -439,6 +377,22 @@ function renderMap() {
     ),
     true
   )
+}
+async function applyGoal(result) {
+  const ticket=generation
+  data.value.goal=result.goal
+  const cache=JSON.stringify(['map',student,course.value])
+  try {
+    const saved=stored(cache)
+    if(saved)sessionStorage.setItem(cache,JSON.stringify({...saved,goal:result.goal}))
+    localStorage.setItem('tower.goal.changed',JSON.stringify([student,course.value,result.goal.version]))
+  } catch { /* The server remains authoritative when browser storage is unavailable. */ }
+  group.value=result.goal.recommended.length?'recommended':''
+  run.value=null
+  const first=result.goal.recommended[0]
+  if(first) await choose(first)
+  const latest=await latestRun(course.value).catch(()=>null)
+  if(ticket===generation && data.value?.goal?.version===result.goal.version && latest?.status==='active' && student===getStudentId())run.value=latest
 }
 async function load() {
   graphError.value = false
@@ -464,20 +418,21 @@ async function load() {
       const saved = stored(cache)
       if (!saved) throw new Error('知识图谱暂不可用，可以先查看课程任务或资源。')
       stale.value = saved.time
-      data.value = { ...readMap(saved), resources: [], tasks: [] }
+      data.value = { ...readMap(saved), goal:saved.goal, resources: [], tasks: [] }
     } else {
       data.value = record
       try {
         sessionStorage.setItem(
           cache,
-          JSON.stringify({ nodes: record.nodes, edges: record.edges, time: new Date().toLocaleString() })
+          JSON.stringify({ nodes: record.nodes, edges: record.edges, goal:record.goal, time: new Date().toLocaleString() })
         )
       } catch {}
+      const goalVersion=record.goal?.version
       if (!practice.value)
         latestRun(code)
           .then((r) => {
             if (
-              ticket === generation &&
+              ticket === generation && data.value.goal?.version===goalVersion &&
               r?.courseCode === code &&
               r.status === 'active' &&
               student === getStudentId()
@@ -485,19 +440,12 @@ async function load() {
               run.value = r
           })
           .catch(() => {})
-      if(!practice.value) {
+      if(props.detail && !practice.value) {
         const history=await mistakeHistory(code)
         if (ticket!==generation || student!==getStudentId()) return
         mistakes.value=history.rows
       }
     }
-    // Returning from a drill can move the point into another mastery group.
-    const requested = byId.value.get(route.query.kpId)
-    if (!props.detail && requested && filter.value && requested.state !== filter.value) {
-      await router.replace({query:{...route.query,filter:undefined}})
-    }
-    if (!filter.value && data.value.nodes.length > 35)
-      chapter.value = (byId.value.get(route.query.kpId) || suggestion.value?.point || data.value.nodes[0]).chapter
   } catch (e) {
     if (ticket !== generation) return
     error.value = e.message
@@ -533,6 +481,10 @@ onBeforeUnmount(() => {
 })
 </script>
 <style scoped>
+@media (prefers-reduced-motion:no-preference) {
+  .atlas-chart :deep(path[fill="#ffd452"]) {animation:gold-light 1.7s ease-in-out infinite alternate}
+}
+@keyframes gold-light {from{filter:drop-shadow(0 0 2px #ffd452)}to{filter:drop-shadow(0 0 10px #ffc033)}}
 .point-actions:has(>small){flex-direction:column}
 .atlas.expanded {background:linear-gradient(#130c0a73,#130c0aa6),url('../../assets/game/backgrounds/generated/bg-rest-site-study-campfire.jpg') center / cover fixed #1c100d}
 .atlas {
@@ -667,7 +619,7 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 .map-legend button {padding:5px 2px;border-bottom:2px solid transparent;color:#413c2f;font:inherit}
-.map-legend button:hover,.map-legend button[aria-pressed='true'] {color:#1c493d;border-color:#1c493d}
+.map-legend button:hover,.map-legend button[aria-expanded='true'] {color:#1c493d;border-color:#1c493d}
 .map-legend b {
   display: inline-grid;
   place-items: center;
@@ -678,37 +630,9 @@ onBeforeUnmount(() => {
   line-height: 1;
   margin-right: 5px;
 }
-.atlas-index {
-  padding: 16px 20px;
-}
-.point-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
-  gap: 9px;
-  max-height: 215px;
-  overflow: auto;
-  margin-top: 12px;
-  padding: 2px;
-}
-.point-list button {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  border: 1px solid #dee3d6;
-  padding: 10px;
-  border-radius: 9px;
-  font-size: 14px;
-  background: #fff;
-}
-.point-list button small {
-  margin-left: auto;
-  white-space: nowrap;
-  font-size: 12px;
-}
-.point-list button[aria-pressed='true'] {
-  background: #e9f3e9;
-  border-color: #358065;
-}
+.matches {display:flex;flex-wrap:wrap;gap:8px;max-height:150px;overflow:auto;padding:10px 16px;background:#211913}
+.matches button,.matches span {border:1px solid #846747;border-radius:16px;color:#f9dfad;padding:6px 12px}
+.matches button:is(:hover,:focus-visible,[aria-pressed=true]) {background:#553b21;border-color:#e6be73}
 .point-detail {
   gap: 13px;
   position: relative;
@@ -863,16 +787,9 @@ onBeforeUnmount(() => {
     width: 100%;
     max-width: none;
   }
-  .atlas-filter .weak-toggle:last-child{grid-row:3;grid-column:1/-1;justify-content:center}
   .atlas-search {
     grid-column: 1/-1;
     grid-row: 2;
-  }
-  .atlas-index {
-    padding: 12px;
-  }
-  .atlas-index small {
-    font-size: 11px;
   }
   .map-legend {
     position: static;
@@ -895,18 +812,6 @@ onBeforeUnmount(() => {
   .map-tools button {
     height: 30px;
     width: 30px;
-  }
-  .point-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .point-list button {
-    font-size: 12px;
-    gap: 4px;
-    padding: 8px 5px;
-  }
-  .point-list button small {
-    font-size: 11px;
   }
 }
 </style>

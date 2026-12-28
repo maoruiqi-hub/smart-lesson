@@ -13,7 +13,9 @@ import java.util.function.BiFunction;
 public class TowerStudyReader {
     record Point(String id, String name, Integer mastery, int importance) {}
     record Link(String from, String to) {}
-    record Study(String version, List<Point> points, List<Link> links) {}
+    record Study(String version,List<Point> points,List<Link> links,List<String> recommended) {
+        Study(String version,List<Point> points,List<Link> links) { this(version,points,links,List.of()); }
+    }
 
     private final JdbcTemplate db;
     private final ObjectProvider<BiFunction<String,String,JsonNode>> provider;
@@ -40,7 +42,9 @@ public class TowerStudyReader {
                     if ("prerequisite".equals(e.path("type").asText()))
                         links.add(new Link(e.path("from").asText(), e.path("to").asText()));
                 }
-                return new Study(source.path("graphVersion").asText("unknown"), points, links);
+                var recommended=new ArrayList<String>();
+                source.path("goal").path("recommended").forEach(id->recommended.add(id.asText()));
+                return new Study(source.path("graphVersion").asText("unknown"),points,links,recommended);
             }
         }
         var points = db.query("""

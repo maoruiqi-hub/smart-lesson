@@ -322,6 +322,26 @@ describe('B study navigation and feedback', () => {
     expect(w.find('.trail-course[href], .trail-bar a, .trail-nav').exists()).toBe(false)
     w.unmount()
   })
+  it('分类按推荐优先计数并展开全名，掌握度和全图不随分类改变',async()=>{
+    api.get.mockResolvedValueOnce(ok({
+      courseCode:'1',goal:{recommended:['101'],preset:'custom',text:'索引',source:'rule'},
+      nodes:[{kpId:'101',name:'索引',state:'mastered',mastery:96},
+        {kpId:'102',name:'切片',state:'mastered',mastery:85},
+        {kpId:'103',name:'遍历',state:'unknown'}],
+      edges:[],tasks:[],resources:[]
+    }))
+    const w=render(StudyMap,course)
+    await flushPromises()
+    expect(w.get('.st-stat').text()).toContain('2 / 3')
+    expect(w.findAll('.map-legend strong').map(el=>el.text())).toEqual(['1','1','1'])
+    for(const [i,label] of ['索引','切片','遍历'].entries()){
+      await w.findAll('.map-legend button')[i].trigger('click')
+      expect(w.get('.matches button').text()).toContain(label)
+      expect(w.findAll('.vertex')).toHaveLength(3)
+    }
+    expect(w.get('.inspector').text()).not.toContain('相关任务')
+    w.unmount()
+  })
   it('keeps all 17 real nodes distinct from graph extents', () => {
     const nodes = Array.from({ length: 17 }, (_, i) => ({ kpId: String(i + 1), name: `课时${i+1}`, state: 'unknown' }))
     const data = trailOptions(nodes, [], '1', [], 980, 500).series[0].data

@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.*;
 @SpringBootTest(properties={
     "spring.datasource.url=jdbc:h2:mem:tower_race;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
     "spring.datasource.driver-class-name=org.h2.Driver","spring.sql.init.mode=always",
-    "spring.sql.init.schema-locations=classpath:profile-projection-chain-schema.sql,classpath:migration-t62-a.sql",
+    "spring.sql.init.schema-locations=classpath:profile-projection-chain-schema.sql,classpath:migration-t62-a.sql,classpath:migration-t62-b.sql",
     "app.performance-indexes.enabled=false"})
 class TowerConcurrencyTest {
     @org.springframework.test.context.bean.override.mockito.MockitoBean

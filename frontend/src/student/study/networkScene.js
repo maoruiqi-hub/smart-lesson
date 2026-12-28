@@ -148,36 +148,7 @@ export function drawField(canvas, camera, nodes, active, neighbours, time) {
   for (const p of nodes) {
     const selected = active === p.id
     const opacity = selected || neighbours.has(p.id) ? 1 : 0.62
-    if (p.type === 'knowledge')
-      mesh(c, p, time * 0.00022 + camera.yaw + p.x * 0.002, camera.pitch + 0.4, selected, opacity)
-    else {
-      const r = p.radius
-      glow(c, p.x, p.y, r * 3.9, p.color, 0.34 * opacity)
-      c.save()
-      c.translate(p.x, p.y)
-      const sides = { resource: 4, skill: 6, task: 4, drill: 3, error: 8 }[p.type] || 5
-      if (p.type === 'task') c.rotate(Math.PI / 4)
-      c.lineWidth = 1.3
-      c.strokeStyle = p.color
-      c.globalAlpha = opacity
-      c.beginPath()
-      for (let i = 0; i <= sides; i++)
-        c.lineTo(Math.sin((i * tau) / sides) * r, -Math.cos((i * tau) / sides) * r)
-      c.closePath()
-      c.fillStyle = '#091421'
-      c.fill()
-      c.stroke()
-      c.fillStyle = p.color
-      c.beginPath()
-      c.arc(0, 0, 2.5, 0, tau)
-      c.fill()
-      if (selected) {
-        c.beginPath()
-        c.arc(0, 0, r + 6, 0, tau)
-        c.stroke()
-      }
-      c.restore()
-    }
+    mesh(c, p, time * 0.00022 + camera.yaw + p.x * 0.002, camera.pitch + 0.4, selected, opacity)
   }
   c.globalAlpha = 1
 }

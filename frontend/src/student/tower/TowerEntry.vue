@@ -224,7 +224,7 @@ async function perform(fn){
   catch(e){
     if(disposed)return
     const text=e.isAxiosError?'未收到确认，正在重新读取进度。':e.message
-    if(e.progressChanged||e.isAxiosError||/进度有变化|恢复存档/.test(text))await load()
+    if(e.progressChanged||e.isAxiosError||[404,409].includes(e.code)||/进度有变化|恢复存档/.test(text))await load()
     notice.value=text;ElMessage.warning(text)
   }finally{busy.value=false}
 }
@@ -322,7 +322,34 @@ function claim(option){return perform(async()=>{
   await unwrap(chooseTowerNodeOption(student,runId,nodeId,option.optionId,'legacy-'+option.optionId))
   reward.value=null;await load()
 })}
-onMounted(load)
+// A goal save in another tab replaces future node IDs, never the live question.
+let routeChanged=false
+function syncMap(){
+  if(routeChanged && !document.hidden && !busy.value && page.value==='tower' && b.value?.phase==='map'){
+    routeChanged=false
+    load()
+  }
+}
+function onGoalChange(event){
+  if(event.key!=='tower.goal.changed' || !event.newValue)return
+  try{
+    const [owner,code]=JSON.parse(event.newValue)
+    if(owner===student && String(code)===String(course)){
+      routeChanged=true
+      syncMap()
+    }
+  }catch { /* Ignore unrelated or obsolete storage values. */ }
+}
+watch([busy,page],syncMap)
+onMounted(()=>{
+  window.addEventListener('storage',onGoalChange)
+  document.addEventListener('visibilitychange',syncMap)
+  load()
+})
+onBeforeUnmount(()=>{
+  window.removeEventListener('storage',onGoalChange)
+  document.removeEventListener('visibilitychange',syncMap)
+})
 </script>
 <style scoped>
 .legacy-back{width:100%;padding:12px;cursor:pointer;color:#ead6ac;background:#182324;border:0}

@@ -9,14 +9,15 @@ import static com.neu.CoursePlatform.student.tower.TowerPlanner.*;
 import static com.neu.CoursePlatform.student.tower.TowerStudyReader.*;
 
 class TowerJourneyTest {
-    private TowerJourney planner() {
+    private TowerJourney planner() { return planner(List.of()); }
+    private TowerJourney planner(List<String> goals) {
         var points=new ArrayList<Point>();
         var bank=new HashMap<String,List<QuestionRef>>();
         for (String kp:List.of("D","B","A","C")) {
             points.add(new Point(kp,kp,93,3));
             bank.put(kp,IntStream.range(0,18).mapToObj(i->new QuestionRef(kp+i,i/6*2+1)).toList());
         }
-        return new TowerJourney(new Study("test",points,List.of()),bank);
+        return new TowerJourney(new Study("test",points,List.of(),goals),bank);
     }
     private Plan play(Mode mode,boolean perfect,long seed) {
         var first=planner().first("test",seed);
@@ -27,6 +28,24 @@ class TowerJourneyTest {
     }
     private List<List<String>> questions(Plan plan) {
         return fights(plan).stream().map(n->plan.journey().packs().get(n.nodeId())).toList();
+    }
+    @Test void goalsOverrideOnlyUnstartedFixedRoomsAndSkipMissingBanks() {
+        var goals=List.of("missing","D","C");
+        var initial=planner(goals).first("test",100);
+        var first=initial.nodes().get(0);
+        assertThat(first.kpId()).isEqualTo("A");
+        for (Mode mode:Mode.values()) {
+            var plan=planner(goals).extend(initial,Set.of(first.nodeId()),mode,true);
+            assertThat(fights(plan)).hasSize(mode.preset);
+            assertThat(fights(plan).subList(0,3)).extracting(Room::kpId).containsExactly("A","D","C");
+            var second=fights(plan).get(1);
+            var next=planner(List.of("B")).extend(plan,Set.of(first.nodeId(),second.nodeId()),mode,true);
+            assertThat(fights(next).get(1)).isEqualTo(second);
+            assertThat(questions(next).get(1)).isEqualTo(questions(plan).get(1));
+            assertThat(fights(next).get(2).kpId()).isEqualTo("B");
+            assertThat(questions(planner().extend(plan,Set.of(first.nodeId()),mode,true)).subList(0,3))
+                    .isEqualTo(questions(play(mode,true,100)).subList(0,3));
+        }
     }
     @Test void perfectRunsHaveAFixedStartAndModeSpecificPacks() {
         for (Mode mode:Mode.values()) {

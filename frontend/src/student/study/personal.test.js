@@ -67,35 +67,19 @@ describe('个人学习建议', () => {
       endSec: '150',
     })
   })
-  it('图谱只连接课程实际关联的资料、任务、错题和能力', () => {
-    const data = {
-      ...course,
-      abilities: [{ abilityId: 'A', kpIds: ['101', '102'], name: '定位' }],
-      tasks: [
-        {
-          taskNo: '4',
-          kpIds: ['102'],
-          state: 'pending',
-          taskName: '视频学习',
-          material: { kind: 'lesson', id: '8' },
-        },
-      ],
-    }
-    const graph = learningNetwork(data, course.nodes, errors)
-    expect(graph.links.filter((e) => e.type === 'skill')).toHaveLength(2)
-    expect(graph.links.filter((e) => e.type === 'material')).toHaveLength(1)
-    expect(graph.index.get('error:102').evidence[0].stem).toBe('切片右边界')
-    const other = learningNetwork(data, [a], [])
-    expect(other.nodes.some((n) => ['task', 'error'].includes(n.type))).toBe(false)
-    const net = networkLayout(graph, '102', 'error:102', ['error'], 700, 450)
-    expect(net.particles).toHaveLength(3)
-    expect(net.edges.every((e) => ['prerequisite', 'error'].includes(e.type))).toBe(true)
-    const offline = learningNetwork(data, course.nodes, errors, true)
-    expect(offline.nodes).toHaveLength(2)
-    expect(offline.links).toHaveLength(1)
+  it('全课仅知识点，推荐覆盖掌握而不修改原始分数',()=>{
+    const nodes=[{...a,mastery:100,state:'mastered'},b,...Array.from({length:30},(_,i)=>({kpId:String(i),name:'课时',mastery:85}))]
+    const graph=learningNetwork({...course,nodes,edges:[...edges,...edges],goal:{recommended:['101']}})
+    expect(graph.nodes).toHaveLength(32)
+    expect(graph.nodes.every(n=>n.type==='knowledge')).toBe(true)
+    expect(graph.links).toHaveLength(1)
+    expect(graph.index.get('kp:101')).toMatchObject({category:'recommended',point:{mastery:100}})
+    expect(graph.index.get('kp:102').category).toBe('unmastered')
+    expect(graph.nodes.filter(n=>n.category==='mastered')).toHaveLength(30)
+    expect(networkLayout(graph,'102',360,450).particles).toHaveLength(32)
   })
-  it('图谱支持旋转、复位、节点详情、连线说明和图层切换', async () => {
-    const graph = learningNetwork(course, course.nodes, errors)
+  it('图谱支持旋转、复位、节点详情和连线说明', async () => {
+    const graph = learningNetwork(course)
     const w = mount(KnowledgeSpace, { props: { graph, focus: '102', active: 'kp:102' } })
     const node = w.get('.vertex[aria-label^="索引 "]')
     const before = node.attributes('transform')
@@ -106,12 +90,8 @@ describe('个人学习建议', () => {
     expect(node.attributes('transform')).toBe(before)
     await node.trigger('click')
     expect(w.emitted('choose')[0]).toEqual(['101'])
-    await w.get('.vertex[aria-label^="错题"]').trigger('click')
-    expect(w.emitted('inspect')[0]).toEqual(['error:102'])
     await w.get('.hit-edge[aria-label*="先修关系"]').trigger('click')
-    expect(w.emitted('inspect')[1]).toEqual([graph.links[0].id])
-    await w.findAll('.layers button')[1].trigger('click')
-    expect(w.emitted('layer')[0][0].key).toBe('path')
+    expect(w.emitted('inspect')[0]).toEqual([graph.links[0].id])
     expect(w.findAll('.vertex')).toHaveLength(2)
     w.unmount()
   })

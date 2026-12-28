@@ -15,6 +15,7 @@ import static com.neu.CoursePlatform.student.study.StudySupport.*;
 @Slf4j
 class StudyService {
     private final StudySupport s;
+    private final GoalStore goals;
     private final StudyTasks tasks;
     private final StudyEvents events;
     private final CurriculumGateway curriculum;
@@ -85,6 +86,7 @@ class StudyService {
 
     ObjectNode snapshot(String student,String course) {
         var result=graphSnapshot(student,course);
+        result.set("goal",s.json.valueToTree(goals.read(student,course,result)));
         var unavailable=result.withArray("unavailable");
         var known=new HashSet<String>();
         for (var item:result.path("nodes")) known.add(item.path("kpId").asText());

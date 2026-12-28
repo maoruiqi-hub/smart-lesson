@@ -1,52 +1,24 @@
 <template>
   <aside class="inspector st-panel" ref="panel" tabindex="-1" aria-label="图谱详情">
-    <template v-if="layer">
-      <div class="kicker">
-        <span>图层详情</span><button @click="emit('inspect', '')">← 返回知识点</button>
-      </div>
-      <div class="intel" aria-live="polite">
-        <h2>{{ layer.title }}</h2>
-        <p>{{ layer.hint }}</p>
-        <p>
-          当前筛选下共有 {{ layerRows.length }} 个条目。{{
-            layer.key === 'history' ? '练习入口和已完成记录分开标注。' : ''
-          }}
-        </p>
-      </div>
-      <div class="connections">
-        <button v-for="n in layerRows" :key="n.id" @click="visit(n)">
-          <span :style="{ color: ink(n) }">{{ types[n.type] }}</span>
-          <b>{{ n.type === 'error' ? graph.index.get('kp:' + n.kpId).label : n.label }}</b
-          ><small>{{ n.meta }} ›</small>
-        </button>
-        <p v-if="!layerRows.length">这个图层中还没有对应的资料或记录。</p>
-      </div>
-    </template>
-    <template v-else>
-      <div class="kicker">
-        <span><i :style="{ background: color }" />{{ edge ? '关联详情' : types[subject.type] }}</span>
-        <button v-if="!point" @click="emit('inspect', '')">← 返回知识点</button>
-        <span v-else>{{ point.chapter || '当前课程' }}</span>
-      </div>
-      <div class="intel" aria-live="polite">
-        <template v-if="edge">
-          <h2>{{ edge.label }}</h2>
-          <div class="chain">
-            <button @click="visit(from)">{{ from.label }}</button>
-            <span>{{ edge.type === 'prerequisite' ? '→' : '—' }}</span>
-            <button @click="visit(to)">{{ to.label }}</button>
-          </div>
-          <p>{{ explanation }}</p>
-          <p v-if="to.point">{{ to.point.description }}</p>
-          <p v-else-if="to.clip">讲解片段　{{ segmentText(to.clip.segment) }}</p>
-          <p v-else-if="to.entry?.description">{{ to.entry.description }}</p>
-          <p v-else-if="to.evidence">{{ to.evidence[0]?.stem }}</p>
-          <button class="action" @click="visit(to)">查看「{{ to.label }}」详情 →</button>
-        </template>
-        <template v-else-if="point">
+    <div class="kicker">
+      <span><i :style="{background:color}"/>{{edge?'关联详情':'知识点'}}</span>
+      <button v-if="edge" @click="emit('inspect','')">返回知识点</button>
+      <span v-else>{{point.chapter}}</span>
+    </div>
+    <div class="intel" aria-live="polite">
+      <template v-if="edge">
+        <h2>{{edge.label}}</h2>
+        <div class="chain">
+          <button @click="emit('choose',from.kpId)">{{from.label}}</button>
+          <span>{{edge.type==='prerequisite'?'→':'—'}}</span>
+          <button @click="emit('choose',to.kpId)">{{to.label}}</button>
+        </div>
+        <p>{{edge.type==='prerequisite'?'建议先理解前一知识点，再学习后一知识点。':'这两个知识点在课程中相互关联。'}}</p>
+      </template>
+      <template v-else>
           <div class="insight-title">
             <h2>{{ point.name }}</h2>
-            <span :style="{ color }">{{ states[point.state].slice(2) }}</span>
+            <span :style="{ color }">{{ categories[subject.category] }}</span>
           </div>
           <div class="measure">
             <span>掌握度</span>
@@ -56,13 +28,6 @@
             <strong :style="{ color }">{{ subject.meta }}</strong>
           </div>
           <p>{{ point.description || '该知识点尚未添加说明。' }}</p>
-          <div v-if="suggestion?.point.kpId === point.kpId" class="focus-advice">
-            <strong>个性化建议</strong>
-            <p>{{ suggestion.reason }}</p>
-            <router-link v-if="suggestion.clip" :to="materialLink(local, suggestion.clip.video, point.kpId)">
-              回看讲解　{{ segmentText(suggestion.clip.segment) }} ↗
-            </router-link>
-          </div>
           <div class="routes" v-if="!readOnly">
             <router-link class="action" :to="pointLink(local, point.kpId)">完整详情</router-link>
             <router-link v-if="point.canDrill" :to="pointLink(local, point.kpId, true)">{{
@@ -72,171 +37,31 @@
           </div>
           <div v-if="!readOnly" class="minor">
             <router-link :to="tower">查看登塔关卡 ↗</router-link>
-            <small v-if="point.updatedAt">更新于 {{ dateLabel(point.updatedAt) }}</small>
           </div>
-        </template>
-        <template v-else>
-          <h2>{{ subject.label }}</h2>
-          <template v-if="subject.type === 'resource'">
-            <p>
-              {{ subject.resource.title }} ·
-              {{ subject.resource.kind === 'lesson' ? '课程课时' : '课程资料' }}
-            </p>
-            <p v-if="subject.clip">对应片段　{{ segmentText(subject.clip.segment) }}</p>
-            <p v-if="subject.resource.durationSec">
-              已观看 {{ timeLabel(subject.resource.uniqueSec || 0) }} /
-              {{ timeLabel(subject.resource.durationSec) }}
-            </p>
-            <router-link
-              v-if="subject.clip || subject.resource.canOpen"
-              class="action"
-              :to="materialLink(local, subject.clip?.video || subject.resource, subject.kpId)"
-              >{{ subject.clip ? '播放对应切片' : '打开资料' }} ↗</router-link
-            >
-            <p v-else>当前资料暂不可用</p>
-          </template>
-          <template v-else-if="subject.type === 'error'">
-            <p>{{ base.name }} · 本课累计答错 {{ subject.evidence.length }} 次</p>
-            <div v-for="item in subject.evidence.slice(0, 3)" :key="item.key" class="log-row">
-              <small>{{ item.source }} · {{ dateLabel(item.createTime) }}</small>
-              <p>{{ item.stem || '原题已下架' }}</p>
-              <p>我的作答　{{ item.studentAnswer ?? '未作答' }}</p>
-              <p v-if="item.explanation">{{ item.explanation }}</p>
-            </div>
-            <router-link
-              class="action"
-              :to="{
-                name: 'TaskList',
-                params: { courseCode: context(local).courseId },
-                query: context(local, { tab: 'mistakes', reviewPoint: subject.kpId }),
-              }"
-              >打开本知识点错题本 ↗</router-link
-            >
-          </template>
-          <template v-else-if="subject.type === 'drill'">
-            <p>本知识点的三题专项仅更新个人掌握记录，不计入课程成绩。</p>
-            <p v-if="!subject.prior.length">近期没有该知识点的练习记录。</p>
-            <div v-for="d in subject.prior.slice(0, 3)" :key="d.attemptId" class="log-row">
-              <small>{{ dateLabel(d.finishedAt) }}</small>
-              <p>答对 {{ d.correctCount }} / 3 题　掌握度 {{ d.masteryAfter }}%</p>
-            </div>
-            <router-link v-if="base.canDrill" class="action" :to="pointLink(local, subject.kpId, true)"
-              >进入专项练习 →</router-link
-            >
-          </template>
-          <template v-else-if="subject.type === 'task'">
-            <p>{{ typeName(subject.entry.taskType) }} · {{ subject.meta }}</p>
-            <p>{{ subject.entry.description || '查看任务详情了解要求。' }}</p>
-            <p>截止时间　{{ dateLabel(subject.entry.deadline) || '不限时' }}</p>
-            <p v-if="subject.entry.score">满分　{{ subject.entry.score }} 分</p>
-            <router-link class="action" :to="taskLink(local, subject.entry.taskNo)"
-              >查看任务与提交记录 →</router-link
-            >
-          </template>
-          <template v-else-if="subject.type === 'skill'">
-            <p>{{ subject.entry.description || '本项能力由下方关联的知识点共同支撑。' }}</p>
-            <p>共映射 {{ subject.entry.kpIds.length }} 个知识点，点击下方条目查看个人掌握度。</p>
-            <router-link
-              class="action"
-              :to="{
-                name: 'DataCenter',
-                query: {
-                  courseId: context(local).courseId,
-                  tab: 'ability',
-                  abilityId: subject.entry.abilityId,
-                },
-              }"
-              >查看能力雷达 ↗</router-link
-            >
-          </template>
-        </template>
-      </div>
-      <div class="connections" v-if="!edge">
-        <h3>
-          直接关联 <span>{{ connections.length }}</span>
-        </h3>
-        <p v-if="!connections.length">当前范围内暂无直接关联。</p>
-        <button v-for="row in connections" :key="row.edge.id" @click="visit(row.node)">
-          <span :style="{ color: ink(row.node) }">{{ row.label }}</span>
-          <b>{{ row.node.type === 'error' ? '查看错题' : row.node.label }}</b
-          ><small>{{ row.node.meta }} ›</small>
-        </button>
-      </div>
-    </template>
+      </template>
+    </div>
+    <div class="connections" v-if="!edge">
+      <button v-for="e in graph.neighbours.get(subject.id)" :key="e.id" @click="emit('choose',other(e).kpId)">
+        <span>{{e.type==='prerequisite'?(e.to===subject.id?'先修':'后续'):'关联'}}</span>
+        <b>{{other(e).label}}</b><small :style="{color:other(e).color}">{{categories[other(e).category]}} ›</small>
+      </button>
+    </div>
   </aside>
 </template>
 <script setup>
-import { computed, ref, nextTick, watch } from 'vue'
-import { context, pointLink, taskLink, materialLink, typeName, states } from './api'
-import { segmentText, timeLabel, dateLabel } from './presentation'
-import { types } from './learningNetwork'
-import { palette } from './trailMap'
-const ink = (n) =>
-  n.point
-    ? palette[n.point.state]
-    : { skill: '#6a448c', resource: '#146478', task: '#2c5387', drill: '#166253', error: '#a3311c' }[
-        n.type
-      ] || '#704623'
-const props = defineProps({
-  graph: Object,
-  layer: Object,
-  active: String,
-  focus: String,
-  suggestion: Object,
-  local: Object,
-  tower: Object,
-  readOnly: Boolean,
-})
-const emit = defineEmits(['inspect', 'choose', 'tutor'])
-const panel = ref()
-const layerRows = computed(() =>
-  props.graph.nodes.filter(
-    (n) =>
-      props.layer.layers.includes(n.type) ||
-      (n.type === 'knowledge' && ['all', 'path'].includes(props.layer.key))
-  )
-)
-const edge = computed(() => props.graph.links.find((e) => e.id === props.active))
-const from = computed(() => props.graph.index.get(edge.value?.from))
-const to = computed(() => props.graph.index.get(edge.value?.to))
-const subject = computed(
-  () => props.graph.index.get(props.active) || props.graph.index.get('kp:' + props.focus)
-)
-const base = computed(() => props.graph.index.get('kp:' + subject.value.kpId)?.point)
-const point = computed(() => !edge.value && subject.value.point)
-const color = computed(() => ink(to.value || subject.value))
-const connections = computed(() =>
-  props.graph.neighbours.get(subject.value.id).map((edge) => {
-    const incoming = edge.to === subject.value.id
-    const node = props.graph.index.get(incoming ? edge.from : edge.to)
-    const label = edge.type === 'prerequisite' ? (incoming ? '先修' : '后续') : types[node.type]
-    return { node, edge, label }
-  })
-)
-const explanation = computed(() => {
-  if (!edge.value) return ''
-  const a = '「' + from.value.label + '」',
-    b = '「' + to.value.label + '」'
-  return {
-    prerequisite:
-      a +
-      '是' +
-      b +
-      '的先修知识。' +
-      (from.value.point?.state === 'mastered' ? '你已经掌握这项基础。' : '学习后续内容前可先查看基础讲解。'),
-    related: a + ' 与 ' + b + ' 在课程中直接关联。',
-    skill: a + '支持课程能力' + b + '。',
-    resource: b + ' 包含 ' + a + ' 的学习材料。',
-    task: '任务 ' + b + ' 考查 ' + a + '，当前状态为' + to.value.meta + '。',
-    error: '你在 ' + a + ' 的相关题目中累计答错 ' + (to.value.evidence?.length || 0) + ' 次。',
-    drill: '这组三题专项针对 ' + a + '，成绩只用于个人学习反馈。',
-    material: '课程任务 ' + a + ' 指定使用 ' + b + '。请从任务入口查看完成要求。',
-  }[edge.value.type]
-})
-function visit(n) {
-  if (n.type === 'knowledge') emit('choose', n.kpId)
-  else emit('inspect', n.id)
-}
+import {computed,nextTick,ref,watch} from 'vue'
+import {pointLink} from './api'
+import {categories} from './learningNetwork'
+const props=defineProps({graph:Object,active:String,focus:String,local:Object,readOnly:Boolean,tower:Object})
+const emit=defineEmits(['choose','inspect','tutor'])
+const panel=ref()
+const subject=computed(()=>props.graph.index.get('kp:'+props.focus))
+const point=computed(()=>subject.value.point)
+const color=computed(()=>subject.value.color)
+const edge=computed(()=>props.graph.links.find(e=>e.id===props.active))
+const from=computed(()=>props.graph.index.get(edge.value.from))
+const to=computed(()=>props.graph.index.get(edge.value.to))
+const other=e=>props.graph.index.get(e.from===subject.value.id?e.to:e.from)
 function reveal() {
   nextTick(() => {
     if (!panel.value) return

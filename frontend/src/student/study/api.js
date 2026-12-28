@@ -41,6 +41,8 @@ export function readMap(data) {
   }))
   return { nodes, edges }
 }
+export const saveGoal = body => unwrap(api.put(url + '/study/goal',body,{timeout:25000}))
+
 export async function snapshot(courseCode) {
   const data = await unwrap(api.get(url + '/study', { params: { courseCode } }))
   if (data?.courseCode != null && String(data.courseCode) !== String(courseCode))
