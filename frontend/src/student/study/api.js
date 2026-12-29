@@ -41,6 +41,9 @@ export function readMap(data) {
   }))
   return { nodes, edges }
 }
+export const abilityAdvice = (courseCode, abilityId, signal) => unwrap(api.get(url + '/study/ability-advice', {
+  params: { courseCode, abilityId }, signal, timeout: 20000,
+}))
 export const saveGoal = body => unwrap(api.put(url + '/study/goal',body,{timeout:25000}))
 
 export async function snapshot(courseCode) {
@@ -152,7 +155,10 @@ export function context(route, extra = {}) {
   const out = { courseId, kpId: q.kpId, recId: q.recId, from: sources.includes(q.from) ? q.from : 'graph' }
   if (q.reportId) out.reportId = q.reportId
   if (typeof q.filter === 'string' && Object.hasOwn(states, q.filter)) out.filter = q.filter
-  if (out.from === 'ability-radar' && typeof q.abilityId === 'string') out.abilityId = q.abilityId
+  if (out.from === 'ability-radar' && typeof q.abilityId === 'string') {
+    out.abilityId = q.abilityId
+    if (typeof q.radarKpId === 'string') out.radarKpId = q.radarKpId
+  }
   if (out.from === 'grades' && typeof q.gradeTaskNo === 'string') out.gradeTaskNo = q.gradeTaskNo
   if (['todo','all','pending','returned','submitted','graded','completed'].includes(q.state)) out.state=q.state
   if (q.runId && (q.nodeId || q.reportId)) Object.assign(out, { runId: q.runId, nodeId: q.nodeId })

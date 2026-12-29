@@ -2,10 +2,9 @@
   <dialog ref="modal" class="glass camp-dialog" :class="{guided:tour, advice:kind==='why', handbook:kind==='help' && !tour}" @cancel.prevent="$emit('close')" @click.self="$emit('close')">
     <article>
       <div class="spread">
-        <button v-if="kind==='achievements'" class="link" @click="$emit('close')">返回</button>
         <h2>{{ title }}</h2>
         <button v-if="kind==='study' && !confirmLogout" class="link sign-out" @click="confirmLogout=true">退出登录</button>
-        <button v-if="kind!=='achievements'" class="link" aria-label="关闭" @click="$emit('close')">关闭 ×</button>
+        <button class="link" aria-label="关闭" @click="$emit('close')">关闭 ×</button>
       </div>
       <div class="line" />
       <FieldGuide v-if="tour" @finish="$emit('close')"/>
@@ -100,6 +99,12 @@ async function signOut() {
 </script>
 
 <style scoped>
+.ember .camp-dialog.profile-dialog > article {padding:clamp(14px,2vw,24px);gap:10px}
+.ember .camp-dialog.profile-dialog > article > .line {margin:0}
+.ember .camp-dialog.profile-dialog > article > .spread h2 {margin:0}
+.ember .camp-dialog.profile-dialog {scrollbar-color:#966f43 #211912}
+.ember .camp-dialog.honor-dialog > article > .spread {padding-bottom:12px;border-bottom:1px solid #94734466}
+
 .ember .camp-dialog.honor-dialog > article {padding:clamp(16px,2.3vw,28px);gap:10px}
 .ember .camp-dialog.honor-dialog > article > .line {display:none}
 .ember .camp-dialog.honor-dialog h2 {margin:0}

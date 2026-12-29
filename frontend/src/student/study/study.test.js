@@ -332,7 +332,9 @@ describe('B study navigation and feedback', () => {
     }))
     const w=render(StudyMap,course)
     await flushPromises()
-    expect(w.get('.st-stat').text()).toContain('2 / 3')
+    expect(w.get('.st-stat').text()).toContain('回到学习重点')
+    expect(w.get('.st-stat').text()).toContain('查看登塔路线')
+    expect(w.text()).not.toMatch(/\d[%％]/)
     expect(w.findAll('.map-legend strong').map(el=>el.text())).toEqual(['1','1','1'])
     for(const [i,label] of ['索引','切片','遍历'].entries()){
       await w.findAll('.map-legend button')[i].trigger('click')
@@ -341,6 +343,22 @@ describe('B study navigation and feedback', () => {
     }
     expect(w.get('.inspector').text()).not.toContain('相关任务')
     w.unmount()
+  })
+  it('雷达推荐按课程映射点亮，保留原目标，切换节点不会把新节点误标为推荐', async () => {
+    const data = { courseCode:'1', goal:{recommended:['103']}, abilities:[{abilityId:'A',name:'程序阅读',kpIds:['101']}],
+      nodes:[{kpId:'101',name:'索引',state:'mastered',mastery:95}, {kpId:'102',name:'遍历',state:'unknown'},
+        {kpId:'103',name:'切片',state:'weak',mastery:40}], edges:[],tasks:[],resources:[] }
+    const query = {courseId:'1',from:'ability-radar',abilityId:'A',kpId:'101',radarKpId:'101'}
+    for (const [kpId, radarKpId, counts] of [['101','101',['2','0','1']],['102','101',['2','0','1']],['102','102',['1','1','1']]]) {
+      api.get.mockResolvedValueOnce(ok(data))
+      const w = render(StudyMap, {params:course.params,query:{...query,kpId,radarKpId}})
+      await flushPromises()
+      expect(w.findAll('.map-legend strong').map(el=>el.text())).toEqual(counts)
+      expect(w.get('.inspector').text().includes('能力雷达推荐 · 程序阅读')).toBe(kpId==='101')
+      w.unmount()
+    }
+    expect(pointLink({params:course.params,query},'102',true).query.radarKpId).toBe('101')
+    expect(data.goal.recommended).toEqual(['103'])
   })
   it('keeps all 17 real nodes distinct from graph extents', () => {
     const nodes = Array.from({ length: 17 }, (_, i) => ({ kpId: String(i + 1), name: `课时${i+1}`, state: 'unknown' }))

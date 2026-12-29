@@ -1,14 +1,17 @@
 <template>
   <StudyShell
+    class="study-atlas"
     :title="practice ? '专项训练' : detail ? '知识点详情' : '知识图谱'"
     :course="course"
     :error="error"
     @retry="load"
   >
     <template #summary>
+      <button v-if="practice && selected && !stale" class="practice-tutor" @click="tutor=true"><Icon name="spark" /> AI 答疑</button>
       <div v-if="!detail && visible.length" class="st-stat">
-        全课已掌握 <strong>{{ mastered }} / {{ visible.length }}</strong>
-        <div class="meter"><i :style="{ width: (mastered * 100) / visible.length + '%' }" /></div>
+        <button v-if="priority && priority!==focus" class="refocus" @click="choose(priority)">回到学习重点</button>
+        <router-link class="goal-tower" v-if="data.goal?.recommended?.length && !stale"
+          :to="{name:'TowerMap',query:context(local,{kpId:data.goal.recommended[0],from:'graph',abilityId:undefined})}">查看登塔路线 ›</router-link>
       </div>
       <div v-else-if="detail" class="st-row">
         <router-link v-if="course" :to="graphLink(local, focus)"><Icon name="back" /> 全课图谱</router-link>
@@ -50,7 +53,7 @@
           </div>
           <div v-if="group || search || chapter" class="matches">
             <button v-for="p in listed" :key="p.kpId" :aria-pressed="p.kpId===focus" @click="choose(p.kpId)">
-              {{p.label}} · {{p.meta}}
+              {{p.label}} · {{p.point.chapter || p.meta}}
             </button>
             <span v-if="!listed.length">暂无匹配知识点</span>
           </div>
@@ -85,8 +88,8 @@
       />
       <GraphInspector v-if="selected && !detail" ref="inspector"
         :graph="network" :active="activeId" :focus="focus" :local="local" :read-only="!!stale"
-        :tower="target?backToRun(local,target):{name:'TowerMap',query:context(local,{kpId:focus,from:'graph'})}"
-        @choose="choose" @inspect="inspect" @tutor="tutor=true"/>
+        :materials="materials" :goal="data.goal" :priority="priority" :radar-hint="radarHint"
+        @choose="choose" @inspect="inspect"/>
       <Transition v-if="detail" name="drawer">
         <aside
           v-if="selected"
@@ -100,20 +103,12 @@
           <div class="point-intro">
             <div>
               <h2>{{ selected.name }}</h2>
-              <span class="st-tag" :class="selected.state">{{ states[selected.state] }}</span>
+              <span class="st-tag" :class="selected.state">{{ network.index.get('kp:' + focus)?.meta }}</span>
             </div>
-            <div
-              class="mastery-dial"
-              :style="{ '--tint': network.index.get('kp:'+selected.kpId)?.color, '--fill': (selected.mastery || 0) + '%' }"
-            >
-              <div>
-                <strong>{{ selected.mastery == null ? '—' : selected.mastery + '%' }}</strong
-                >掌握度
-              </div>
-            </div>
+
           </div>
           <div class="point-copy">
-            <p>{{ selected.description || '暂未添加说明，可查看下方学习材料。' }}</p>
+            <PointLesson :point="selected" />
             <small
               >{{ selected.mastery == null ? '还没有足够的作答记录。' : '依据' + sourceName(selected.source)
               }}{{ evidence.length ? ' · 相关错题 ' + evidence.length + ' 条' : '' }}</small
@@ -128,11 +123,11 @@
           <div v-if="prerequisites.length" class="st-row prior">
             <small>先修知识</small>
             <button v-for="p in prerequisites" :key="p.kpId" @click="choose(p.kpId)">
-              {{ p.name }} · {{ states[p.state] }}
+              {{ p.name }} · {{ network.index.get('kp:' + p.kpId)?.meta }}
             </button>
           </div>
           <template v-if="!stale">
-            <section class="st-line">
+            <section class="st-line" v-if="materials.length || !practice">
               <h3><Icon name="box" />{{selected.state==='mastered'?'复习资料':'关联资源'}}</h3>
               <div class="resource-entry" v-for="r in materials" :key="r.kind + r.id">
                 <Icon :name="r.media === 'video' ? 'play' : 'note'" />
@@ -181,18 +176,18 @@
           </template>
         </aside>
       </Transition>
-            <AiTutorPanel
-              v-if="tutor && selected && !stale"
-              v-model="tutor"
-              :knowledge-point-id="focus"
-              :knowledge-point-name="selected.name"
-              :point-note="selected.description"
-              :course-id="course"
-            >
-              <template #materials>
-                <router-link v-for="r of materials.filter(item=>item.canOpen).slice(0,2)" :key="r.kind+r.id" :to="materialLink(local,r,focus)">{{r.title}}　{{ segmentLabel(r) }} ›</router-link>
-              </template>
-            </AiTutorPanel>
+      <AiTutorPanel
+        v-if="detail && selected && !stale"
+        v-model="tutor"
+        :knowledge-point-id="focus"
+        :knowledge-point-name="selected.name"
+        :point-note="selected.description"
+        :course-id="course"
+      >
+        <template #materials>
+          <router-link v-for="r of materials.filter(item=>item.canOpen).slice(0,2)" :key="r.kind+r.id" :to="materialLink(local,r,focus)">{{r.title}}　{{ segmentLabel(r) }} ›</router-link>
+        </template>
+      </AiTutorPanel>
       <div class="st-alert" v-if="detail && !selected">此知识点不存在或已迁移，请返回课程图谱。</div>
     </div>
   </StudyShell>
@@ -206,7 +201,8 @@ import { getStudentId } from '../../utils/authContext'
 import KnowledgeSpace from './KnowledgeSpace.vue'
 import GraphInspector from './GraphInspector.vue'
 import GoalEditor from './GoalEditor.vue'
-import {learningNetwork,categories,tones} from './learningNetwork'
+import PointLesson from './PointLesson.vue'
+import {learningNetwork,categories,tones,corePoint} from './learningNetwork'
 import './graphTheme.css'
 import { mistakeHistory } from './personal'
 import {getKnowledgePointDetail} from '../../api'
@@ -226,7 +222,6 @@ import {
   graphLink,
   materialLink,
   backToRun,
-  states,
   stored,
   readMap,
 } from './api'
@@ -243,7 +238,16 @@ const data = ref(null),
   run = ref(null),
   mistakes = ref([])
 const group=ref('')
-const network=computed(()=>learningNetwork(data.value || {nodes:[]}))
+// Preserve the radar's recommendation while exploring other nodes. It is not a saved tower goal.
+const radarHint = computed(() => {
+  const { from, abilityId, radarKpId } = route.query
+  const abilities = data.value?.abilities
+  if (from !== 'ability-radar' || typeof radarKpId !== 'string' || !Array.isArray(abilities)) return null
+  const ability = abilities.find(a => a && String(a.abilityId) === abilityId)
+  if (!Array.isArray(ability?.kpIds) || !ability.kpIds.some(id => String(id) === radarKpId)) return null
+  return { kpId: radarKpId, name: ability.name }
+})
+const network=computed(()=>learningNetwork(data.value || {nodes:[]}, radarHint.value?.kpId))
 const groups=computed(()=>Object.fromEntries(Object.keys(categories).map(key=>
   [key,network.value.nodes.filter(p=>p.category===key)])))
 const visible=computed(()=>network.value.nodes.map(n=>({...n.point,category:n.category})))
@@ -258,8 +262,8 @@ const practice = computed(() => props.detail && route.query.mode === 'drill')
 const byId = computed(() => new Map((data.value?.nodes || []).map((n) => [n.kpId, n])))
 const chapters = computed(() => [...new Set(data.value?.nodes.map((p) => p.chapter).filter(Boolean))])
 const space=ref(true),inspector=ref(),inspection=ref(''),expanded=ref(false)
-const focus=computed(()=>props.detail ? route.params.knowledgePointId :
-  byId.value.get(route.query.kpId)?.kpId || data.value?.goal?.recommended?.[0] || visible.value[0]?.kpId)
+const priority = computed(() => corePoint(data.value, radarHint.value?.kpId))
+const focus = computed(() => props.detail ? route.params.knowledgePointId : corePoint(data.value, route.query.kpId))
 const selected = computed(() => byId.value.get(focus.value))
 const prerequisites = computed(() =>
   data.value.edges
@@ -290,7 +294,6 @@ const target = computed(() => {
   const n = nearestRoom(rooms.value, focus.value)
   return n ? { ...n, runId: run.value.runId, courseCode: course.value } : null
 })
-const mastered = computed(() => visible.value.filter(p=>p.state==='mastered' || p.mastery>=85).length)
 const sourceName = (s) =>
   ({ assessment: '作答评估', study_drill: '专项练习', battle_room: '塔内挑战', diagnosis_room: '诊断结果',
     tower: '登塔挑战', tower_drill: '备战练习', tower_review: '关卡复习', elite_room:'精英战', boss_room:'首领战', quiz:'课程测验' }[
@@ -306,14 +309,18 @@ function closeDrawer(){
   if (expanded.value) expanded.value=false
   else inspect('')
 }
-async function choose(kpId) {
+async function choose(kpId, { newGoal = false } = {}) {
   if (props.detail) return router.push(pointLink(local.value, kpId))
+  group.value = ''
+  chapter.value = ''
+  search.value = ''
   inspect('')
   const query = { ...route.query, kpId }
   delete query.filter
+  if (newGoal) delete query.radarKpId
   await router.replace({ ...graphLink(local.value, kpId), query })
   await nextTick()
-  inspector.value?.reveal()
+  if (!newGoal) inspector.value?.reveal()
   if (!space.value) draw()
 }
 function segmentLabel(r) {
@@ -387,10 +394,12 @@ async function applyGoal(result) {
     if(saved)sessionStorage.setItem(cache,JSON.stringify({...saved,goal:result.goal}))
     localStorage.setItem('tower.goal.changed',JSON.stringify([student,course.value,result.goal.version]))
   } catch { /* The server remains authoritative when browser storage is unavailable. */ }
-  group.value=result.goal.recommended.length?'recommended':''
+  group.value=''
+  chapter.value=''
+  search.value=''
   run.value=null
-  const first=result.goal.recommended[0]
-  if(first) await choose(first)
+  const first=corePoint(data.value)
+  if(first) await choose(first, { newGoal: true })
   const latest=await latestRun(course.value).catch(()=>null)
   if(ticket===generation && data.value?.goal?.version===result.goal.version && latest?.status==='active' && student===getStudentId())run.value=latest
 }
@@ -668,28 +677,6 @@ onBeforeUnmount(() => {
   font-size: 26px;
   margin-bottom: 5px;
 }
-.mastery-dial {
-  flex: none;
-  width: 75px;
-  height: 75px;
-  border-radius: 50%;
-  background: conic-gradient(var(--tint) var(--fill), #e8e7db 0);
-  padding: 5px;
-}
-.mastery-dial > div {
-  height: 100%;
-  border-radius: 50%;
-  background: var(--paper);
-  display: grid;
-  place-content: center;
-  text-align: center;
-  font-size: 11px;
-  color: var(--muted);
-}
-.mastery-dial strong {
-  font: bold 21px Georgia, serif;
-  color: var(--tint);
-}
 .point-copy {
   font-size: 14px;
   color: #40594f;
@@ -814,4 +801,20 @@ onBeforeUnmount(() => {
     width: 30px;
   }
 }
+.study .practice-tutor,.study .goal-tower {display:inline-flex;gap:8px;align-items:center;border:1px solid #cc9b53;color:#ffe3a2;border-radius:7px;padding:9px 16px;font-size:15px;background:#392415;text-decoration:none;min-height:42px}
+.study .practice-tutor:hover,.study .goal-tower:hover {background:#57391d}
+.study .st-stat .refocus {padding:9px;color:#f4cc85;font-size:14px}
+.study .st-stat {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.study .network-view .atlas-frame {background:#22170f;border-color:#947043;border-radius:10px}
+.study .atlas-filter {background:#271b13;padding:10px 14px;gap:8px}
+.study .atlas-filter :is(.weak-toggle,.st-input,.atlas-search) {background:#1c130f;color:#f4dfba;border:1px solid #7b5a38;height:38px;padding:6px 10px;border-radius:6px;font-size:14px}
+.study .atlas-filter .atlas-search input {background:transparent;color:#f1e3cc;min-width:0}
+.study .atlas-search input::placeholder {color:#c6b69e}
+.study .atlas-filter select {color-scheme:dark}
+.study .map-legend button {color:#ecddc9;min-height:36px}
+.study .map-legend button:is(:hover,[aria-expanded=true]) {color:#ffda8f;border-color:#d9b16c}
+.study .network-view .atlas-frame .map-legend {background:#251912;border-top:1px solid #87623b66;padding:2px 10px}
+.study .atlas-frame .map-tools button {background:#271b13;color:#ffdfaa}
+.study .matches button,.study .matches span {font-size:13px;color:#f9dfad}
+@media(max-width:650px){.study .atlas-filter .atlas-search{grid-column:1 / -1}.study .atlas-filter .st-input{width:100%;max-width:none}.study .map-legend button{gap:4px}}
 </style>

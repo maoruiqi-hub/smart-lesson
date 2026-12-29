@@ -30,8 +30,9 @@ record LocalStudentModel(RestTemplate http, ObjectMapper json, int port, String 
                         recent.add(shortText(history.path(i).asText(), 350));
                     }
                     String answer = complete("""
-                            你是课程助教。用简体中文直接回答学生最后一个问题。用一个短例子说明做法和结果，
-                            代码要准确。不要编造成绩、链接和教材页码。控制在一百五十字以内。
+                            你是编程课程助教。根据讲义用简体中文解释学生最后一个问题。优先使用讲义中的示例，
+                            写清计算步骤并核对下标、取值与注释是否一致。只解释原理，不替学生提交答案。
+                            不要编造成绩、链接和教材页码。控制在一百五十字以内。
                             """, Map.of("主题", shortText(topic, 80), "上文", recent,
                             "讲义", shortText(context.path("knowledgeNote").asText(), 500), "问题", shortText(question, 1200)));
                     yield new AgenticResponse(true, Map.of("answer", answer), "ok");

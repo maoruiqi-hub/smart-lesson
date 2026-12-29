@@ -25,11 +25,15 @@ $env:AGENTIC_MODE = if ($LocalModelPort) { 'local' } else { 'mock' }
 if ($LocalModelPort) {
     $env:AGENTIC_LOCAL_PORT = [string]$LocalModelPort
     $env:GUIDE_MODEL_TIMEOUT_MS = '15000'
+    # Goal planning, radar coaching and the tower tutor share this local provider.
+    $env:AI_API_BASE_URL = "http://127.0.0.1:$LocalModelPort/v1"
+    $env:AI_API_KEY = $env:LESSON_LOCAL_MODEL_KEY
+    $env:AI_MODEL = 'camp-tutor'
 }
 $env:PERFORMANCE_INDEXES_ENABLED='false'
 $env:T62_CURRICULUM_URL=''
 $env:GUIDE_ASSESSMENT_MODE='local'
-$fixtures = 'file:./src/test/resources/study-demo.sql,file:./src/test/resources/tower-demo.sql'
+$fixtures = 'file:./src/test/resources/study-demo.sql,file:./src/test/resources/tower-demo.sql,file:./src/test/resources/atlas-demo.sql'
 if ($MultiCourse) { $fixtures += ',file:./src/test/resources/second-course-demo.sql' }
 $env:SPRING_APPLICATION_JSON = (@{
     agentic=@{mode=$env:AGENTIC_MODE;'local-port'=$LocalModelPort;'base-url'="http://127.0.0.1:$LocalModelPort"}

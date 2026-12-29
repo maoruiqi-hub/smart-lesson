@@ -101,9 +101,9 @@ export function trailOptions(nodes, edges, focus, rooms, width, height) {
         show: true,
         position: 'bottom',
         distance: 8,
-        backgroundColor: active ? '#1a3047' : '#0a1a29',
-        color: active ? '#fff' : '#cee1ee',
-        borderColor: active ? tones[category] : '#2e465a',
+        backgroundColor: active ? '#49301b' : '#211610',
+        color: active ? '#fff' : '#e9dabc',
+        borderColor: active ? tones[category] : '#765330',
         borderWidth: 1.3,
         borderRadius: 7,
         padding: [5, 10],
@@ -119,7 +119,6 @@ export function trailOptions(nodes, edges, focus, rooms, width, height) {
           p.name +
           '  ' +
           categories[category] +
-          (p.mastery == null ? '' : ' ' + p.mastery + '%') +
           (room?.status === 'locked' ? ' · 关卡锁定' : ''),
       },
     }

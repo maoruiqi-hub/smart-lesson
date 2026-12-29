@@ -1,7 +1,7 @@
 <template>
   <div class="network-stage">
     <div class="view-bar">
-      <span>全课知识点 · {{ graph.nodes.length }}</span>
+      <span>中心 · {{ graph.index.get('kp:' + focus)?.label }}</span>
       <button class="orbit" :aria-pressed="spinning" @click="spinning = !spinning">
         {{ spinning ? '暂停旋转' : '自动旋转' }}
       </button>
@@ -13,7 +13,7 @@
             <path d="M0 0 6 3 0 6 1 3Z" fill="#ffe6b4" />
           </marker>
         </defs>
-        <g v-for="edge in curves" :key="edge.id" :opacity="edge.lit ? 1 : 0.56">
+        <g v-for="edge in curves" :key="edge.id" :opacity="edge.lit ? 1 : 0.28">
           <path :d="edge.path" fill="none" stroke="#1d1108" stroke-width="4" opacity=".42" />
           <path
             :d="edge.path"
@@ -24,7 +24,7 @@
             :marker-end="edge.direct ? 'url(#' + uid + ')' : null"
           />
           <circle
-            v-if="edge.direct"
+            v-if="edge.direct && edge.lit"
             :cx="edge.mx"
             :cy="edge.my"
             r="4.1"
@@ -90,7 +90,7 @@
           class="vertex"
           tabindex="0"
           role="button"
-          :aria-label="p.label + ' ' + p.meta + ' ' + categories[p.category]"
+          :aria-label="p.label + ' · ' + p.meta"
           :aria-pressed="p.id === active"
           :transform="'translate(' + p.x + ' ' + p.y + ')'"
           @click="open(p)"
@@ -154,14 +154,14 @@
     </div>
     <div class="view-caption">
       <span>{{ hoverText || modeDescription }}</span>
-      <span>{{ Math.round(camera.scale * 100) }}%　拖动旋转 · 滚轮缩放</span>
+      <span>拖动旋转 · 滚轮缩放</span>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
-import { networkLayout, project, types, categories } from './learningNetwork'
+import { networkLayout, project, types } from './learningNetwork'
 import { drawField } from './networkScene'
 import Icon from './TrailIcon.vue'
 const props = defineProps({ graph: Object, focus: String, active: String })
@@ -207,7 +207,7 @@ const positions = computed(() =>
   layout.value.particles
     .map((n) => {
       const v = project(n.x, n.y, n.z, camera)
-      const r = n.kpId === props.focus ? 39 : Math.min(24,110/Math.sqrt(props.graph.nodes.length))
+      const r = n.kpId === props.focus ? (props.graph.nodes.length > 10 ? 27 : 36) : Math.min(23,65/Math.sqrt(props.graph.nodes.length))
       return {
         ...n,
         ...v,
@@ -228,11 +228,10 @@ const display = computed(() => {
   )
   const narrow = camera.width < 580
   for (const p of sorted) {
-    const font = 15 - (narrow ? 1 : 0)
+    const font = p.id === props.active ? 15 : (narrow ? 12 : 13)
     let text = p.label.length > (narrow ? 6 : 10) ? p.label.slice(0, narrow ? 5 : 9) + '…' : p.label
-    text += '  ' + p.meta
     const w = [...text].reduce((sum, ch) => sum + (ch.charCodeAt(0) > 127 ? font : font * 0.61), 16),
-      h = 27
+      h = 23
     const off = p.radius + (p.id === props.active ? 11 : 4)
     for (const [dx, dy] of [
       [0, 1],
@@ -447,7 +446,7 @@ defineExpose({ reset, zoom })
   background: #27190ef0;
 }
 .view-bar {
-  padding: 9px 14px;
+  padding: 4px 14px;
   background: #2c1c14ec;
 }
 .study .view-bar button,
@@ -468,7 +467,7 @@ defineExpose({ reset, zoom })
 }
 .space {
   position: relative;
-  height: clamp(430px, 52vh, 790px);
+  height: clamp(440px, 54vh, 720px);
   overflow: hidden;
   isolation: isolate;
   background: radial-gradient(ellipse at center, #2b130850, #160b09aa);

@@ -22,7 +22,10 @@
       <article v-if="dims.length" class="radar-panel">
         <div class="radar-title">
           <strong>课程能力</strong>
-          <span>{{display.validDims.length}} 项已评估　·　{{linkedKnowledgeCount}} 个关联知识点</span>
+          <select v-if="!nodeMode && display.useChart" class="ability-pick" aria-label="选择分析能力" v-model="selectedDimensionId">
+            <option v-for="row in display.rows" :key="row.abilityPointId" :value="row.abilityPointId">{{ row.name }} · {{ row.valueLabel }}</option>
+          </select>
+          <span v-if="nodeMode">{{display.validDims.length}} 项已评估　·　{{linkedKnowledgeCount}} 个关联知识点</span>
         </div>
         <div v-if="display.useChart" ref="radarRef" class="radar-chart" aria-label="课程能力雷达图"></div>
         <ul v-else class="bar-list" aria-label="课程能力横条列表">
@@ -44,7 +47,7 @@
         <p>{{ radarSummary }}</p>
       </article>
 
-      <article v-if="trueCompetencies.length" class="radar-panel true-radar-panel">
+      <article v-if="nodeMode && trueCompetencies.length" class="radar-panel true-radar-panel">
         <div class="radar-title">
           <strong>核心能力</strong>
           <span>体现通过课程学习形成的综合能力</span>
@@ -55,7 +58,8 @@
       </article>
     </section>
 
-    <section v-if="dims.length" class="dimension-explorer">
+    <RadarAdvice v-if="!nodeMode && selectedDimension && !loading" :dimension="selectedDimension" :rows="display.rows" :course-code="courseCode" />
+    <section v-if="nodeMode && dims.length" class="dimension-explorer">
       <div class="dimension-list" role="list" aria-label="课程能力维度列表">
         <button
           v-for="row in display.rows"
@@ -149,6 +153,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import RadarAdvice from '../student/guide/components/RadarAdvice.vue'
 import { snapshot } from '../student/study/api'
 import { echarts } from '../utils/echarts'
 import { getTrueCompetency, getAbilityMap, getAbilityRadar, getKnowledgeGraph, getKnowledgeMastery } from '../api'
@@ -233,7 +238,7 @@ const linkedKnowledgeCount = computed(() => new Set(
 ).size)
 const chartTrueCompetencies = computed(() => trueCompetencies.value.filter(item => item.score !== null && item.score !== undefined))
 const radarSummary = computed(() => display.value.useChart
-  ? '选一项能力，看看哪些知识点还能提高。'
+  ? (nodeMode.value ? '选一项能力，看看哪些知识点还能提高。' : '点击雷达上的能力名称，查看学习建议。')
   : '完成三项能力的练习后，就能看到雷达图。')
 const trueCompetencySummary = computed(() => {
   const sourceCount = trueCompetencies.value.reduce((sum, item) => {
@@ -295,6 +300,7 @@ const loadData = async () => {
   if (!props.studentNo || !props.courseCode) return
   const token = ++requestSeq
   loading.value = true
+  selectedDimensionId.value = null
   unavailable.value = false
   try {
     // A configured course service owns the point IDs and ability mapping together.
@@ -317,7 +323,7 @@ const loadData = async () => {
         getAbilityMap(props.courseCode),
         getKnowledgeGraph(props.courseCode),
         getKnowledgeMastery(props.studentNo, props.courseCode),
-        getTrueCompetency(props.studentNo, props.courseCode),
+        nodeMode.value ? getTrueCompetency(props.studentNo, props.courseCode) : null,
         getAbilityRadar(props.studentNo, props.courseCode, props.runId, props.nodeId)
       ])
       if (token !== requestSeq) return
@@ -374,15 +380,20 @@ const loadData = async () => {
   }
 }
 
+// Leave enough horizontal room for the axis labels in the narrow camp panel.
+const courseRadius = () => {
+  const { clientWidth: width, clientHeight: height } = radarRef.value || {}
+  return width && height ? Math.max(35, Math.min((width - 146) / 2, height * .38)) : '66%'
+}
 const radarBase = indicators => ({
   indicator: indicators,
-  radius: '61%',
+  radius: nodeMode.value ? '61%' : courseRadius(),
   splitNumber: 5,
   triggerEvent: true,
-  axisName: { color: '#40382f', fontSize: 13, lineHeight: 16, formatter: formatRadarLabel },
-  splitLine: { lineStyle: { color: '#d6c9ae' } },
-  splitArea: { areaStyle: { color: ['#f1ead9', '#faf5e8'] } },
-  axisLine: { lineStyle: { color: '#cdbf9e' } }
+  axisName: { color: nodeMode.value ? '#40382f' : '#edd8b1', fontSize: 14, lineHeight: 19, formatter: formatRadarLabel },
+  splitLine: { lineStyle: { color: nodeMode.value ? '#d6c9ae' : '#ae844974' } },
+  splitArea: { areaStyle: { color: nodeMode.value ? ['#f1ead9', '#faf5e8'] : ['#b7853921', '#ad7e2c08'] } },
+  axisLine: { lineStyle: { color: nodeMode.value ? '#cdbf9e' : '#b6884b80' } }
 })
 
 const disposeRadar = () => {
@@ -398,6 +409,7 @@ const renderOriginalRadar = () => {
     return
   }
   if (!radarRef.value) return
+  if (radarChart?.getDom?.() && radarChart.getDom() !== radarRef.value) disposeRadar()
   if (!radarChart) {
     radarChart = echarts.init(radarRef.value)
     radarChart.on?.('click', event => {
@@ -407,11 +419,15 @@ const renderOriginalRadar = () => {
     })
   }
   const chartDims = display.value.validDims
-  const indicators = chartDims.map(dim => ({ name: dim.name, max: 100 }))
+  const indicators = chartDims.map(dim => ({ name: dim.name, max: 100,
+    ...(!nodeMode.value && dim.abilityPointId === selectedDimensionId.value ? { color: '#ffcb63' } : {}),
+  }))
   const seriesData = [{
     value: chartDims.map(dim => round1(dim.value)),
-    name: nodeMode.value ? '评价后' : '当前掌握度',
-    areaStyle: { opacity: 0.2 }
+    name: nodeMode.value ? '评价后' : '当前能力',
+    areaStyle: { opacity: nodeMode.value ? .2 : .32 },
+    ...(!nodeMode.value ? { symbol: 'circle', symbolSize: 9, lineStyle: { width: 2.5, shadowColor:'#e5a43580', shadowBlur:9 },
+      itemStyle: { color: '#ffde93', borderColor: '#b57625', borderWidth: 2 } } : {})
   }]
   if (nodeMode.value && chartDims.every(dim => dim.beforeValue !== null && dim.beforeValue !== undefined)) {
     seriesData.unshift({
@@ -421,9 +437,9 @@ const renderOriginalRadar = () => {
     })
   }
   radarChart.setOption({
-    color: nodeMode.value ? ['#a9905e', '#23665c'] : ['#23665c'],
+    color: nodeMode.value ? ['#a9905e', '#23665c'] : ['#f2b954'],
     legend: nodeMode.value && seriesData.length > 1 ? { bottom: 0 } : undefined,
-    tooltip: { trigger: 'item' },
+    tooltip: { trigger: 'item', backgroundColor:'#2b2018', textStyle:{ color:'#ffefcb' }, borderColor:'#b08750' },
     radar: radarBase(indicators),
     series: [{ type: 'radar', data: seriesData }]
   }, true)
@@ -460,7 +476,10 @@ const renderRadars = () => {
 }
 
 const resizeRadars = () => {
-  if (radarChart) radarChart.resize()
+  if (radarChart) {
+    radarChart.resize()
+    if (!nodeMode.value && radarRef.value) radarChart.setOption({ radar: { radius: courseRadius() } })
+  }
   if (trueRadarChart) trueRadarChart.resize()
 }
 
@@ -472,6 +491,7 @@ const observeCharts = () => {
 }
 
 watch(() => [props.studentNo, props.courseCode, props.runId, props.nodeId], loadData)
+watch(selectedDimensionId, () => { if (!nodeMode.value && !loading.value) renderOriginalRadar() })
 watch(display, async () => {
   await nextTick()
   renderOriginalRadar()
@@ -505,6 +525,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .student-ability-map { display: grid; gap: 16px; }
+.ability-pick {font-family:inherit;font-size:14px;max-width:100%;padding:7px 10px;border:1px solid #846442;border-radius:5px;background:#302419;color:#f9ddb0;cursor:pointer}
 .summary-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .summary-row div { min-height: 72px; padding: 14px; border: 1px solid #e5e7eb; border-radius: 8px; background: #f8fafc; }
 .summary-row strong { display: block; color: #111827; font-size: 26px; line-height: 1; }

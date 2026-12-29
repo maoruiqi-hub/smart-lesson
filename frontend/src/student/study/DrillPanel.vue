@@ -4,14 +4,14 @@
     <div v-else-if="!packet && !receipt" class="st-stack">
       <div class="field-banner">
         <h2>{{ point.name }} · 三题专项</h2>
-        <p>约 2 分钟。想拿备战盾或直接过关，请在塔图中选择「先练三题」。</p>
+        <p>约 2 分钟。遇到难点，随时可以打开 AI 答疑。</p>
       </div>
       <div class="st-panel st-stack">
         <h3><Icon name="sword" />训练目标</h3>
         <div class="conditions">
           <div>
-            <small>当前掌握度</small
-            ><strong>{{ point.mastery == null ? '未评估' : point.mastery + '%' }}</strong>
+            <small>当前状态</small
+            ><strong>{{ point.state === 'mastered' ? '已掌握' : '未掌握' }}</strong>
           </div>
           <div><small>题目数量</small><strong>3 题</strong></div>
           <div><small>有效时长</small><strong>30 分钟</strong></div>

@@ -3,8 +3,14 @@ export const categories = { recommended:'推荐学习', mastered:'已掌握', un
 export const types = { knowledge:'知识点' }
 const relations = { prerequisite:'先修关系', related:'知识关联' }
 
-export function learningNetwork(data) {
+export function learningNetwork(data, radarKpId) {
   const highlighted = new Set(data.goal?.recommended || [])
+  if (radarKpId) highlighted.add(radarKpId)
+  if (!highlighted.size) {
+    const first = corePoint(data)
+    const point = data.nodes.find(p => p.kpId === first)
+    if (point && point.state !== 'mastered' && !(point.mastery >= 85)) highlighted.add(first)
+  }
   const nodes = [],
     links = [],
     index = new Map(),
@@ -33,7 +39,7 @@ export function learningNetwork(data) {
       category, color: tones[category],
       point,
       kpId: point.kpId,
-      meta: point.mastery == null ? '未评估' : point.mastery + '%',
+      meta: categories[category],
     })
   }
   for (const edge of data.edges || [])
@@ -46,22 +52,44 @@ export function learningNetwork(data) {
   return { nodes, links, index, neighbours }
 }
 
+// Deliberate deep links (radar, reports, selected nodes) override the initial study priority.
+export function corePoint(data, requested) {
+  const points = data?.nodes || []
+  const byId = new Map(points.map(p => [p.kpId, p]))
+  if (byId.has(requested)) return requested
+  const target = data?.goal?.recommended?.find(id => byId.has(id))
+  if (target) return target
+  const rank = point => {
+    if (point.state === 'mastered' || point.mastery >= 85) return 3
+    if (point.mastery != null) return 0
+    const blocked = data.edges?.some(e => e.type === 'prerequisite' && e.to === point.kpId &&
+      byId.has(e.from) && byId.get(e.from).state !== 'mastered' && !(byId.get(e.from).mastery >= 85))
+    return blocked ? 2 : 1
+  }
+  return [...points].sort((a,b) => rank(a) - rank(b) || (a.mastery ?? 0) - (b.mastery ?? 0) ||
+    (b.importance || 1) - (a.importance || 1))[0]?.kpId
+}
+
 // Keep the selected point on the rotation axis. Outer rings hold the whole course.
 export function networkLayout(graph, anchor, width, height) {
   const center = graph.index.get('kp:' + anchor)
   if (!center) return { particles: [], edges: [] }
-  const nearby = new Set(graph.neighbours.get(center.id).flatMap(e=>[e.from,e.to]))
-  const others = graph.nodes.filter(n=>n!==center).sort((a,b)=>Number(nearby.has(b.id))-Number(nearby.has(a.id)))
+  // Place close neighbours in the first ring and retain chapter order on the perimeter.
+  const nearby = new Set(graph.neighbours.get(center.id).flatMap(e => [e.from,e.to]))
+  const others = graph.nodes.filter(n => n !== center).sort((a,b) =>
+    Number(nearby.has(b.id)) - Number(nearby.has(a.id)) ||
+    Number(b.category === 'recommended') - Number(a.category === 'recommended') ||
+    (a.point.chapter || '').localeCompare(b.point.chapter || '','zh-CN'))
   const particles = [{...center,x:0,y:0,z:0}]
-  const rings = Math.max(1,Math.ceil((Math.sqrt(1+others.length)-1)/2))
-  let offset=0
-  for(let ring=1;offset<others.length;ring++) {
-    const size=Math.min(8*ring,others.length-offset)
-    for(let i=0;i<size;i++) {
-      const a=2*Math.PI*i/size + ring*0.61
-      const z=Math.sin(i*2.25-0.85)*115
-      const scale=(1-z/900)*(ring/rings)
-      particles.push({...others[offset++],x:width*.34*scale*Math.cos(a),y:height*.32*scale*Math.sin(a),z})
+  const rings = Math.max(1, Math.ceil((Math.sqrt(1 + others.length * 4 / 3) - 1) / 2))
+  let offset = 0
+  for (let ring = 1; offset < others.length; ring++) {
+    const size = Math.min(6 * ring, others.length - offset)
+    for (let i = 0; i < size; i++) {
+      const a = 2 * Math.PI * i / size + (ring % 2 ? 0 : Math.PI / size)
+      const z = Math.sin(i*2.25-0.85) * Math.min(94, height*.18)
+      const scale = (1-z/900) * Math.pow(ring / rings, .87)
+      particles.push({ ...others[offset++], x: width*.413*scale*Math.cos(a), y:height*.39*scale*Math.sin(a), z })
     }
   }
   return {particles,edges:graph.links}

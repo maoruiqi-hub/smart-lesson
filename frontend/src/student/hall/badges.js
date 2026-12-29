@@ -21,7 +21,7 @@ export function badgeList(rows, badges, student, course) {
     items.set(code,{name:row.name || base?.name || code,description:row.description || base?.description})
   }
   return Array.from(items,([code,badge]) => ({
-    ...badge, code, earned:earned.has(code),
+    ...badge, code, earned:earned.has(code), earnedAt:earned.get(code)?.earnedAt,
     icon: earned.has(code) ? (badges?.items?.[code] || badges?.lockedIcon) : badges?.lockedIcon
   }))
 }

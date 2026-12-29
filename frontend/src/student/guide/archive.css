@@ -1,5 +1,5 @@
 
-/* The archive uses the same ink and brass as the camp. Charts sit on reading paper. */
+/* The archive uses the same ink and brass as the camp. */
 .data-center {
   --el-color-primary: #efc477;
   --el-color-warning: #f6b85f;
@@ -28,36 +28,30 @@
 .data-center .guide-tabs {margin-top:7px}
 .data-center .guide-tabs .el-tabs__header {margin-bottom:6px}
 .data-center .guide-tabs .el-tabs__item {font-weight:600;letter-spacing:.04em}
-.data-center .student-ability-map {gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:stretch;--el-loading-mask-background:#f2ecdcd9}
-.data-center .student-ability-map .summary-row,.data-center .student-ability-map .ability-grid,.data-center .student-ability-map .el-empty {grid-column:1/-1}
+.data-center .student-ability-map {gap:16px;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);align-items:stretch;--el-loading-mask-background:#1d1511cc;--el-mask-color:#1d1511cc}
+.data-center .student-ability-map .el-empty,.data-center .student-ability-map .ability-error {grid-column:1/-1}
 .data-center .student-ability-map .radar-comparison {grid-template-columns:minmax(0,1fr);min-width:0}
-.data-center .student-ability-map .radar-panel,.data-center .student-ability-map .dimension-detail {background:#faf5e8;color:#463922;border:1px solid #dfcca8;border-radius:5px;padding:21px;min-width:0}
-.data-center .student-ability-map .radar-title strong,.data-center .student-ability-map .dimension-detail .detail-head strong {font:700 21px/1.3 'STSong','SimSun',serif;color:#34352c}
-.data-center .student-ability-map .radar-title span,.data-center .student-ability-map .radar-panel p {font-size:13px;color:#675e4e}
-.data-center .student-ability-map .radar-chart {height:clamp(245px,36vh,365px)}
-.data-center .student-ability-map .dimension-explorer {grid-template-columns:minmax(0,.78fr) minmax(0,1.32fr);gap:12px;min-width:0}
-.data-center .student-ability-map .dimension-list {align-content:start;gap:7px}
-.data-center .student-ability-map .dimension-button {min-height:70px;border-radius:4px;background:#152322ee;border-color:#98805d75;transition:background-color .15s ease}
-.data-center .student-ability-map .dimension-button span strong {color:#f5e5c8;font-size:15px}
-.data-center .student-ability-map .dimension-button span small {color:#c5ccc1}
-.data-center .student-ability-map .dimension-button.active,.data-center .student-ability-map .dimension-button:hover {background:#34443c;border-color:#e6c17e;box-shadow:inset 3px 0 #e6c17e}
-.data-center .student-ability-map .dimension-detail .detail-head {border-bottom:1px solid #d8c9ad;padding-bottom:15px}
-.data-center .student-ability-map .dimension-detail .detail-head .el-tag {color:#5e5138;background:transparent;border:none;padding:0}
-.data-center .student-ability-map .kp-list li {padding:14px 0;background:none;border-radius:0;border-bottom:1px dashed #ddcfb8}
-.data-center .student-ability-map .kp-copy {gap:6px;overflow-wrap:anywhere}
-.data-center .student-ability-map .kp-copy strong {color:#223c34;font-size:16px}
-.data-center .student-ability-map .kp-copy span,.data-center .student-ability-map .kp-copy small {color:#655d52}
-.data-center .student-ability-map .kp-list .el-button {min-height:34px;padding:7px 12px}
-
-.data-center .student-ability-map .dim-link {color:#22564d}
-.data-center .student-ability-map .bar-track i {background:#387464}
+.data-center .student-ability-map .radar-panel,.data-center .student-ability-map .dimension-detail {background:linear-gradient(135deg,#2d231b,#1e1814 80%);color:#f3dfba;border:1px solid #87663d;border-radius:8px;padding:clamp(18px,2vw,30px);min-width:0}
+.data-center .student-ability-map .radar-panel {background:radial-gradient(ellipse at center,#44301c,#241c15 68%);display:flex;flex-direction:column;justify-content:space-between}
+.data-center .student-ability-map .radar-title {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.data-center .student-ability-map .radar-title strong {font:700 21px/1.3 'STSong','SimSun',serif;color:#ffe6b5}
+.data-center .student-ability-map .radar-panel p {font-size:13px;color:#d0b993;text-align:center;margin:0}
+.data-center .student-ability-map .radar-chart {height:clamp(276px,38vh,400px)}
+@media(min-width:921px) and (max-height:800px) {
+  .data-center.embedded .data-header {padding:0 0 10px}
+  .data-center.embedded .student-ability-map :is(.radar-panel,.coach) {padding:18px 22px;gap:9px}
+  .data-center.embedded .student-ability-map .coach p {line-height:1.68}
+}
+.data-center .student-ability-map .dim-link,.data-center .student-ability-map .bar-head {color:#f7dca8}
+.data-center .student-ability-map .bar-list small {color:#d1bf9c}
+.data-center .student-ability-map .bar-track {background:#4a3926}
+.data-center .student-ability-map .bar-track i {background:#daa354}
 .data-center :is(.guide-progress,.guide-focus,.guide-grades,.profile-summary,.score-trend,.home-metrics,.urgent-tasks) {background:#131e1ded;border-color:#876d47a0;box-shadow:none;border-radius:5px}
 .data-center .guide-progress .ended-run {font-size:20px;font-weight:600;color:#f1cd90}
 .data-center .guide-grades .feedback-text {color:#ecdec3}
 .data-center .el-tabs__content {overflow:visible}
-@media (max-width:1060px){
+@media (max-width:920px){
   .data-center .student-ability-map {grid-template-columns:minmax(0,1fr)}
-  .data-center .student-ability-map .dimension-explorer {grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
 }
 @media (max-width:820px){
   .data-center.data-center {padding:16px 16px 110px;margin:0}
@@ -76,9 +70,6 @@
   .data-center .role-attrs {flex:1}
   .data-center .role-card .role-note {display:none}
   .data-center .course-label {display:none}
-  .data-center .student-ability-map .dimension-explorer {grid-template-columns:minmax(0,1fr)}
-  .data-center .student-ability-map .dimension-list {display:flex;overflow:auto;padding-bottom:5px;scroll-snap-type:x proximity}
-  .data-center .student-ability-map .dimension-button {flex:0 0 148px;min-height:58px;scroll-snap-align:center}
   .data-center .guide-tabs .el-tabs__item {font-size:13px}
   .data-center .course-bar .expedition-button {margin-left:0}
 }

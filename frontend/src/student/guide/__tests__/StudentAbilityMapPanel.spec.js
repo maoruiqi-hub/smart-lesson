@@ -14,8 +14,8 @@ vi.mock('../../../utils/echarts', () => ({
   echarts: { init: initMock }
 }))
 
-vi.mock('../../study/api', () => ({ snapshot: vi.fn() }))
-import { snapshot } from '../../study/api'
+vi.mock('../../study/api', () => ({ snapshot: vi.fn(), abilityAdvice: vi.fn() }))
+import { snapshot, abilityAdvice } from '../../study/api'
 
 vi.mock('../../../api', () => ({
   getTrueCompetency: vi.fn(),
@@ -114,34 +114,38 @@ describe('StudentAbilityMapPanel', () => {
     initMock.mockReturnValue(chartMock)
   })
 
-  it('回退加权平均 72.5、覆盖 2/3、无证据显示未评估，维度可点击并跳转去练', async () => {
+  it('评估不足时按有记录的知识点加权，基础建议也能定位到最需要巩固的知识点', async () => {
     mockApis(panelData())
+    abilityAdvice.mockRejectedValueOnce(new Error('offline'))
     const { wrapper, pushSpy } = await mountPanel()
     expect(wrapper.text()).toContain('72.5%')
     expect(wrapper.text()).toContain('2/3')
-    expect(wrapper.text()).not.toMatch(/(?:^|[^\d.])0%/)
-    expect(initMock).not.toHaveBeenCalled() // 有效维度 1 个 < 3，改横条列表
+    expect(initMock).not.toHaveBeenCalled()
     expect(wrapper.find('.bar-list').exists()).toBe(true)
+    expect(wrapper.get('.dimension-detail').text()).toContain('基础练习建议')
+    await wrapper.get('.locate').trigger('click')
+    expect(pushSpy).toHaveBeenCalledWith({name:'KnowledgeGraph',params:{code:'1'},
+      query:{courseId:'1',from:'ability-radar',abilityId:'A1',kpId:'102',radarKpId:'102'}})
+  })
 
-    await wrapper.find('.dimension-button').trigger('click')
-    const detail = wrapper.find('.dimension-detail')
-    expect(detail.exists()).toBe(true)
-    expect(detail.text()).toContain('索引')
-    expect(detail.text()).toContain('90%')
-    expect(detail.text()).toContain('列表切片')
-    expect(detail.text()).toContain('55%')
-    expect(detail.text()).toContain('列表推导式')
-    expect(detail.text()).toContain('未评估')
-    expect(detail.text()).toContain('最近学习')
-
-    const practice = wrapper.findAll('button').filter(b => b.text() === '去练习')
-    expect(practice.length).toBe(3)
-    await practice[0].trigger('click')
-    expect(pushSpy).toHaveBeenCalledWith({
-      name: 'KnowledgePointDetail',
-      params: { knowledgePointId: '101' },
-      query: { courseId: '1', mode: 'drill', from: 'ability-radar', abilityId:'A1' }
-    })
+  it('切换维度不串用旧建议，模型给出其他维度的知识点时回退', async () => {
+    mockApis(panelData({threeDims:true}))
+    let finish
+    abilityAdvice.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      .mockResolvedValueOnce({abilityId:'A1',kpId:'101',source:'ai',strategy:'先练正负索引',challenge:'怎样取倒数第二项？'})
+      .mockResolvedValueOnce({abilityId:'A2',kpId:'101',source:'ai',strategy:'错误建议'})
+    const {wrapper} = await mountPanel()
+    await wrapper.get('select').setValue('A1')
+    finish({abilityId:'A3',kpId:'103',source:'ai',strategy:'旧建议'})
+    await flushPromises()
+    expect(wrapper.text()).toContain('先练正负索引')
+    expect(wrapper.get('.challenge').text()).toContain('怎样取倒数第二项？')
+    expect(wrapper.text()).not.toContain('旧建议')
+    await wrapper.get('select').setValue('A2')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('错误建议')
+    expect(wrapper.find('.challenge').exists()).toBe(false)
+    expect(wrapper.get('.locate').text()).toContain('列表切片')
   })
 
   it('3 个有效维度使用雷达图，卸载时销毁 ECharts 与 ResizeObserver', async () => {
@@ -201,7 +205,7 @@ describe('StudentAbilityMapPanel', () => {
     expect(wrapper.text()).toContain('按位操作')
     expect(wrapper.find('.dimension-detail').text()).toContain('70%')
     expect(wrapper.find('.dimension-detail').text()).toContain('1/2')
-    expect(wrapper.findAll('.kp-list li')).toHaveLength(2)
+    expect(wrapper.get('.locate').text()).toContain('有记录')
     expect(getAbilityRadar).not.toHaveBeenCalled()
     expect(getKnowledgeGraph).not.toHaveBeenCalled()
   })

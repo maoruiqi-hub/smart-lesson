@@ -173,7 +173,7 @@ onBeforeUnmount(dispose)
 <style scoped>
 .ember.home .camp-dialog.profile-dialog {width:min(96vw,1150px);max-height:94dvh;overflow:auto;background:#191512}
 
-.ember.home .camp-dialog.honor-dialog {width:min(94vw,920px)}
+.ember.home .camp-dialog.honor-dialog {width:min(95vw,1120px);max-height:93dvh;background:radial-gradient(ellipse at top,#49332177,transparent 62%),#191410;border:1px solid #a77d46;box-shadow:inset 0 0 0 4px #211912,inset 0 0 0 5px #86603688,0 20px 80px #000a;scrollbar-color:#966f43 #211912}
 .ember.home.exploring :deep(.avatar) {background-image:v-bind(portrait);background-size:auto v-bind(portraitSize);background-position:4.6% 3%}
 .ember.home.exploring, .exploring .ember-screen {height:100dvh;min-height:0;overflow:clip}
 .hall-stage {position:absolute;inset:0}

@@ -33,6 +33,14 @@
   bottom: 57px;
 }
 @media (min-width: 941px) {
+  .study.study-atlas .trail-bar .trail-width {min-height:70px}
+  .study.study-atlas .trail-body {padding:0 0 12px}
+  .study.study-atlas .trail-heading {margin:-70px 0 14px 106px;min-height:70px;padding:0;gap:10px}
+  .study.study-atlas .trail-heading .trail-course {max-width:24vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .study.study-atlas .trail-heading .st-row:first-child {margin-right:auto}
+  .study.study-atlas .network-view:not(.expanded) .inspector {max-height:calc(100dvh - 98px)}
+  .study .network-view:not(.expanded) .space {height:clamp(368px,calc(100dvh - 354px),740px)}
+  .study .network-view:not(.expanded) .atlas-frame .atlas-chart {height:clamp(364px,calc(100dvh - 274px),790px)}
   html:has(.network-view.expanded) {
     overflow: hidden;
   }

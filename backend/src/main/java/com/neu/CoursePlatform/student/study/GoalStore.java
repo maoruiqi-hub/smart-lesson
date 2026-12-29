@@ -48,6 +48,41 @@ class GoalStore {
         return List.copyOf(result);
     }
 
+    // Named topics come first. Keep model suggestions from the same module or one edge away.
+    static List<String> focused(JsonNode graph, String text, List<String> suggestions) {
+        String query = text.toLowerCase(Locale.ROOT);
+        var named = new TreeMap<Integer, List<String>>();
+        Set<String> candidates = new HashSet<>();
+        for (var node : graph.path("nodes")) {
+            String id = node.path("kpId").asText();
+            String name = node.path("name").asText().strip().toLowerCase(Locale.ROOT);
+            String chapter = node.path("chapter").asText().strip().toLowerCase(Locale.ROOT);
+            if (!chapter.isEmpty() && query.contains(chapter)) candidates.add(id);
+            int pos = name.isEmpty() ? -1 : query.indexOf(name);
+            if (pos < 0) {
+                for (String part : name.split("[与和、]")) {
+                    if (part.length() >= 2 && query.contains(part)) { pos = query.indexOf(part); break; }
+                }
+            }
+            if (pos >= 0) named.computeIfAbsent(pos, key -> new ArrayList<>()).add(id);
+        }
+        var ordered = new LinkedHashSet<String>();
+        named.values().forEach(ordered::addAll);
+        candidates.addAll(ordered);
+        if (candidates.isEmpty()) return suggestions.stream().limit(5).toList();
+        var allowed = new HashSet<>(candidates);
+        for (var edge : graph.path("edges")) {
+            String from = edge.path("from").asText(), to = edge.path("to").asText();
+            if (candidates.contains(from)) allowed.add(to);
+            if (candidates.contains(to)) allowed.add(from);
+        }
+        if (suggestions.stream().noneMatch(allowed::contains)) return List.of();
+        suggestions.stream().filter(candidates::contains).forEach(ordered::add);
+        if (ordered.isEmpty()) return List.of();
+        suggestions.stream().filter(allowed::contains).forEach(ordered::add);
+        return ordered.stream().limit(5).toList();
+    }
+
     static List<String> rules(JsonNode graph,String preset,String text) {
         String query=text.toLowerCase(Locale.ROOT);
         var ranked=new TreeMap<Integer,List<String>>(Comparator.reverseOrder());
@@ -83,7 +118,7 @@ class GoalStore {
         }
         var queue=new ArrayDeque<>(ids.stream().limit(5).toList());
         ids.clear();
-        while (!queue.isEmpty()) {
+        while (!queue.isEmpty() && ids.size()<5) {
             String id=queue.remove();
             if (ids.add(id)) queue.addAll(prior.getOrDefault(id,List.of()));
         }

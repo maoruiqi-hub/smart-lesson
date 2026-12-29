@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { getAchievements, getTitle } from '../../api/profile'
 import { loadBadges } from '../achievements/badges'
@@ -12,12 +12,17 @@ vi.mock('../study/api', () => ({ bounties: vi.fn() }))
 const props = { student: '7701', courseId: '1', courseName: 'Python' }
 const world = { stubs: { RouterLink: RouterLinkStub } }
 const wall = (extra = {}) => mount(AchievementWall, { props: { ...props, ...extra }, global: world })
-const tab = (w, i) => w.findAll('.categories button')[i].trigger('click')
 const ok = data => ({ data: { code: 200, data } })
 const board = (name, points) => ({ badges: [{ day: '2026-12-26', name, medal: 'flame' }], points })
 
 describe('营地和个人资料共用的勋章墙', () => {
-  it('按需加载不同来源，悬赏入口能带回原战报', async () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    getAchievements.mockResolvedValue(ok([]))
+    getTitle.mockResolvedValue(ok('学徒'))
+    loadBadges.mockResolvedValue([])
+  })
+  it('所有成就一起展示，悬赏入口能带回原战报', async () => {
     vi.clearAllMocks()
     loadBadges.mockResolvedValueOnce([{ id:'first', name:'踏上石阶', earnedAt:1 }])
     bounties.mockResolvedValueOnce(board('切片悬赏', 30))
@@ -26,9 +31,10 @@ describe('营地和个人资料共用的勋章墙', () => {
     await flushPromises()
     expect(loadBadges).toHaveBeenCalledWith('7701', '1')
     expect(w.text()).toContain('踏上石阶')
-    expect(bounties).not.toHaveBeenCalled()
-    expect(getAchievements).not.toHaveBeenCalled()
-    await tab(w, 1)
+    expect(bounties).toHaveBeenCalledWith('1')
+    expect(getAchievements).toHaveBeenCalledWith('7701','1')
+    expect(w.find('.categories').exists()).toBe(false)
+    expect(w.findAll('li.earned')).toHaveLength(2)
     await flushPromises()
     expect(w.text()).toContain('切片悬赏')
     expect(w.text()).toContain('累计 30 星火')
@@ -41,7 +47,6 @@ describe('营地和个人资料共用的勋章墙', () => {
     bounties.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
     bounties.mockResolvedValueOnce(board('新课', 5))
     const w = wall()
-    await tab(w, 1)
     await w.setProps({ courseId:'2' })
     finish(board('旧课', 30))
     await flushPromises()
@@ -59,12 +64,9 @@ describe('营地和个人资料共用的勋章墙', () => {
       { badgeCode:'perfect_score', studentNo:'7702', courseCode:'1' }
     ]))
     const w = wall()
-    await tab(w, 1)
     await flushPromises()
     expect(w.get('[role="alert"]').text()).toContain('重新加载')
-    await tab(w, 2)
     await flushPromises()
-    expect(w.find('[role="alert"]').exists()).toBe(false)
     expect(w.text()).toContain('学徒')
     expect(w.findAll('li.earned')).toHaveLength(1)
     expect(w.get('li.earned').text()).toContain('连击王')

@@ -23,6 +23,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -46,6 +47,49 @@ class StudyGoalTest {
     private StudyGoalService.Change change(long version) {
         return new StudyGoalService.Change("1","custom","我想强化切片",version,false);
     }
+    @Test
+    void namedTopicsKeepTheirOrderAndExcludeUnrelatedModelChoices() throws Exception {
+        var graph = new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
+                {"nodes":[{"kpId":"a","name":"排序与键函数","chapter":"算法应用"},
+                          {"kpId":"b","name":"二分查找","chapter":"算法应用"},
+                          {"kpId":"c","name":"字符串处理"}, {"kpId":"d","name":"索引"}],
+                 "edges":[{"from":"d","to":"b"},{"from":"c","to":"d"}]}
+                """);
+        var ids = List.of("a", "c", "b", "d");
+        assertThat(GoalStore.focused(graph, "面试练二分查找和排序", ids)).containsExactly("b", "a", "d");
+        assertThat(GoalStore.focused(graph, "复习算法应用", ids)).containsExactly("a", "b", "d");
+        assertThat(GoalStore.focused(graph, "二分查找", List.of("c"))).isEmpty();
+        assertThat(GoalStore.focused(graph, "准备面试", ids)).isEqualTo(ids);
+    }
+
+    @Test
+    void coachingUsesOnlyTheSignedInStudentsCourseAndFallsBackIfNeeded() throws Exception {
+        String path = "/api/student/study/ability-advice?courseCode=1&abilityId=";
+        var user = new Student();
+        user.setStudentNo("7701");
+        var session = new MockHttpSession();
+        session.setAttribute("student", user);
+        mvc.perform(get(path + "201")).andExpect(status().isUnauthorized());
+        mvc.perform(get(path + "999").session(session)).andExpect(status().isNotFound());
+        when(ai.complete(anyString(), anyString())).thenReturn(Optional.of("B"),
+                Optional.of("列表切片 a[1:3] 等于 a[1] + a[2]"),
+                Optional.of("访问 https://invalid.example 查看列表切片"));
+        mvc.perform(get(path + "201").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.kpId").value("102")).andExpect(jsonPath("$.data.source").value("ai"))
+                .andExpect(jsonPath("$.data.strategy", org.hamcrest.Matchers.containsString("临界值")));
+        mvc.perform(get(path + "201").session(session)).andExpect(jsonPath("$.data.source").value("rule"))
+                .andExpect(jsonPath("$.data.strategy", org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("a[1]"))));
+        mvc.perform(get(path + "201").session(session)).andExpect(jsonPath("$.data.source").value("rule"));
+        verify(ai, times(3)).complete(anyString(), argThat(input -> !input.contains("7701") && input.contains("列表切片")));
+    }
+
+    @Test
+    void selfCheckComesFromOneCourseLineOnly() {
+        assertThat(AbilityCoach.challenge("说明\r\n易错点：包含起点\r\n自测：终点向后移动一位会怎样？\r\n后续材料"))
+                .isEqualTo("终点向后移动一位会怎样？");
+        assertThat(AbilityCoach.challenge("普通讲义")).isEmpty();
+    }
+
     @Test @Sql("/migration-t62-b.sql")
     void saveFallbackConcurrentUpdateAndRollback() throws Exception {
         String path="/api/student/study/goal";

@@ -88,7 +88,7 @@ class TowerArchiveTest {
                 .andExpect(jsonPath("$.data.journey.seed").doesNotExist());
         mvc.perform(get(prefix+"achievements?course_id=1")).andExpect(status().isUnauthorized());
         mvc.perform(get(prefix.replace("7701","7702")+"achievements?course_id=1").session(session)).andExpect(status().isForbidden());
-        mvc.perform(get(prefix+"achievements?course_id=1").session(session)).andExpect(jsonPath("$.data.length()").value(10));
+        mvc.perform(get(prefix+"achievements?course_id=1").session(session)).andExpect(jsonPath("$.data.length()").value(18));
         assertThat(db.queryForObject("select count(*) from student_tower_run where status='active'",Integer.class)).isOne();
         String run = db.queryForObject("select run_id from student_tower_run where status='active'",String.class);
         // A saved pre-journey branch must still honour all prerequisites and support card repair.

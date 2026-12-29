@@ -16,6 +16,13 @@ public class StudyController {
     private final Auth auth;
     private final StudyService service;
     private final StudyGoalService goals;
+    private final AbilityCoach coach;
+
+    @GetMapping("/study/ability-advice")
+    public Result<?> advice(HttpSession session,@RequestParam String courseCode,@RequestParam String abilityId) {
+        require(session.getAttribute("teacher")==null,403,"请使用学生账号");
+        return Result.ok(coach.analyse(student(session),id(courseCode),id(abilityId)));
+    }
 
     @PutMapping("/study/goal")
     public Result<?> goal(HttpSession session,@RequestBody StudyGoalService.Change change) {

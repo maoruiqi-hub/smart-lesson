@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
@@ -31,6 +32,32 @@ class TowerGoalTest {
     }
     private void clear(String node) {
         db.update("update student_tower_node set status='cleared' where node_id=?",node);
+    }
+
+    @Test @Sql("/atlas-demo.sql")
+    void expandedCourseUsesSavedGoalsAndRealQuestionsAfterPlacement(@Autowired TowerStudyReader studies) {
+        var course = studies.read("7701", "1");
+        assertThat(course.points()).hasSize(18);
+        assertThat(course.links()).hasSize(24);
+        db.update("""
+                insert into t62_student_goal(student_no,course_code,preset,goal_text,recommended_json,source,graph_version,goal_version)
+                values('7701','1','interview','二分查找和排序','["115","114"]','ai',?,1)
+                """,course.version());
+        assertThat(studies.read("7701", "1").recommended()).containsExactly("115", "114");
+        routes.start("7701", "1", null);
+        var run = db.queryForObject("select run_id from student_tower_run where student_no='7701' and status='active'", String.class);
+        var trial = plan(run);
+        assertThat(trial.nodes()).hasSize(1);
+        clear(trial.nodes().get(0).nodeId());
+        routes.choose("7701", "1", run, trial, "medium", true);
+        var next = plan(run);
+        var fights = next.nodes().stream().filter(n -> n.enemyHp() > 0).toList();
+        assertThat(fights.subList(1, 3)).extracting(TowerPlanner.Room::kpId).containsExactly("115", "114");
+        for (var room : fights.subList(1, 3)) {
+            var pool = db.queryForList("select question_id from question where knowledge_point_id=?",String.class,room.kpId());
+            assertThat(pool).hasSize(6);
+            assertThat(next.journey().packs().get(room.nodeId())).isNotEmpty().isSubsetOf(pool);
+        }
     }
 
     @Test void keepLiveElitePairAndItsPackWhileChangingLaterPoints() throws Exception {
