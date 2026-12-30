@@ -222,12 +222,17 @@ async function begin() {
   const draft = stored(key)
   try {
     const data = props.bountyId ? await resumeBounty(props.course, props.bountyId) : await startDrill({ ...base, actionId: action })
-    if (data.attemptId) {
+    if (data?.attemptId) {
       receipt.value = data
       if (props.bountyId && props.point.status === 'active') emit('finished')
       return
     }
-    if (!Array.isArray(data.questions) || data.questions.length !== 3) throw new Error('题目不完整，请重新读取。')
+    if (
+      !Array.isArray(data?.questions) ||
+      data.questions.length !== 3 ||
+      data.questions.some((q) => !q?.questionId)
+    )
+      throw new Error('专项题目不完整，请重新获取题目。')
     packet.value = data
     answers.value = Object.fromEntries(
       data.questions.map((q) => [

@@ -178,6 +178,25 @@ describe('B learning flow', () => {
     expect(w.text()).toContain('已从头打开整课')
     w.unmount()
   })
+  it.each([
+    { drillId: 'D1' },
+    { drillId: 'D1', questions: [{ questionId: '901', type: 'fill' }, { questionId: '902', type: 'fill' }] },
+    {
+      drillId: 'D1',
+      questions: [{ questionId: '901', type: 'fill' }, { questionId: '902', type: 'fill' }, { questionId: null, type: 'fill' }],
+    },
+  ])('rejects an incomplete three-question drill packet before rendering %j', async (packet) => {
+    api.post.mockResolvedValueOnce(ok(packet))
+    const w = render(DrillPanel, course, {
+      course: '1',
+      point: { kpId: '102', name: '切片', canDrill: true },
+    })
+    await w.get('button').trigger('click')
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toContain('专项题目不完整')
+    expect(w.find('form').exists()).toBe(false)
+    w.unmount()
+  })
   it.each([1, 2])('displays the real receipt for %i correct', async (count) => {
     api.get.mockResolvedValueOnce(ok([]))
     const receipt = {
