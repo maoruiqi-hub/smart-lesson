@@ -68,10 +68,12 @@ describe('archiveModel', () => {
     expect(dimensionStatusText('insufficient')).toBe('证据不足')
     const sources = summarizeSources([
       { source: 'profile', status: 'ok' },
-      { source: 'assessment', status: 'stale', message: '缓存' }
+      { source: 'assessment', status: 'stale', message: '缓存' },
+      { source: 'legacy', status: 'ok' }
     ])
     expect(sources[0].label).toBe('角色档案')
     expect(sources[1].statusText).toBe('缓存数据')
     expect(sources[1].message).toBe('缓存')
+    expect(sources[2].label).toBe('平台成绩')
   })
 })

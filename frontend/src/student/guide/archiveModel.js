@@ -29,6 +29,7 @@ const SOURCE_LABELS = {
   learning: '学习证据',
   external: '正式成绩源',
   local: '本仓成绩',
+  legacy: '平台成绩',
   cache: '成绩缓存',
   legacy_fallback: '兼容成绩'
 }
