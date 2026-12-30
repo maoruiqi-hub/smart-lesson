@@ -39,12 +39,9 @@ try {
     $plannedCount = 0
     $exitedCount = 0
 
-    # 按启动顺序的逆序停止：营地前端 → 文枢前端 → 营地后端 → 文枢后端
-    $orderedServices = @($services | Sort-Object -Property @{ Expression = { [int]$_.port }; Descending = $true })
-    # 固定逆序：5173/3000 前端先于 8080/8081 后端
-    $frontends = @($orderedServices | Where-Object { [int]$_.port -in @(3000, 5173) })
-    $backends = @($orderedServices | Where-Object { [int]$_.port -in @(8080, 8081) } | Sort-Object -Property @{ Expression = { if ([int]$_.port -eq 8080) { 0 } else { 1 } }; Descending = $true })
-    foreach ($svc in @($frontends + $backends)) {
+    # 状态文件按启动顺序记录进程。端口变更时仍须逐个校验归属，不能静默丢弃记录。
+    [array]::Reverse($services)
+    foreach ($svc in $services) {
         $title = if ($svc.PSObject.Properties['title']) { [string]$svc.title } else { [string]$svc.id }
         $result = Stop-JointServiceProcesses -Service $svc -DryRun:$DryRun
         foreach ($p in $result.Planned) {
