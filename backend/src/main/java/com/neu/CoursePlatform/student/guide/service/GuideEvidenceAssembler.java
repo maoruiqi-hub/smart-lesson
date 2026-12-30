@@ -116,7 +116,7 @@ public class GuideEvidenceAssembler {
                 r = null;
             } else {
                 for (GuideModels.StudyBehavior b : behaviors) {
-                    if (b != null && kpId.equals(b.kpId())) {
+                    if (b != null && kpId.equals(b.kpId()) && GuideSupport.withinDays(b.updatedAt(), asOf, 7)) {
                         kpBehaviors.add(b);
                     }
                 }
@@ -174,7 +174,7 @@ public class GuideEvidenceAssembler {
             }
 
             int backlogCount = backlogTasks.size();
-            String state = stateFromMastery(node.mastery());
+            String state = stateFromEvidence(node.mastery(), scorePct, g, m);
             out.add(new GuideModels.KpEvidence(kpId, name, node.mastery(), node.importance(),
                     Boolean.TRUE.equals(node.canDrill()), g, m, t, r, scorePct, sampleCount, priority,
                     List.copyOf(evidenceIds), state, behaviorCaptured, List.copyOf(kpTasks),
@@ -184,18 +184,28 @@ public class GuideEvidenceAssembler {
         return out;
     }
 
-    /** 单条行为取最大因子：文档 visits/3（上限 1）；视频 min(replays/2,1)，无 replay 字段但 passes 存在按 0。 */
+    /** 单条行为因子：非文档类优先 replays（/2），缺失时回退 passes-1（/2）；文档类回退 visits/3 或 replays/3。 */
     public double replayFactor(GuideModels.StudyBehavior b) {
         if (b == null) {
             return 0.0;
         }
         String kind = b.kind() == null ? "" : b.kind().toLowerCase(Locale.ROOT);
-        if ("video".equals(kind) || b.replays() != null) {
-            int replays = b.replays() == null ? 0 : Math.max(0, b.replays());
-            return Math.min(replays / 2.0, 1.0);
+        boolean docKind = "doc".equals(kind) || "document".equals(kind) || "pdf".equals(kind)
+                || "text".equals(kind) || "note".equals(kind);
+        if (!docKind && (b.replays() != null || "video".equals(kind) || b.passes() != null)) {
+            if (b.replays() != null) {
+                return Math.min(Math.max(0, b.replays()) / 2.0, 1.0);
+            }
+            if (b.passes() != null) {
+                return Math.min(Math.max(0, b.passes() - 1) / 2.0, 1.0);
+            }
+            return 0.0;
         }
         if (b.visits() != null) {
             return Math.min(Math.max(0, b.visits()) / 3.0, 1.0);
+        }
+        if (b.replays() != null) {
+            return Math.min(Math.max(0, b.replays()) / 3.0, 1.0);
         }
         return 0.0;
     }
@@ -259,17 +269,24 @@ public class GuideEvidenceAssembler {
         return "pending".equals(state) || "returned".equals(state) || "overdue".equals(state);
     }
 
-    public static String stateFromMastery(Integer mastery) {
-        if (mastery == null) {
+    public static String stateFromEvidence(Integer mastery, Double scorePct, Double g, Double m) {
+        boolean has = g != null || m != null;
+        if (!has) {
             return "unknown";
         }
-        if (mastery < 60) {
+        if ((scorePct != null && scorePct < 60) || (mastery != null && mastery < 60)) {
             return "weak";
         }
-        if (mastery < 85) {
-            return "learning";
+        if (mastery != null && mastery >= 85) {
+            return "mastered";
         }
-        return "mastered";
+        return "learning";
+    }
+
+    /** 保留旧签名供 service 过渡使用；新逻辑请调用 {@link #stateFromEvidence}。 */
+    public static String stateFromMastery(Integer mastery) {
+        Double m = mastery == null ? null : 1.0 - mastery / 100.0;
+        return stateFromEvidence(mastery, null, m, m);
     }
 
     private static boolean newer(String a, String b) {

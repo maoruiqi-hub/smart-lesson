@@ -35,7 +35,6 @@ public class GuideCandidateRanker {
             }
         }
         Map<String, List<String>> prereqs = prereqsByTarget(study == null ? List.of() : study.edges());
-        Map<String, List<String>> nexts = nextsBySource(study == null ? List.of() : study.edges());
 
         // 1. 薄弱知识点
         List<GuideModels.KpEvidence> weak = new ArrayList<>();
@@ -47,27 +46,13 @@ public class GuideCandidateRanker {
         weak.sort(weakComparator(study, asOf));
 
         if (!weak.isEmpty()) {
-            GuideModels.KpEvidence first = weak.get(0);
-            GuideModels.KpEvidence prereqWeak = findNearestWeakPrereq(first, byId, prereqs);
-            GuideModels.Candidate focus;
-            List<GuideModels.Candidate> candidates = new ArrayList<>();
-            if (prereqWeak != null) {
-                focus = new GuideModels.Candidate(prereqWeak, "weak", first.name());
-                candidates.add(focus);
-                for (GuideModels.KpEvidence ev : weak) {
-                    if (!ev.kpId().equals(prereqWeak.kpId())) {
-                        candidates.add(new GuideModels.Candidate(ev, "weak", null));
-                    }
-                }
-            } else {
-                focus = new GuideModels.Candidate(first, "weak", null);
-                candidates.add(focus);
-                for (GuideModels.KpEvidence ev : weak) {
-                    if (!ev.kpId().equals(first.kpId())) {
-                        candidates.add(new GuideModels.Candidate(ev, "weak", null));
-                    }
-                }
+            // 对每个薄弱候选递归补齐其薄弱先修链，先修总排在被依赖者之前；遇环用 visiting 集合回退
+            Map<String, GuideModels.Candidate> ordered = new LinkedHashMap<>();
+            for (GuideModels.KpEvidence ev : weak) {
+                addWeakWithPrereqChain(ev, byId, prereqs, ordered, new LinkedHashSet<>(), null);
             }
+            List<GuideModels.Candidate> candidates = new ArrayList<>(ordered.values());
+            GuideModels.Candidate focus = candidates.get(0);
             return new GuideModels.RankingResult(limit3(candidates), focus, "weak");
         }
 
@@ -88,7 +73,7 @@ public class GuideCandidateRanker {
             List<String> ps = prereqs.getOrDefault(ev.kpId(), List.of());
             boolean ready = ps.stream().allMatch(p -> {
                 GuideModels.KpEvidence pe = byId.get(p);
-                return pe != null && isMastered(pe);
+                return pe != null && !isWeak(pe);
             });
             if (ready) {
                 learnable.add(new GuideModels.Candidate(ev, "new", null));
@@ -192,29 +177,49 @@ public class GuideCandidateRanker {
         return ev.g() != null || ev.m() != null;
     }
 
-    private GuideModels.KpEvidence findNearestWeakPrereq(GuideModels.KpEvidence focus,
-                                                        Map<String, GuideModels.KpEvidence> byId,
-                                                        Map<String, List<String>> prereqs) {
+    private void addWeakWithPrereqChain(GuideModels.KpEvidence ev,
+                                        Map<String, GuideModels.KpEvidence> byId,
+                                        Map<String, List<String>> prereqs,
+                                        Map<String, GuideModels.Candidate> ordered,
+                                        Set<String> visiting,
+                                        String relationTargetName) {
+        if (ev == null || ev.kpId() == null || ordered.containsKey(ev.kpId())) {
+            return;
+        }
+        if (!visiting.add(ev.kpId())) {
+            // 环：不再深入；当前点由外层调用在其余分支遍历完后加入，避免被排到正常先修之前
+            return;
+        }
+        // 遍历所有分支上的薄弱先修（BFS 最近优先），全部先修都排在当前点之前，而不是只挑一条边
+        for (GuideModels.KpEvidence pre : findWeakPrereqs(ev, byId, prereqs)) {
+            addWeakWithPrereqChain(pre, byId, prereqs, ordered, visiting, ev.name());
+        }
+        visiting.remove(ev.kpId());
+        if (!ordered.containsKey(ev.kpId())) {
+            ordered.put(ev.kpId(), new GuideModels.Candidate(ev, "weak", relationTargetName));
+        }
+    }
+
+    private List<GuideModels.KpEvidence> findWeakPrereqs(GuideModels.KpEvidence focus,
+                                                         Map<String, GuideModels.KpEvidence> byId,
+                                                         Map<String, List<String>> prereqs) {
+        List<GuideModels.KpEvidence> out = new ArrayList<>();
         Queue<String> queue = new ArrayDeque<>();
         Set<String> visited = new LinkedHashSet<>();
         for (String p : prereqs.getOrDefault(focus.kpId(), List.of())) {
-            if (visited.add(p)) {
-                queue.add(p);
-            }
+            if (visited.add(p)) queue.add(p);
         }
         while (!queue.isEmpty()) {
             String id = queue.poll();
             GuideModels.KpEvidence ev = byId.get(id);
-            if (ev != null && isWeak(ev)) {
-                return ev;
+            if (ev != null && isWeak(ev) && !ev.kpId().equals(focus.kpId())) {
+                out.add(ev);
             }
             for (String p : prereqs.getOrDefault(id, List.of())) {
-                if (visited.add(p)) {
-                    queue.add(p);
-                }
+                if (visited.add(p)) queue.add(p);
             }
         }
-        return null;
+        return out;
     }
 
     private List<GuideModels.Candidate> coldStartCandidates(Map<String, GuideModels.KpEvidence> byId,
@@ -227,7 +232,7 @@ public class GuideCandidateRanker {
             if (!entry) {
                 boolean prereqMastered = ps.stream().allMatch(p -> {
                     GuideModels.KpEvidence pe = byId.get(p);
-                    return pe != null && isMastered(pe);
+                    return pe != null && !isWeak(pe);
                 });
                 entry = prereqMastered;
             }
