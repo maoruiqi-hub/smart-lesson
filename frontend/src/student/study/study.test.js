@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { routeLocationKey, routerKey } from 'vue-router'
 import router from '../../router'
-import { backToRun, context, materialLink, pointLink, sendWork, reason } from './api'
+import { backToRun, context, materialLink, pointLink, practiceErrors, recent, sendWork, reason } from './api'
 import StudyMap from './StudyMap.vue'
 import { positions, nearestRoom, roomFor, trailOptions } from './trailMap'
 import { dateLabel, dueSoon, progress, segmentText, coverageHint, materialGroups, resourceDirectory } from './presentation'
@@ -67,6 +67,18 @@ beforeEach(() => {
 })
 
 describe('B learning flow', () => {
+  it('rejects non-array mistake and recent responses and drops null rows', async () => {
+    for (const value of [null, undefined, { rows: [] }, 'oops']) {
+      api.get.mockResolvedValueOnce(ok(value))
+      await expect(practiceErrors('1')).rejects.toThrow('课程资料暂时不完整')
+      api.get.mockResolvedValueOnce(ok(value))
+      await expect(recent({ courseCode: '1' })).rejects.toThrow('课程资料暂时不完整')
+    }
+    api.get.mockResolvedValueOnce(ok([null, { questionId: '901' }]))
+    await expect(practiceErrors('1')).resolves.toEqual([{ questionId: '901' }])
+    api.get.mockResolvedValueOnce(ok([null, { kpId: '102' }]))
+    await expect(recent({ courseCode: '1' })).resolves.toEqual([{ kpId: '102' }])
+  })
   it('resolves the actual resource, drill and return routes without arbitrary redirect targets', () => {
     const link = materialLink(
       course,
@@ -176,6 +188,25 @@ describe('B learning flow', () => {
     await v.trigger('loadedmetadata')
     expect(v.element.currentTime).toBe(0)
     expect(w.text()).toContain('已从头打开整课')
+    w.unmount()
+  })
+  it.each([
+    { drillId: 'D1' },
+    { drillId: 'D1', questions: [{ questionId: '901', type: 'fill' }, { questionId: '902', type: 'fill' }] },
+    {
+      drillId: 'D1',
+      questions: [{ questionId: '901', type: 'fill' }, { questionId: '902', type: 'fill' }, { questionId: null, type: 'fill' }],
+    },
+  ])('rejects an incomplete three-question drill packet before rendering %j', async (packet) => {
+    api.post.mockResolvedValueOnce(ok(packet))
+    const w = render(DrillPanel, course, {
+      course: '1',
+      point: { kpId: '102', name: '切片', canDrill: true },
+    })
+    await w.get('button').trigger('click')
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toContain('专项题目不完整')
+    expect(w.find('form').exists()).toBe(false)
     w.unmount()
   })
   it.each([1, 2])('displays the real receipt for %i correct', async (count) => {

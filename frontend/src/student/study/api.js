@@ -88,11 +88,11 @@ export async function taskDetail(no) {
   return taskRow(requireRows([task], 'taskNo')[0])
 }
 export const quizPaper = (no) => unwrap(api.get(url + '/study/tasks/' + part(no) + '/questions'))
-export const practiceErrors = (courseCode) =>
-  unwrap(api.get(url + '/study/mistakes', { params: { courseCode } }))
+export const practiceErrors = async (courseCode) =>
+  requireRows(await unwrap(api.get(url + '/study/mistakes', { params: { courseCode } })))
 export const startDrill = (body) => unwrap(api.post(url + '/drills', body))
 export const submitDrill = (id, body) => unwrap(api.post(url + '/drills/' + part(id) + '/submit', body))
-export const recent = (params) => unwrap(api.get(url + '/drills/recent', { params }))
+export const recent = async (params) => requireRows(await unwrap(api.get(url + '/drills/recent', { params })))
 export const logBatch = (body) => unwrap(api.post(url + '/study/events/batch', body, { timeout: 8000 }))
 export const latestRun = (course) =>
   unwrap(
