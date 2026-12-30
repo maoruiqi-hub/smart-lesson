@@ -5,7 +5,9 @@ import com.neu.CoursePlatform.common.Result;
 import com.neu.CoursePlatform.entity.Student;
 import com.neu.CoursePlatform.service.CourseService;
 import com.neu.CoursePlatform.student.guide.GuideApiException;
+import com.neu.CoursePlatform.student.guide.GuideArchiveModels;
 import com.neu.CoursePlatform.student.guide.GuideModels;
+import com.neu.CoursePlatform.student.guide.service.GuideArchiveService;
 import com.neu.CoursePlatform.student.guide.service.GuideRecommendationService;
 import jakarta.servlet.http.HttpSession;
 import org.slf4j.Logger;
@@ -30,11 +32,14 @@ public class StudentGuideController {
     private static final Logger log = LoggerFactory.getLogger(StudentGuideController.class);
 
     private final GuideRecommendationService service;
+    private final GuideArchiveService archiveService;
     private final Auth auth;
     private final CourseService courseService;
 
-    public StudentGuideController(GuideRecommendationService service, Auth auth, CourseService courseService) {
+    public StudentGuideController(GuideRecommendationService service, GuideArchiveService archiveService,
+                                  Auth auth, CourseService courseService) {
         this.service = service;
+        this.archiveService = archiveService;
         this.auth = auth;
         this.courseService = courseService;
     }
@@ -59,6 +64,17 @@ public class StudentGuideController {
             String studentNo = requireStudent(session);
             String code = requireCourse(courseCode);
             return service.grades(studentNo, code, taskNo);
+        });
+    }
+
+    @GetMapping("/archive")
+    public Result<GuideArchiveModels.ArchiveResponse> archive(
+            @RequestParam(value = "courseCode", required = false) String courseCode,
+            HttpSession session) {
+        return run(() -> {
+            String studentNo = requireStudent(session);
+            String code = requireCourse(courseCode);
+            return archiveService.archive(studentNo, code);
         });
     }
 
@@ -99,11 +115,12 @@ public class StudentGuideController {
         if (session == null) {
             throw new GuideApiException(401, "请先登录学生账号");
         }
+        // 拒绝混合角色会话：存在教师/管理员身份时一律 403，优先于学生身份
+        if (auth.getTeacher(session) != null || auth.isAdmin(session)) {
+            throw new GuideApiException(403, "仅学生可使用学习驾驶舱");
+        }
         Student student = auth.getStudent(session);
         if (student == null) {
-            if (auth.getTeacher(session) != null || auth.isAdmin(session)) {
-                throw new GuideApiException(403, "仅学生可使用学习驾驶舱");
-            }
             throw new GuideApiException(401, "请先登录学生账号");
         }
         if (student.getStudentNo() == null || student.getStudentNo().isBlank()) {
