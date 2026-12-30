@@ -112,6 +112,11 @@ public class CourseWeaveIntegrationController {
         if (!originAllowed(request, false)) {
             return fail(403, "请求来源不被允许");
         }
+        try {
+            service.requireAvailable();
+        } catch (IntegrationException ex) {
+            return fail(ex.status(), ex.getMessage());
+        }
         HttpSession session = request.getSession(false);
         if (session == null) {
             return fail(401, "联通会话不存在，请从文枢重新进入");

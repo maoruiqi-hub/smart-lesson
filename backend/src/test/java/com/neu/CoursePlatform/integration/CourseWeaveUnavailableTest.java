@@ -70,6 +70,13 @@ class CourseWeaveUnavailableTest {
         assertUnavailable(response, session);
         assertNotNull(session.getAttribute("teacher"));
 
+        MockHttpServletRequest verifyWithoutSession = new MockHttpServletRequest("GET", "/api/integration/session");
+        ResponseEntity<CourseWeaveIntegrationController.Envelope> noSessionResponse =
+                controller.getSession(verifyWithoutSession);
+        assertEquals(503, noSessionResponse.getStatusCode().value());
+        assertEquals(503, noSessionResponse.getBody().getCode());
+        assertNull(noSessionResponse.getBody().getData());
+
         MockHttpServletRequest verify = new MockHttpServletRequest("GET", "/api/integration/session");
         MockHttpSession verifySession = (MockHttpSession) verify.getSession(true);
         Student student = new Student();

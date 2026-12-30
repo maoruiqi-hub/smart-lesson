@@ -35,6 +35,11 @@ server:
         secure: false
         path: /practical-training
 
+courseweave:
+  enabled: ${COURSEWEAVE_ENABLED:false}
+  base-url: ${COURSEWEAVE_BASE_URL:}
+  bindings-file: ${COURSEWEAVE_BINDINGS_FILE:}
+
 course-resource:
   office-preview:
     enabled: ${COURSE_RESOURCE_OFFICE_PREVIEW_ENABLED:false}
