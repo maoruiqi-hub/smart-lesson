@@ -1,10 +1,30 @@
 <template>
   <section class="home-metrics" data-testid="home-metrics">
-    <article class="metric-card">
+    <article
+      class="metric-card"
+      role="button"
+      tabindex="0"
+      @click="goKnowledge()"
+      @keydown.enter.prevent="goKnowledge()"
+      @keydown.space.prevent="goKnowledge()"
+    >
       <span class="metric-label">课程掌握进度</span>
       <template v-if="progress?.total">
         <strong>{{ progress.mastered }}<small>/{{ progress.total }}</small></strong>
         <p>练过 {{ progress.evidenced }}/{{ progress.total }} · 未评估 {{ progress.unknown }}</p>
+        <div class="status-chips">
+          <button
+            v-for="chip in statusChips"
+            :key="chip.key"
+            type="button"
+            class="status-chip"
+            :class="`status-${chip.key}`"
+            @click.stop="goKnowledge(chip.key)"
+            @keydown.stop
+          >
+            {{ chip.label }} <b>{{ chip.count }}</b>
+          </button>
+        </div>
       </template>
       <template v-else>
         <strong class="empty-value">{{ progress ? '尚未发布' : '暂未获取' }}</strong>
@@ -12,7 +32,14 @@
       </template>
     </article>
 
-    <article class="metric-card">
+    <article
+      class="metric-card"
+      role="button"
+      tabindex="0"
+      @click="goGrades()"
+      @keydown.enter.prevent="goGrades()"
+      @keydown.space.prevent="goGrades()"
+    >
       <span class="metric-label">最近成绩变化</span>
       <template v-if="trend.validCount">
         <strong>{{ latestScore ?? '—' }}<small>%</small></strong>
@@ -30,7 +57,14 @@
       </template>
     </article>
 
-    <article class="metric-card">
+    <article
+      class="metric-card"
+      role="button"
+      tabindex="0"
+      @click="goTasks()"
+      @keydown.enter.prevent="goTasks()"
+      @keydown.space.prevent="goTasks()"
+    >
       <span class="metric-label">任务完成</span>
       <template v-if="counts?.total">
         <strong>{{ counts.done }}<small>/{{ counts.total }}</small></strong>
@@ -56,17 +90,61 @@ const props = defineProps({
   trend: { type: Array, default: () => [] },
   recentChange: { type: Object, default: null }
 })
+const emit = defineEmits(['navigate'])
+
+const KNOWLEDGE_STATUSES = [
+  { key: 'weak', label: '薄弱' },
+  { key: 'learning', label: '学习中' },
+  { key: 'mastered', label: '已掌握' },
+  { key: 'unknown', label: '未评估' }
+]
+const TASK_STATE_ORDER = [
+  { key: 'pending', state: 'pending' },
+  { key: 'returned', state: 'returned' },
+  { key: 'overdue', state: 'overdue' },
+  { key: 'awaitingReview', state: 'submitted' }
+]
 
 const progress = computed(() => props.progress ? buildProgressView(props.progress) : null)
 const counts = computed(() => props.taskCounts ? buildTaskCountsView(props.taskCounts) : null)
 const trend = computed(() => buildTrendSeries(props.trend))
 const latestScore = computed(() => [...trend.value.points].reverse().find(p => p.scorePct != null)?.scorePct)
 const changeText = computed(() => recentChangeText(props.recentChange))
+const statusChips = computed(() => {
+  const statusCounts = progress.value?.statusCounts || {}
+  return KNOWLEDGE_STATUSES.map(item => ({
+    ...item,
+    count: Number(statusCounts[item.key]) || 0
+  }))
+})
+const primaryKnowledgeStatus = computed(() => {
+  const statusCounts = progress.value?.statusCounts || {}
+  const order = ['weak', 'learning', 'unknown', 'mastered']
+  return order.find(key => Number(statusCounts[key]) > 0) || ''
+})
+const primaryTaskState = computed(() => {
+  const view = counts.value
+  if (!view) return 'pending'
+  const hit = TASK_STATE_ORDER.find(item => Number(view[item.key]) > 0)
+  return hit ? hit.state : 'pending'
+})
+
+const goKnowledge = (status = primaryKnowledgeStatus.value) => {
+  emit('navigate', { kind: 'knowledge', status: status || '' })
+}
+const goGrades = () => {
+  emit('navigate', { kind: 'grades' })
+}
+const goTasks = () => {
+  emit('navigate', { kind: 'tasks', state: primaryTaskState.value })
+}
 </script>
 
 <style scoped>
 .home-metrics { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.metric-card { padding: 14px; border: 1px solid rgba(232, 184, 91, .28); border-radius: 8px; background: rgba(20, 14, 12, .62); }
+.metric-card { padding: 14px; border: 1px solid rgba(232, 184, 91, .28); border-radius: 8px; background: rgba(20, 14, 12, .62); cursor: pointer; transition: background .18s ease, border-color .18s ease; }
+.metric-card:hover { border-color: rgba(232, 184, 91, .55); background: rgba(232, 184, 91, .1); }
+.metric-card:focus-visible { outline: 2px solid #dfa54f; outline-offset: 2px; }
 .metric-label { color: #cdb58e; font-size: 12px; }
 .metric-card strong { display: block; margin-top: 8px; color: #ffda85; font-family: Georgia, serif; font-size: 27px; }
 .metric-card strong small { color: #d6c19d; font-size: 14px; font-weight: 400; }
@@ -75,6 +153,15 @@ const changeText = computed(() => recentChangeText(props.recentChange))
 .metric-card em { font-style: normal; margin-left: 4px; color: #ffda85; }
 .metric-card em.up { color: #8fd694; }
 .metric-card em.down { color: #ff9b7a; }
-.recent-change { grid-column: 1 / -1; margin: 0; padding: 9px 12px; border-left: 3px solid #e0a84f; background: rgba(232, 184, 91, .1); color: #f5dfb8; font-size: 13px; line-height: 1.6; }
+.status-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.status-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid rgba(232, 184, 91, .26); border-radius: 999px; background: rgba(15, 11, 10, .55); color: #d6c19d; font: inherit; font-size: 11px; line-height: 1.4; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.status-chip b { font-weight: 700; }
+.status-chip.status-weak { color: #f2a58b; border-color: rgba(242, 165, 139, .32); }
+.status-chip.status-learning { color: #e8c37a; border-color: rgba(232, 195, 122, .32); }
+.status-chip.status-mastered { color: #9fd6a3; border-color: rgba(159, 214, 163, .32); }
+.status-chip.status-unknown { color: #bda883; border-color: rgba(189, 168, 131, .3); }
+.status-chip:hover, .status-chip:focus-visible { border-color: rgba(232, 184, 91, .62); background: rgba(232, 184, 91, .16); color: #fff1c9; outline: none; }
+.status-chip:focus-visible { box-shadow: 0 0 0 2px rgba(223, 165, 79, .35); }
+.recent-change { grid-column: 1 / -1; margin: 0; padding: 9px 12px; border-left: 3px solid #e0a84f; border-radius: 0 6px 6px 0; background: linear-gradient(90deg, rgba(232, 184, 91, .14), rgba(232, 184, 91, .05)); color: #f5dfb8; font-size: 13px; line-height: 1.6; }
 @media (max-width: 760px) { .home-metrics { grid-template-columns: 1fr; } }
 </style>
