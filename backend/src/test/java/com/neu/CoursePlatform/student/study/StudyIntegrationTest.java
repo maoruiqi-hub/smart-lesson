@@ -96,6 +96,21 @@ class StudyIntegrationTest {
                 .andExpect(jsonPath("$.data.firstAttempts").value(0));
     }
 
+    @Test void mixedRoleSessionCannotReadStudentStudyData() throws Exception {
+        MockHttpSession mixed=new MockHttpSession();
+        Student user=new Student();
+        user.setStudentNo("7701");
+        mixed.setAttribute("student",user);
+        var teacher=new com.neu.CoursePlatform.entity.Teacher();
+        teacher.setRole("teacher");
+        mixed.setAttribute("teacher",teacher);
+        mvc.perform(get("/api/student/study?courseCode=1").session(mixed))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.msg").value("请使用学生账号"));
+        mvc.perform(get("/api/student/study/tasks?courseCode=1").session(mixed))
+                .andExpect(status().isForbidden());
+    }
+
     @Test void graphAndSession() throws Exception {
         var data=study.apply("7701","1");
         assertTrue(data.path("unavailable").isEmpty());

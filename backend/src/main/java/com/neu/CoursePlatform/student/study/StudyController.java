@@ -37,6 +37,8 @@ public class StudyController {
     private final SubmissionKeys keys;
 
     private String student(HttpSession session) {
+        // 与塔图/学习驾驶舱一致：旧会话若同时带教师与学生身份，拒绝访问学生数据
+        require(session.getAttribute("teacher")==null,403,"请使用学生账号");
         var user=auth.getStudent(session);
         require(user!=null,401,"请先登录学生账号");
         return user.getStudentNo();
