@@ -102,6 +102,9 @@ function Resolve-WenshuRoot([string]$Override, [string]$SmartLessonRoot) {
     }
     $tried = [System.Collections.Generic.List[string]]::new()
     $candidates = [System.Collections.Generic.List[string]]::new()
+    if (-not [string]::IsNullOrWhiteSpace($SmartLessonRoot)) {
+        $candidates.Add((Join-Path $SmartLessonRoot 'courseweave\joint'))
+    }
     $parent = if ([string]::IsNullOrWhiteSpace($SmartLessonRoot)) { '' } else { Split-Path -Parent $SmartLessonRoot }
     if (-not [string]::IsNullOrWhiteSpace($parent)) {
         $sibling = Join-Path $parent 'CourseWeave'
@@ -790,7 +793,7 @@ function Get-JointPreflightContext {
     try {
         $smartForResolve = if ($ctx.SmartLessonRoot) { $ctx.SmartLessonRoot } else { '' }
         $ctx.WenshuRoot = Resolve-WenshuRoot -Override $WenshuRootOverride -SmartLessonRoot $smartForResolve
-        Add-JointCheck $checks '文枢根目录' 'PASS' "$($ctx.WenshuRoot)（优先同级 CourseWeave，其次 E:\CourseWeave 及其 joint 子目录）"
+        Add-JointCheck $checks '文枢根目录' 'PASS' "$($ctx.WenshuRoot)（默认优先使用仓库内 courseweave/joint）"
     } catch {
         Add-JointCheck $checks '文枢根目录' 'FAIL' $_.Exception.Message
     }
@@ -1033,7 +1036,7 @@ function Build-JointRunPlans {
     if ($Context.WenshuRoot -and $Context.WenshuJarPath) {
         $backendDir = Join-Path $Context.WenshuRoot 'backend'
         $jarRelative = 'target\' + (Split-Path $Context.WenshuJarPath -Leaf)
-        $javaArgs = '-Dfile.encoding=UTF-8 -jar "' + $jarRelative + '"'
+        $javaArgs = '-Duser.timezone=Asia/Shanghai -Dfile.encoding=UTF-8 -jar "' + $jarRelative + '"'
         $launch = if ($Context.JavaCmd -match '\.(cmd|bat)$') {
             New-CmdWrappedLaunch -ScriptPath $Context.JavaCmd -Arguments $javaArgs
         } else {
@@ -1306,10 +1309,10 @@ function Invoke-JointStart {
         }
         $jarInfo = Get-WenshuBackendJarInfo -WenshuRoot $resolvedWenshu
         if ($jarInfo.NeedsBuild -or -not $jarInfo.JarPath) {
-            $mvnw = Join-Path $resolvedWenshu 'backend\mvnw.cmd'
+            $mvnw = if ($MavenCmd) { $ctx.MavenCmd } else { Join-Path $resolvedWenshu 'backend\mvnw.cmd' }
             $buildOut = Join-Path $logDir 'wenshu-backend-build.out.log'
             $buildErr = Join-Path $logDir 'wenshu-backend-build.err.log'
-            Write-JointStep "正在构建文枢后端（mvnw.cmd -B -ntp -DskipTests package，日志：$buildOut）..."
+            Write-JointStep "正在构建文枢后端（$mvnw -B -ntp -DskipTests package，日志：$buildOut）..."
             $buildPath = if ($ctx.JavaDir) { $ctx.JavaDir + ';' + [Environment]::GetEnvironmentVariable('PATH') } else { [Environment]::GetEnvironmentVariable('PATH') }
             $buildEnv = @{ PATH = $buildPath }
             if ($ctx.JavaHome) { $buildEnv['JAVA_HOME'] = $ctx.JavaHome }
