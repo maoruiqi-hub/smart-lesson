@@ -27,9 +27,18 @@
         <!-- 视频播放区 -->
         <div v-if="lesson.resourceType === 'video' && lesson.resourceUrl" style="margin-top:20px">
           <h4>视频播放</h4>
+          <p v-if="segment.hasSegment" class="video-segment-hint" data-testid="lesson-segment-hint">
+            已定位到片段 {{ formatSegmentClock(segment.start ?? 0) }} –
+            {{ segment.end !== null ? formatSegmentClock(segment.end) : '结尾' }}，播放到片段末尾会自动暂停。
+          </p>
           <video ref="videoRef" :src="'/practical-training/' + lesson.resourceUrl" controls
             style="width:100%;max-width:800px;border-radius:8px"
+            @loadedmetadata="onVideoLoadedMetadata"
+            @timeupdate="onVideoTimeUpdate"
             @play="onVideoPlay" @pause="onVideoPause" @seeked="onVideoSeek" @ended="onVideoEnd" />
+          <div v-if="segment.hasSegment" class="video-segment-actions">
+            <el-button size="small" type="warning" plain @click="replaySegment">重播片段</el-button>
+          </div>
         </div>
 
         <!-- 文档类型：记录浏览 -->
@@ -55,10 +64,11 @@ import StudyPlayer from '../student/study/StudyPlayer.vue'
 import {getCurrentUser as studyUser} from '../utils/authContext'
 const isLearner=studyUser().role==='student'
 
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getLessonDetail, reportBehaviorLog } from '../api'
 import { getCurrentUser, getStudentId, getTeacherId } from '../utils/authContext'
+import { resolveSegment, formatSegmentClock } from '../utils/videoSegment'
 
 const route = useRoute()
 const lesson = ref(null)
@@ -67,6 +77,42 @@ const videoRef = ref(null)
 const videoStartTime = ref(null)
 const progressTimer = ref(null)
 const logged = ref(false)
+
+const segment = computed(() => resolveSegment(route.query.startSec, route.query.endSec))
+const boundedEnd = video => {
+  const end = segment.value.end
+  if (end === null) return null
+  const duration = Number(video?.duration)
+  return Number.isFinite(duration) && duration > 0 ? Math.min(end, duration) : end
+}
+const applySegmentPosition = () => {
+  const video = videoRef.value
+  if (!video || segment.value.start === null) return
+  const duration = Number(video.duration)
+  const start = Number.isFinite(duration) && duration > 0 ? Math.min(segment.value.start, duration) : segment.value.start
+  try { video.currentTime = start } catch { /* 视频尚未就绪时忽略 */ }
+}
+const onVideoLoadedMetadata = () => {
+  applySegmentPosition()
+}
+const onVideoTimeUpdate = () => {
+  const video = videoRef.value
+  if (!video) return
+  const end = boundedEnd(video)
+  if (end !== null && video.currentTime >= end - 0.05 && !video.paused) {
+    video.pause()
+  }
+}
+const replaySegment = () => {
+  const video = videoRef.value
+  if (!video) return
+  applySegmentPosition()
+  const playing = video.play?.()
+  if (playing && typeof playing.catch === 'function') playing.catch(() => {})
+}
+watch(() => [route.query.startSec, route.query.endSec], () => {
+  applySegmentPosition()
+})
 
 const user = getCurrentUser()
 const isDocType = computed(() => ['ppt', 'doc', 'pdf'].includes(lesson.value?.resourceType))
@@ -100,6 +146,15 @@ const logInitialView = () => {
 
 // 视频事件
 const onVideoPlay = () => {
+  const video = videoRef.value
+  const end = boundedEnd(video)
+  if (video && segment.value.hasSegment) {
+    if (end !== null && video.currentTime >= end - 0.05) {
+      applySegmentPosition()
+    } else if (segment.value.start !== null && video.currentTime < segment.value.start - 0.05) {
+      applySegmentPosition()
+    }
+  }
   videoStartTime.value = Date.now()
   logAction('video_play')
   // 每30秒上报一次播放进度
@@ -157,4 +212,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .detail-card h2 { font-size:22px; }
+.video-segment-hint { margin: 8px 0 10px; padding: 8px 12px; border-left: 3px solid #e0a84f; border-radius: 0 6px 6px 0; background: rgba(232, 184, 91, .12); color: #6b4a1f; font-size: 13px; line-height: 1.6; }
+.video-segment-actions { margin-top: 10px; }
 </style>
