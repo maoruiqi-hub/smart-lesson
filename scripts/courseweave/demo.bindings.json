@@ -1,0 +1,7 @@
+{
+  "bindings": [
+    {"userId":700001,"classId":700,"courseId":700,"studentNo":"7701","courseCode":"1"},
+    {"userId":42001,"classId":700,"courseId":700,"studentNo":"7702","courseCode":"1"},
+    {"userId":42001,"classId":701,"courseId":700,"studentNo":"7702","courseCode":"1"}
+  ]
+}

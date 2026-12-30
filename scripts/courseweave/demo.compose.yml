@@ -1,0 +1,21 @@
+name: smart-lesson-single-demo
+services:
+  mysql:
+    image: mysql:8.4
+    ports:
+      - "127.0.0.1:13307:3306"
+    environment:
+      MYSQL_DATABASE: smart_lesson_demo
+      MYSQL_USER: lesson_app
+      MYSQL_PASSWORD: ${SMART_COURSE_DB_PASSWORD:?missing demo DB password}
+      MYSQL_ROOT_PASSWORD: ${LESSON_DEMO_ROOT:?missing demo root password}
+      TZ: Asia/Shanghai
+    volumes:
+      - data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=tcp -h 127.0.0.1 -u $$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1' >/dev/null"]
+      interval: 3s
+      timeout: 5s
+      retries: 35
+volumes:
+  data:
