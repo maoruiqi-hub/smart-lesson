@@ -1232,6 +1232,7 @@ function Invoke-JointStart {
         [string]$JavaCmd,
         [int]$TimeoutSeconds = 600,
         [switch]$NoBrowser,
+        [switch]$DemoEntry,
         [switch]$DryRun
     )
     $ErrorActionPreference = 'Stop'
@@ -1383,8 +1384,14 @@ function Invoke-JointStart {
         Write-Host '  营地后端 API            : http://127.0.0.1:8081/practical-training'
         Write-Host "  状态文件                : $(Get-StateFilePath $stateDirResolved)"
         Write-Host "  日志目录                : $logDir"
-        Write-Host "  停止命令                : pwsh -NoProfile -File `"$(Join-Path $PSScriptRoot 'Stop-Joint.ps1')`""
-        Write-Host '  自检命令                : pwsh -NoProfile -File "' + (Join-Path $PSScriptRoot 'Test-Joint.ps1') + '" -BindingsFile "' + $resolvedBindings + '" -Live'
+        if ($DemoEntry) {
+            $entry = Join-Path $PSScriptRoot 'Demo.ps1'
+            Write-Host ('  停止命令                : pwsh -NoProfile -File "{0}" Stop' -f $entry)
+            Write-Host ('  自检命令                : pwsh -NoProfile -File "{0}" Check -MavenCmd "{1}"' -f $entry, $ctx.MavenCmd)
+        } else {
+            Write-Host ('  停止命令                : pwsh -NoProfile -File "{0}" -StateDir "{1}"' -f (Join-Path $PSScriptRoot 'Stop-Joint.ps1'), $stateDirResolved)
+            Write-Host ('  自检命令                : pwsh -NoProfile -File "{0}" -BindingsFile "{1}" -StateDir "{2}" -WenshuRoot "{3}" -Live' -f (Join-Path $PSScriptRoot 'Test-Joint.ps1'), $resolvedBindings, $stateDirResolved, $resolvedWenshu)
+        }
         Write-Host ''
         return 0
     } catch {

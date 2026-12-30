@@ -106,5 +106,4 @@ try {
 }
 Write-Host '学生 demo01，教师 demoTeacher。另开终端执行 pwsh -File scripts/courseweave/Demo.ps1 Password 复制密码。'
 if ($Action -eq 'Prepare') { return }
-& "$PSScriptRoot/Start-Joint.ps1" @options -NoBrowser:$NoBrowser
-exit $LASTEXITCODE
+exit (Invoke-JointStart @options -DemoEntry -NoBrowser:$NoBrowser)
