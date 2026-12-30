@@ -1,0 +1,27 @@
+# Copy this file to backend/config/application.properties and fill in your SMTP account.
+# Do not commit backend/config/application.properties; it contains your SMTP authorization code.
+
+smart-course.mail.enabled=true
+smart-course.mail.from=your-email@example.com
+
+spring.mail.host=smtp.example.com
+spring.mail.port=587
+spring.mail.username=your-email@example.com
+spring.mail.password=your-smtp-authorization-code
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+
+# Optional verification-code tuning.
+smart-course.verification-code.expires-minutes=10
+smart-course.verification-code.resend-seconds=60
+smart-course.public-base-url=http://host.docker.internal:8080
+
+# Optional Dify chat-app integration for the student AI assistant.
+dify.api-key=
+dify.base-url=http://localhost/v1
+dify.knowledge-graph-workflow-key=
+dify.course-catalog-workflow-key=
+dify.paper-generate-workflow-key=
+dify.learning-recommendation-workflow-key=
+dify.exam-grading-workflow-key=
+dify.homework-grading-workflow-key=

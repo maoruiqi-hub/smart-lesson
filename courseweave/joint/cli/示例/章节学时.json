@@ -1,0 +1,8 @@
+[
+  {"chapter": "表格读取与检查", "hours": 8, "minimum": 6},
+  {"chapter": "数据清理与缺测", "hours": 8, "minimum": 6},
+  {"chapter": "分组与统计", "hours": 8, "minimum": 6},
+  {"chapter": "多表数据合并", "hours": 10, "minimum": 8},
+  {"chapter": "结果可视化", "hours": 6, "minimum": 2},
+  {"chapter": "综合实验与独立复测", "hours": 8, "minimum": 8}
+]

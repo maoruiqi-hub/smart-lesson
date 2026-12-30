@@ -1,0 +1,15 @@
+{
+  "title": "连接单门课程",
+  "title_en": "Connect one course",
+  "description": "在文枢教师头像菜单的 API 密钥页创建密钥，默认只读。仅限可信客户端。可随时在原页面停用或撤销。",
+  "fields": [
+    {
+      "key": "WENSHU_TOKEN",
+      "label": "文枢 API 密钥",
+      "label_en": "Course authorization code",
+      "type": "password",
+      "required": true,
+      "description": "不要填网站密码或付费模型密钥。"
+    }
+  ]
+}

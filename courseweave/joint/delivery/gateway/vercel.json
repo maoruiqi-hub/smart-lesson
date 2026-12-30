@@ -1,0 +1,9 @@
+{
+  "framework": null,
+  "regions": ["hkg1"],
+  "functions": {"api/index.js":{"maxDuration": 180}},
+  "rewrites": [
+    {"source":"/v1/responses","destination":"/api"},
+    {"source":"/v1/models/deepseek-flash","destination":"/api"}
+  ]
+}

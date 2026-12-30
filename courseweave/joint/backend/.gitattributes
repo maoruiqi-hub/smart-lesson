@@ -1,0 +1,4 @@
+/mvnw text eol=lf
+*.cmd text eol=crlf
+# A trailing tab represents an empty final column in the course data.
+/src/main/resources/knowledge/python-course.tsv whitespace=-blank-at-eol

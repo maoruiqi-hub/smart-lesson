@@ -1,0 +1,7 @@
+.wrangler/
+.dev.vars*
+course-access.json
+supabase/demo.json
+
+# Version the gateway schema, never a database export.
+!supabase/ledger.sql

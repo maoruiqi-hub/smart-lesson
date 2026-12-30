@@ -1,0 +1,375 @@
+@import './components/shared/editor.css';
+
+:root {
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: oklch(0.23 0.025 248);
+  background: oklch(1 0 0);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100svh;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+#app {
+  min-height: 100svh;
+}
+/* 全局操作确认弹窗 */
+.smart-confirm-dialog.el-message-box {
+  width: min(440px, calc(100vw - 32px));
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(15, 35, 64, 0.2);
+}
+
+.smart-confirm-dialog .el-message-box__header {
+  padding: 22px 24px 12px;
+}
+
+.smart-confirm-dialog .el-message-box__title {
+  color: #14213d;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.smart-confirm-dialog .el-message-box__headerbtn {
+  top: 18px;
+  right: 18px;
+}
+
+.smart-confirm-dialog .el-message-box__content {
+  padding: 10px 24px 22px;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.smart-confirm-dialog .el-message-box__status {
+  color: #f59e0b;
+  font-size: 24px;
+}
+
+.smart-confirm-dialog.is-primary .el-message-box__status {
+  color: #077466;
+}
+
+.smart-confirm-dialog .el-message-box__btns {
+  gap: 10px;
+  padding: 16px 24px 20px;
+  border-top: 1px solid #edf1f7;
+  background: #fbfcfe;
+}
+
+.smart-confirm-dialog .el-message-box__btns .el-button {
+  min-width: 88px;
+  height: 38px;
+  margin: 0;
+  border-radius: 7px;
+  font-weight: 700;
+}
+
+.smart-confirm-dialog .smart-confirm-danger {
+  border-color: #ef5b67;
+  background: #ef5b67;
+}
+
+.smart-confirm-dialog .smart-confirm-danger:hover,
+.smart-confirm-dialog .smart-confirm-danger:focus {
+  border-color: #dc4654;
+  background: #dc4654;
+}
+
+.smart-confirm-dialog .smart-confirm-primary {
+  border-color: #077466;
+  background: #077466;
+}
+
+.smart-confirm-dialog .smart-confirm-primary:hover,
+.smart-confirm-dialog .smart-confirm-primary:focus {
+  border-color: #08665e;
+  background: #08665e;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #a9bfbd transparent;
+}
+.el-table .el-scrollbar__bar.is-horizontal { height: 8px; }
+.el-table.is-scrolling-middle .el-scrollbar__bar.is-horizontal,
+.el-table.is-scrolling-left .el-scrollbar__bar.is-horizontal,
+.el-table.is-scrolling-right .el-scrollbar__bar.is-horizontal { opacity: 1; }
+.sc-page .el-pagination { flex-wrap: wrap; row-gap: 8px; }
+.sc-page .el-table .cell { line-height: 1.55; }
+.sc-tools .el-input, .sc-tools .el-select { max-width: 100%; }
+@media (max-height: 800px) {
+  .sc-page { gap: 14px; }
+  .sc-page .sc-panel { padding-block: 14px; }
+  .sc-page .sc-head { row-gap: 8px; }
+  .sc-page .sc-panel .sc-head { margin-bottom: 12px; }
+}
+
+/* Shared teaching and learning controls */
+:root, body {
+  --el-color-primary:#077466;
+  --el-color-primary-dark-2:#08665e;
+  --el-color-primary-light-3:#359e91;
+  --el-color-primary-light-5:#64b4a8;
+  --el-color-primary-light-7:#a6d5cc;
+  --el-color-primary-light-8:#c5e7df;
+  --el-color-primary-light-9:#eaf7f4;
+  --el-border-radius-base:6px;
+  --el-text-color-regular:#34474f;
+  --el-text-color-secondary:#586b73;
+  --el-text-color-placeholder:#66767c;
+  --el-font-size-base:14px;
+  --el-box-shadow-light:0 4px 15px rgb(26 64 69 / 8%);
+  font-variant-numeric:tabular-nums;
+}
+:focus-visible {outline:2px solid #077466;outline-offset:3px}
+/* Element Plus owns the focus indicator on the entire field, including its arrow. */
+:is(.el-select__wrapper,.el-input__wrapper,.el-range-editor,.el-cascader,.el-tree-select)
+  :is(input,[role="combobox"],.el-select__input-wrapper):focus-visible,
+.el-select__wrapper:focus-visible { outline:none !important; box-shadow:none }
+:is(.el-select__wrapper,.el-input__wrapper,.el-range-editor):focus-within {
+  border-radius:var(--el-border-radius-base,7px);
+  box-shadow:0 0 0 1px var(--el-color-primary) inset;
+}
+.el-select__wrapper:focus-visible {box-shadow:0 0 0 1px var(--el-color-primary) inset}
+::selection{background:#bce7df;color:#103a36}
+.sc-page {display:grid; gap:18px; min-width:0; color:#20363e; align-content:start}
+.sc-page>*{min-width:0}
+.sc-head, .sc-tools {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sc-head{justify-content:space-between}
+.sc-head h1,.sc-head h2{margin:0;font-size:22px;font-weight:600}
+.sc-head h2{font-size:17px}
+.sc-tools .el-button+.el-button{margin-left:0}
+.sc-panel{background:white;border:1px solid #e0e8e9;border-radius:10px;padding:22px;min-width:0}
+.sc-panel .sc-head{margin-bottom:16px}
+.sc-secondary{display:block;color:#62767f;font-size:12px}
+.sc-page .el-table,:where(.teacher-admin-layout) .app-main .el-table {--el-table-header-bg-color:#f3f7f7;--el-table-header-text-color:#435b61;--el-table-border-color:#e8eeee;--el-table-row-hover-bg-color:#f3faf8}
+.sc-page .el-pagination{margin-top:18px;justify-content:flex-end}
+.el-dialog{max-width:calc(100vw - 48px);max-height:calc(100dvh - 64px);display:flex;flex-direction:column;--el-dialog-border-radius:10px}
+.el-dialog__body{overflow:auto;min-height:0}
+.el-dialog__footer,.el-dialog__header{flex-shrink:0}
+/* Size the modal against the viewport, even when its content changes after opening. */
+.el-overlay-dialog{display:flex;align-items:center;justify-content:center}
+.el-overlay-dialog .el-dialog{margin:auto}
+.el-overlay-dialog .el-dialog.is-fullscreen{max-height:100%;max-width:100%}
+.el-overlay.is-message-box .el-message-box{max-height:calc(100dvh - 24px);overflow:auto}
+.el-button,.el-table .el-button{white-space:nowrap}
+@media (max-width:1400px){.sc-panel{padding:17px}.sc-head h1{font-size:20px}}
+
+
+/* The workspace supplies the height. Only the rows should scroll on a list page.
+   Keep a usable row area even when a very short window forces the page to scroll. */
+.sc-page.list-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 14px;
+}
+.list-page > * { flex-shrink: 0; }
+.list-stack {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+.list-stack > .el-table.list-table {
+  flex: 1 0 164px;
+  min-height: 0;
+  contain: size;
+}
+.list-page .list-table .el-scrollbar__wrap { overscroll-behavior: contain; }
+.list-page .list-stack > .el-pagination { margin-top: 12px; }
+.list-page .list-stack > .sc-head { margin-bottom: 12px; }
+/* 学生概览与工具栏下，教师保留批量操作、分页和内部滚动表格。 */
+.sc-page.list-page:has(> .list-overview) { gap: 20px }
+.list-page .list-records {
+  padding: 0; overflow: hidden; border-color: #edf0f5; border-radius: 16px;
+  box-shadow: 0 4px 18px rgb(25 40 74 / 4%);
+}
+.list-records .record-filters,
+.list-records .table-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 12px 18px; border-bottom: 1px solid #edf0f5;
+}
+.list-records .record-filters { border: 0; padding-bottom: 0 }
+.record-filters > :not(.filter-actions) { min-width: 0; flex: 1 1 170px }
+.record-filters .filter-actions { display: flex; gap: 10px; margin-left: auto }
+.list-records :is(.filter-actions, .table-toolbar) .el-button,
+.list-toolbar .el-button { margin: 0; border-radius: 8px; font-weight: 500; height: 36px }
+.list-toolbar .el-select__wrapper { min-height: 40px; border-radius: 10px }
+.list-records .list-table { --el-table-header-text-color: #40565f; --el-table-text-color: #34474f }
+.list-records .list-table .cell { line-height: 23px }
+.list-records .list-table th.el-table__cell { height: 40px; font-weight: 600 }
+.list-records > .empty-state { border: 0; min-height: 164px; border-radius: 0 }
+.list-records > .el-pagination { padding: 0 18px 12px }
+.list-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 18px;
+  font-size: 14px;
+  border-top: 1px solid #edf1f7;
+}
+.list-footer .el-pagination { margin: 0; }
+@media (max-width: 1180px), (max-height: 780px) {
+  .sc-page.list-page { gap: 10px; }
+  .list-page > .sc-panel.list-stack:not(.list-records) { padding-block: 12px; }
+  .list-records .record-filters { padding: 9px 14px 0 }
+  .list-records .table-toolbar, .list-footer { padding: 9px 14px; }
+  .list-page .list-stack > .el-pagination { margin-top: 8px; }
+}
+
+@media (max-height: 600px) and (min-width:761px) {
+  .teacher-admin-layout .sc-page.list-page:has(> .list-overview) { gap: 6px }
+  .list-records .table-toolbar, .list-records .list-footer { padding-block: 4px }
+  .list-records .table-toolbar .el-button { height: 30px; padding-inline:10px }
+  .teacher-admin-layout .list-records > .empty-state { min-height: 124px }
+  .list-records .list-table th.el-table__cell { height: 34px; padding-block:4px }
+  .teacher-admin-layout .list-records > .list-table { flex-basis: 134px }
+}
+@media (max-height: 600px), (max-width: 760px) {
+  .sc-page.list-page:has(> .list-overview) { gap: 12px }
+  .list-records .record-filters { gap: 8px }
+  .record-filters > :not(.filter-actions) { flex-basis: 128px }
+  .list-records .table-toolbar { gap: 8px }
+}
+
+/* Student and teacher workspaces share the same restrained document surfaces. */
+.el-dialog:not(.is-fullscreen){--el-dialog-border-radius:12px;--el-dialog-padding-primary:22px}
+.el-dialog .el-dialog__title{font-weight:650;color:#1c3b3f}
+.el-dialog .el-dialog__header{padding-bottom:18px}
+.el-dialog .el-dialog__footer{padding-top:18px}
+@media(max-width:760px){
+ .el-dialog:not(.is-fullscreen){max-width:calc(100vw - 24px);--el-dialog-padding-primary:16px}
+ .el-dialog .el-dialog__footer{display:flex;justify-content:end;flex-wrap:wrap;gap:8px}
+ .el-dialog__footer>.el-button+.el-button{margin-left:0}
+ :where(.teacher-admin-layout) .app-main .el-table .el-table-fixed-column--right,
+ :where(.teacher-admin-layout) .app-main .el-table .el-table-fixed-column--left{position:static!important}
+ :where(.teacher-admin-layout) .app-main .el-table .el-table-fixed-column--right::before,
+ :where(.teacher-admin-layout) .app-main .el-table .el-table-fixed-column--left::before{display:none}
+ :where(.teacher-admin-layout) .app-main .el-table .el-scrollbar__bar.is-horizontal{height:6px;opacity:.85}
+ :where(.teacher-admin-layout) .app-main .el-pagination{flex-wrap:wrap;gap:6px}
+ :where(.teacher-admin-layout) .app-main .sc-panel:not(.list-records){padding-inline:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .teacher-admin-layout *, .wenshu-layout *, .el-overlay *{scroll-behavior:auto!important;transition-duration:0s!important}
+}
+
+/* Keep actions accessible while long forms and previews scroll. */
+.el-overlay-dialog .el-dialog:not(.is-fullscreen){margin:auto;max-height:calc(100dvh - clamp(24px,8vh,64px))}
+.el-dialog .el-dialog__body,.el-drawer .el-drawer__body{overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bdcfcc transparent}
+.el-drawer.review-drawer { color:#20363e; font-size:14px }
+.review-drawer .el-drawer__header {
+  margin-bottom:0; padding:18px 22px; border-bottom:1px solid #edf0f5;
+}
+.review-drawer .el-drawer__title { color:#1c3b3f; font-size:18px; font-weight:650 }
+.review-drawer .el-drawer__body { padding:20px 22px }
+@media(max-width:520px){
+  .review-drawer .el-drawer__header,.review-drawer .el-drawer__body { padding:16px }
+}
+.el-overlay .el-dialog__headerbtn:focus-visible,.el-overlay button:focus-visible{outline:2px solid var(--el-color-primary);outline-offset:-2px}
+.el-overlay-dialog .el-dialog__title,.el-drawer__title{line-height:1.45;overflow-wrap:anywhere}
+.el-overlay .el-message-box{max-width:min(440px, calc(100vw - 28px));border-radius:12px}
+.el-overlay .el-message-box__btns{flex-wrap:wrap;row-gap:8px}
+.el-overlay .el-message-box__message{overflow-wrap:anywhere}
+.el-dialog .el-form-item__content,.el-dialog .el-form-item{min-width:0}
+.el-dialog .el-form-item__error{position:static;line-height:1.5;width:100%}
+@media(max-width:760px){
+ .el-overlay-dialog .el-dialog:not(.is-fullscreen){max-height:calc(100dvh - 24px)}
+ .el-dialog .el-pagination,.el-drawer .el-pagination{flex-wrap:wrap;justify-content:center;row-gap:6px}
+ .el-dialog .el-table .el-table-fixed-column--right,.el-dialog .el-table .el-table-fixed-column--left{position:static!important}
+ .el-dialog .el-button+.el-button{margin-left:0}
+ .el-drawer .el-drawer__header{margin-bottom:14px}
+ .el-dialog .el-form .el-date-editor.el-input{max-width:100%}
+}
+
+/* Center compact dialogs without stretching their contents to the viewport. */
+.el-overlay-dialog .el-dialog.is-align-center:not(.is-fullscreen){align-self:center;margin-block:auto}
+
+/* 计数和时长使用完整高度的左右按钮。成绩表格的直接输入不占用按钮空间。 */
+.el-input-number:not(.is-without-controls) {
+  --step-size: 29px;
+  max-width: 100%;
+}
+.el-input-number:not(.is-without-controls) .el-input__wrapper {
+  padding-inline: calc(var(--step-size) + 5px);
+}
+.el-input-number .el-input__inner { font-variant-numeric: tabular-nums }
+.el-input-number :is(.el-input-number__decrease, .el-input-number__increase) {
+  inset-block: 3px;
+  width: var(--step-size);
+  height: auto;
+  border: 0;
+  border-radius: 6px;
+  background: #f0f6f5;
+  color: #176a60;
+  font-size: 15px;
+}
+.el-input-number .el-input-number__decrease { left: 3px }
+.el-input-number .el-input-number__increase { right: 3px }
+.el-input-number:not(.is-disabled) :is(.el-input-number__decrease,.el-input-number__increase):not(.is-disabled):hover {
+  background: #d6eee8;
+  color: #005d50;
+}
+.el-input-number :is(.el-input-number__decrease,.el-input-number__increase).is-disabled {
+  background: #f7f8fa;
+  color: #abb5c0;
+}
+
+/* 所有列表沿用同一套页码、每页条数和跳页样式。 */
+.el-pagination {
+  --el-pagination-font-size:13px;
+  --el-pagination-button-width:30px;
+  --el-pagination-button-height:30px;
+  --el-pagination-border-radius:9px;
+  --el-pagination-text-color:#526575;
+  --el-pagination-hover-color:var(--el-color-primary);
+  min-width:0; max-width:100%; flex-wrap:wrap; gap:6px 10px; font-variant-numeric:tabular-nums;
+}
+.el-pagination > :is(.el-pagination__sizes,.el-pagination__total,.el-pagination__jump) { margin:0; font-size:13px; color:#617383 }
+.el-pagination .el-pagination__sizes .el-select { width:110px }
+.el-pagination .el-pagination__sizes .el-select__wrapper,
+.el-pagination .el-pagination__jump .el-input__wrapper { min-height:30px; border-radius:9px; font-size:13px; background:#f5f7fa; box-shadow:none }
+.el-pagination .el-pagination__jump .el-input { width:46px }
+.el-pagination .el-pager { gap:3px }
+.el-pagination .el-pager li,.el-pagination :is(.btn-prev,.btn-next) {
+  border-radius:9px; font-weight:500; background:transparent; margin:0; transition:background-color .15s,color .15s;
+}
+.el-pagination .el-pager li:hover,.el-pagination :is(.btn-prev,.btn-next):enabled:hover { background:#f1f5f7; color:#07675e }
+.el-pagination .el-pager li.is-active { color:#00685c; font-weight:650; background:#dcf2ec }
+.el-pagination :is(.el-input__wrapper,.el-select__wrapper):focus-within { box-shadow:0 0 0 1px var(--el-color-primary) }
+.list-footer .total-text { color:#637385; font-size:13px; font-variant-numeric:tabular-nums }
+.el-table .table-actions { display:flex; white-space:nowrap; align-items:center; justify-content:center; gap:10px }
+.el-table .table-actions .el-button { margin:0; padding:3px 0; font-size:13px; min-height:26px }
+@media(max-width:760px){
+  .el-pagination { justify-content:center; row-gap:5px }
+  .el-pagination .el-pager { gap:1px }
+  .el-pagination .el-pager li,.el-pagination :is(.btn-prev,.btn-next) { min-width:26px }
+  .list-footer { justify-content:center; gap:4px 10px }
+}

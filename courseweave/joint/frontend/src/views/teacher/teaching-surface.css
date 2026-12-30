@@ -1,0 +1,34 @@
+/* 教师页内的卡片和操作区。标题和分段控件由两端共用。 */
+.teaching-surface {
+  --ink:#1d2129;
+  --muted:#637083;
+  --rule:#edf0f5;
+  --paper-edge:#e1ebe9;
+  --action:var(--el-color-primary);
+  --page-gap:20px;
+  --gutter:24px;
+  color:var(--ink);
+  gap:var(--page-gap);
+  min-width:0;
+}
+.surface-card {
+  min-width:0; background:white; border:1px solid var(--paper-edge); border-radius:10px;
+}
+.page-band :deep(.el-button), .row-tools :deep(.el-button) {
+  margin:0; height:36px; padding-inline:16px; border-radius:8px; font-weight:500;
+}
+/* 标题内操作与单行标题等高。工作台在手机上独占一行，保留触控高度。 */
+.page-band :deep(.el-button) { height:30px }
+@media (max-width:600px) {
+  .page-band .sc-tools :deep(.el-button) { height:36px }
+}
+.page-band :deep(.el-button.is-text) { padding-inline:6px }
+@media (max-width:860px) {
+  .teaching-surface { --gutter:16px; --page-gap:16px }
+}
+@media (max-width:760px) {
+  .page-band :deep(.el-button),.row-tools :deep(.el-button) { font-size:13px; padding-inline:10px }
+}
+@media (max-width:520px) {
+  .teaching-surface { --gutter:12px; --page-gap:12px }
+}

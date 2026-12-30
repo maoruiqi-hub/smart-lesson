@@ -1,0 +1,21 @@
+{
+  "source": "wenshu-teaching-local",
+  "name": "文枢教学助理",
+  "name_zh": "文枢教学助理",
+  "name_en": "Wenshu Teaching",
+  "description": "按班核对教学日程和资料版本，保留教师对内容与发布的决定权。",
+  "description_zh": "核对课次和讲义版号，用本机预选题源按班组卷，交教师一次确认。",
+  "description_en": "Check lessons and editions, then preview quizzes for teacher confirmation.",
+  "type": "mcp",
+  "auth_mode": "token",
+  "minWorkbuddyVersion": "4.23.0",
+  "version": "1.1.0",
+  "examples_zh": [
+    "帮我看看下周两个班要上哪几节课，各用哪版讲义。",
+    "给 01、02 班分别准备 3 道题，共 10 分，20 分钟。先给我两份预览。"
+  ],
+  "examples_en": [
+    "Check next week's lessons and handout editions for each class.",
+    "Suggest a retest for the first class using the confirmed course graph."
+  ]
+}

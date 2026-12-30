@@ -1,0 +1,62 @@
+spring.application.name=backend
+
+spring.datasource.url=${SMART_COURSE_DB_URL:jdbc:mysql://localhost:3307/smart_course?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+spring.datasource.username=${SMART_COURSE_DB_USERNAME:root}
+spring.datasource.password=${SMART_COURSE_DB_PASSWORD:}
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+
+spring.jpa.hibernate.ddl-auto=${SMART_COURSE_DDL:validate}
+spring.jpa.open-in-view=false
+spring.jpa.properties.hibernate.format_sql=true
+spring.jpa.properties.hibernate.jdbc.time_zone=Asia/Shanghai
+spring.mail.host=${SMART_COURSE_MAIL_HOST:smtp.qq.com}
+spring.mail.port=${SMART_COURSE_MAIL_PORT:587}
+spring.mail.username=${SMART_COURSE_MAIL_USERNAME:}
+spring.mail.password=${SMART_COURSE_MAIL_PASSWORD:}
+spring.mail.properties.mail.smtp.auth=${SMART_COURSE_MAIL_SMTP_AUTH:true}
+spring.mail.properties.mail.smtp.starttls.enable=${SMART_COURSE_MAIL_STARTTLS:true}
+
+smart-course.mail.enabled=${SMART_COURSE_MAIL_ENABLED:false}
+smart-course.mail.from=${SMART_COURSE_MAIL_FROM:}
+smart-course.verification-code.expires-minutes=${SMART_COURSE_VERIFICATION_CODE_EXPIRES_MINUTES:10}
+smart-course.verification-code.resend-seconds=${SMART_COURSE_VERIFICATION_CODE_RESEND_SECONDS:60}
+smart-course.public-base-url=${SMART_COURSE_PUBLIC_BASE_URL:http://host.docker.internal:8080}
+
+spring.servlet.multipart.max-file-size=500MB
+spring.servlet.multipart.max-request-size=500MB
+
+# KingbaseES datasource
+spring.datasource.kingbase.url=${SMART_COURSE_KINGBASE_URL:jdbc:postgresql://localhost:15432/smart_course}
+spring.datasource.kingbase.username=system
+spring.datasource.kingbase.password=${SMART_COURSE_KINGBASE_PASSWORD:}
+spring.datasource.kingbase.driver-class-name=org.postgresql.Driver
+
+# AI Chat (SiliconFlow)
+ai.api-key=${SILICONFLOW_API_KEY:}
+ai.model=Pro/moonshotai/Kimi-K2.6
+ai.base-url=https://api.siliconflow.cn/v1
+
+# Dify Chat App
+dify.api-key=${SMART_COURSE_DIFY_APP_KEY:}
+dify.chat-workflow-key=${SMART_COURSE_DIFY_CHAT_WORKFLOW_KEY:}
+dify.base-url=${SMART_COURSE_DIFY_BASE_URL:http://localhost/v1}
+dify.knowledge-graph-workflow-key=${SMART_COURSE_DIFY_KNOWLEDGE_GRAPH_WORKFLOW_KEY:}
+dify.course-catalog-workflow-key=${SMART_COURSE_DIFY_COURSE_CATALOG_WORKFLOW_KEY:}
+dify.paper-generate-workflow-key=${SMART_COURSE_DIFY_PAPER_GENERATE_WORKFLOW_KEY:}
+dify.learning-recommendation-workflow-key=${SMART_COURSE_DIFY_LEARNING_RECOMMENDATION_WORKFLOW_KEY:}
+dify.exam-grading-workflow-key=${SMART_COURSE_DIFY_EXAM_GRADING_WORKFLOW_KEY:}
+dify.homework-grading-workflow-key=${SMART_COURSE_DIFY_HOMEWORK_GRADING_WORKFLOW_KEY:}
+
+# TASK-01. Comma-separated IDs of teachers allowed to edit the shared course.
+smart-course.catalog-editors=${SMART_COURSE_CATALOG_EDITORS:}
+smart-course.seed-foundation=${SMART_COURSE_SEED_FOUNDATION:false}
+smart-course.kingbase.ddl=${SMART_COURSE_KINGBASE_DDL:validate}
+
+# Offline by default. Set AI_PROVIDER explicitly to enable a configured provider.
+ai.provider=${AI_PROVIDER:DISABLED}
+ai.enabled=${AI_ENABLED:true}
+ai.gemini.api-key=${GEMINI_API_KEY:}
+ai.gemini.model=${GEMINI_MODEL:gemini-3.1-flash-lite}
+ai.per-user-minute=3
+ai.daily-limit=40
+file.upload-dir=${FILE_UPLOAD_DIR:uploads}

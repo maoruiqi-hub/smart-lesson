@@ -1,0 +1,16 @@
+{
+  "src": [
+    "pages/LoginPage",
+    "pages/ForgotPasswordPage",
+    "pages/RegisterPage",
+    "pages/MainTabPage",
+    "pages/Index",
+    "pages/CourseDetail",
+    "pages/VideoPlayerView",
+    "pages/TaskDetailPage",
+    "pages/ResourcesPage",
+    "pages/ReportPage",
+    "pages/QaPage",
+    "pages/SettingsPage"
+  ]
+}

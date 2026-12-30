@@ -1,0 +1,14 @@
+{
+  "schema": "wenshu.context.v1",
+  "courseId": 1,
+  "courseName": "Python 数据分析 · 离线示例",
+  "graphVersion": 2,
+  "canDraft": false,
+  "classes": [{"id": 1, "name": "软件工程 01 班"}, {"id": 2, "name": "软件工程 02 班"}],
+  "nodes": [
+    {"id": 2, "name": "数据框行含义与连接键"},
+    {"id": 4, "name": "左连接保留未匹配左表记录"},
+    {"id": 5, "name": "重复连接键的匹配结果"},
+    {"id": 6, "name": "按货号分组计数并合并"}
+  ]
+}

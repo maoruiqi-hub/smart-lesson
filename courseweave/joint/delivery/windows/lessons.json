@@ -1,0 +1,65 @@
+[
+  {
+    "id": 313,
+    "stem": "两笔订单中，一笔匹配两次退款，另一笔没有退款。以订单为左表做左连接得到几行？请分别解释两笔订单的匹配结果。",
+    "score": 10,
+    "analysis": "第一笔订单与两次退款分别配对，得到两行。第二笔订单没有退款，仍保留一行，退款列为空。",
+    "answerJson": "\"三行。前者产生两行，后者保留一行。\"",
+    "difficulty": "MEDIUM",
+    "optionsJson": "[]",
+    "questionType": "SHORT",
+    "catalogNodeId": null,
+    "codingLanguage": null,
+    "judgeConfigJson": null,
+    "knowledgeNodeIds": [
+      133,
+      134
+    ],
+    "knowledgeNodeNames": [
+      "左连接",
+      "一对多匹配"
+    ]
+  },
+  {
+    "id": 4,
+    "stem": "列表推导式 [n for n in range(6) if n % 2 == 1] 的结果是？",
+    "score": 12.0,
+    "analysis": null,
+    "answerJson": "\"A\"",
+    "difficulty": "MEDIUM",
+    "optionsJson": "[\"A. [1, 3, 5]\", \"B. [0, 2, 4]\", \"C. [2, 4, 6]\", \"D. [0, 1, 2]\"]",
+    "questionType": "SINGLE",
+    "catalogNodeId": 802,
+    "codingLanguage": null,
+    "judgeConfigJson": null,
+    "knowledgeNodeIds": [
+      30,
+      39,
+      27
+    ],
+    "knowledgeNodeNames": [
+      "for循环",
+      "列表推导式",
+      "条件判断"
+    ]
+  },
+  {
+    "id": 308,
+    "stem": "阅读下面的代码，屏幕上最终输出什么？\n\nlabel = \"\"\nfor n in range(1, 5):\n    if n < 3:\n        label += \"<\" + str(n) + \">\"\nprint(label)",
+    "score": 10.0,
+    "analysis": "range 从 1 开始，只有 1 和 2 满足条件。",
+    "answerJson": "\"B\"",
+    "difficulty": "MEDIUM",
+    "optionsJson": "[\"<1>\", \"<1><2>\", \"<0><1><2>\", \"<1><2><3>\"]",
+    "questionType": "SINGLE",
+    "catalogNodeId": 802,
+    "codingLanguage": null,
+    "judgeConfigJson": null,
+    "knowledgeNodeIds": [
+      30
+    ],
+    "knowledgeNodeNames": [
+      "for循环"
+    ]
+  }
+]

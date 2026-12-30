@@ -1,0 +1,327 @@
+{
+  "app": {
+    "name": "文枢教学助手",
+    "description": "由课程端提供任务要求和教学材料，结果交文枢校验，供教师复核。",
+    "mode": "workflow",
+    "icon_type": "emoji",
+    "icon": "📘",
+    "icon_background": "#DBEAFE",
+    "use_icon_as_answer_icon": false
+  },
+  "kind": "app",
+  "version": "0.6.0",
+  "dependencies": [],
+  "workflow": {
+    "conversation_variables": [],
+    "environment_variables": [
+      {
+        "id": "cad726b5-9a0a-55b0-98a0-7f5938bbcc27",
+        "name": "DEEPSEEK_API_KEY",
+        "value_type": "secret",
+        "value": "",
+        "description": "由课程负责人在 Dify 工作区设置"
+      }
+    ],
+    "features": {
+      "file_upload": {
+        "enabled": false
+      },
+      "retriever_resource": {
+        "enabled": false
+      },
+      "sensitive_word_avoidance": {
+        "enabled": false
+      },
+      "speech_to_text": {
+        "enabled": false
+      },
+      "text_to_speech": {
+        "enabled": false
+      }
+    },
+    "graph": {
+      "nodes": [
+        {
+          "id": "101",
+          "type": "custom",
+          "data": {
+            "title": "教学任务",
+            "type": "start",
+            "desc": "",
+            "selected": false,
+            "variables": [
+              {
+                "type": "paragraph",
+                "label": "system_prompt",
+                "variable": "system_prompt",
+                "required": true,
+                "max_length": 30000,
+                "options": []
+              },
+              {
+                "type": "paragraph",
+                "label": "教学材料",
+                "variable": "chat_context",
+                "required": true,
+                "max_length": 40000,
+                "options": []
+              }
+            ]
+          },
+          "position": {
+            "x": 50,
+            "y": 200
+          },
+          "positionAbsolute": {
+            "x": 50,
+            "y": 200
+          },
+          "sourcePosition": "right",
+          "targetPosition": "left",
+          "width": 245,
+          "height": 100
+        },
+        {
+          "id": "102",
+          "type": "custom",
+          "data": {
+            "title": "整理输入",
+            "type": "code",
+            "desc": "",
+            "selected": false,
+            "code_language": "python3",
+            "code": "import json\ndef main(system_prompt: str, chat_context: str) -> dict:\n    body={\"model\":\"deepseek-flash\",\"store\":False,\"instructions\":system_prompt,\"input\":chat_context,\n          \"reasoning\":{\"effort\":\"none\"},\"max_output_tokens\":4096}\n    if \"JSON\" in system_prompt:\n        body[\"input\"]=\"只返回一个 JSON 对象。以下是待处理材料：\"+chat_context\n        body[\"text\"]={\"format\":{\"type\":\"json_object\"}}\n    return {\"request\":json.dumps(body,ensure_ascii=False)}",
+            "variables": [
+              {
+                "variable": "system_prompt",
+                "value_selector": [
+                  "101",
+                  "system_prompt"
+                ]
+              },
+              {
+                "variable": "chat_context",
+                "value_selector": [
+                  "101",
+                  "chat_context"
+                ]
+              }
+            ],
+            "outputs": {
+              "request": {
+                "type": "string",
+                "children": null
+              }
+            }
+          },
+          "position": {
+            "x": 355,
+            "y": 200
+          },
+          "positionAbsolute": {
+            "x": 355,
+            "y": 200
+          },
+          "sourcePosition": "right",
+          "targetPosition": "left",
+          "width": 245,
+          "height": 100
+        },
+        {
+          "id": "103",
+          "type": "custom",
+          "data": {
+            "title": "DeepSeek Flash",
+            "type": "http-request",
+            "desc": "",
+            "selected": false,
+            "method": "post",
+            "url": "https://api.deepseek.com/v1/responses",
+            "authorization": {
+              "type": "api-key",
+              "config": {
+                "type": "bearer",
+                "header": "Authorization",
+                "api_key": "{{#env.DEEPSEEK_API_KEY#}}"
+              }
+            },
+            "headers": "Content-Type:application/json",
+            "params": "",
+            "timeout": {
+              "connect": 5,
+              "read": 150,
+              "write": 10
+            },
+            "body": {
+              "type": "raw-text",
+              "data": [
+                {
+                  "key": "",
+                  "value": "{{#102.request#}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "retry_config": {
+              "retry_enabled": false,
+              "max_retries": 0,
+              "retry_interval": 100
+            },
+            "ssl_verify": true,
+            "variables": []
+          },
+          "position": {
+            "x": 660,
+            "y": 200
+          },
+          "positionAbsolute": {
+            "x": 660,
+            "y": 200
+          },
+          "sourcePosition": "right",
+          "targetPosition": "left",
+          "width": 245,
+          "height": 100
+        },
+        {
+          "id": "104",
+          "type": "custom",
+          "data": {
+            "title": "提取模型回复",
+            "type": "code",
+            "desc": "",
+            "selected": false,
+            "code_language": "python3",
+            "code": "import json\ndef main(body: str) -> dict:\n    data=json.loads(body)\n    if data.get(\"status\")!=\"completed\" or data.get(\"error\"):\n        raise ValueError(\"生成未完成\")\n    raw=\"\".join(part[\"text\"] for msg in data.get(\"output\",[]) if msg.get(\"type\")==\"message\"\n                for part in msg.get(\"content\",[]) if part.get(\"type\")==\"output_text\").strip()\n    if not raw:\n        raise ValueError(\"模型没有返回教学建议\")\n    return {\"result\":raw}",
+            "variables": [
+              {
+                "variable": "body",
+                "value_selector": [
+                  "103",
+                  "body"
+                ]
+              }
+            ],
+            "outputs": {
+              "result": {
+                "type": "string",
+                "children": null
+              }
+            }
+          },
+          "position": {
+            "x": 965,
+            "y": 200
+          },
+          "positionAbsolute": {
+            "x": 965,
+            "y": 200
+          },
+          "sourcePosition": "right",
+          "targetPosition": "left",
+          "width": 245,
+          "height": 100
+        },
+        {
+          "id": "105",
+          "type": "custom",
+          "data": {
+            "title": "返回文枢",
+            "type": "end",
+            "desc": "",
+            "selected": false,
+            "outputs": [
+              {
+                "variable": "result",
+                "value_selector": [
+                  "104",
+                  "result"
+                ],
+                "value_type": "string"
+              }
+            ]
+          },
+          "position": {
+            "x": 1270,
+            "y": 200
+          },
+          "positionAbsolute": {
+            "x": 1270,
+            "y": 200
+          },
+          "sourcePosition": "right",
+          "targetPosition": "left",
+          "width": 245,
+          "height": 100
+        }
+      ],
+      "edges": [
+        {
+          "id": "101-source-102-target",
+          "source": "101",
+          "target": "102",
+          "sourceHandle": "source",
+          "targetHandle": "target",
+          "type": "custom",
+          "data": {
+            "sourceType": "start",
+            "targetType": "code",
+            "isInIteration": false,
+            "isInLoop": false
+          },
+          "zIndex": 0
+        },
+        {
+          "id": "102-source-103-target",
+          "source": "102",
+          "target": "103",
+          "sourceHandle": "source",
+          "targetHandle": "target",
+          "type": "custom",
+          "data": {
+            "sourceType": "code",
+            "targetType": "http-request",
+            "isInIteration": false,
+            "isInLoop": false
+          },
+          "zIndex": 0
+        },
+        {
+          "id": "103-source-104-target",
+          "source": "103",
+          "target": "104",
+          "sourceHandle": "source",
+          "targetHandle": "target",
+          "type": "custom",
+          "data": {
+            "sourceType": "http-request",
+            "targetType": "code",
+            "isInIteration": false,
+            "isInLoop": false
+          },
+          "zIndex": 0
+        },
+        {
+          "id": "104-source-105-target",
+          "source": "104",
+          "target": "105",
+          "sourceHandle": "source",
+          "targetHandle": "target",
+          "type": "custom",
+          "data": {
+            "sourceType": "code",
+            "targetType": "end",
+            "isInIteration": false,
+            "isInLoop": false
+          },
+          "zIndex": 0
+        }
+      ],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 0.75
+      }
+    }
+  }
+}

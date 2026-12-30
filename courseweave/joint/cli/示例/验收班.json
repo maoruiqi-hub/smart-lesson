@@ -1,0 +1,169 @@
+{
+  "schema": "wenshu.context.v1",
+  "courseId": 1,
+  "courseName": "Python编程与数据分析基础",
+  "graphVersion": 15,
+  "canDraft": false,
+  "expiresAt": "2026-12-27T07:22:52.644500Z",
+  "classes": [
+    {
+      "id": 1,
+      "name": "软件工程 01 班"
+    },
+    {
+      "id": 2,
+      "name": "软件工程 02 班"
+    }
+  ],
+  "nodes": [
+    {
+      "id": 1,
+      "name": "多表数据合并"
+    },
+    {
+      "id": 2,
+      "name": "数据框行含义与连接键"
+    },
+    {
+      "id": 3,
+      "name": "内连接"
+    },
+    {
+      "id": 4,
+      "name": "左连接保留未匹配左表记录"
+    },
+    {
+      "id": 5,
+      "name": "重复连接键的匹配结果"
+    },
+    {
+      "id": 6,
+      "name": "按货号分组计数并合并"
+    },
+    {
+      "id": 7,
+      "name": "无明细商品计数补零"
+    },
+    {
+      "id": 8,
+      "name": "合并计数结果核对"
+    }
+  ],
+  "edges": [
+    {
+      "source": 1,
+      "target": 2,
+      "type": "CONTAINS"
+    },
+    {
+      "source": 1,
+      "target": 3,
+      "type": "CONTAINS"
+    },
+    {
+      "source": 1,
+      "target": 4,
+      "type": "CONTAINS"
+    },
+    {
+      "source": 1,
+      "target": 5,
+      "type": "CONTAINS"
+    },
+    {
+      "source": 1,
+      "target": 6,
+      "type": "CONTAINS"
+    },
+    {
+      "source": 1,
+      "target": 7,
+      "type": "CONTAINS"
+    },
+    {
+      "source": 1,
+      "target": 8,
+      "type": "CONTAINS"
+    },
+    {
+      "source": 6,
+      "target": 4,
+      "type": "RELATED"
+    },
+    {
+      "source": 2,
+      "target": 3,
+      "type": "PREREQUISITE"
+    },
+    {
+      "source": 2,
+      "target": 4,
+      "type": "PREREQUISITE"
+    }
+  ],
+  "schedule": [
+    {
+      "date": "2026-12-24",
+      "time": "08:30",
+      "classId": 1,
+      "chapterId": 102
+    },
+    {
+      "date": "2026-12-24",
+      "time": "14:00",
+      "classId": 2,
+      "chapterId": 102
+    },
+    {
+      "date": "2026-12-28",
+      "time": "08:30",
+      "classId": 1,
+      "chapterId": 103
+    },
+    {
+      "date": "2026-12-28",
+      "time": "14:00",
+      "classId": 2,
+      "chapterId": 103
+    },
+    {
+      "date": "2026-12-30",
+      "time": "08:30",
+      "classId": 1,
+      "chapterId": 104
+    },
+    {
+      "date": "2026-12-30",
+      "time": "14:00",
+      "classId": 2,
+      "chapterId": 104
+    },
+    {
+      "date": "2027-01-04",
+      "time": "08:30",
+      "classId": 1,
+      "chapterId": 105
+    },
+    {
+      "date": "2027-01-04",
+      "time": "14:00",
+      "classId": 2,
+      "chapterId": 105
+    }
+  ],
+  "materials": [
+    {
+      "audience": ",1,",
+      "revision": 1,
+      "id": 7,
+      "seriesId": 7
+    },
+    {
+      "audience": ",2,",
+      "revision": 2,
+      "id": 8,
+      "seriesId": 7
+    }
+  ],
+  "preferences": []
+}

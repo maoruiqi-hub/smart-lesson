@@ -1,0 +1,47 @@
+*.log
+*.err.log
+*.tar
+backend/*.log
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.p12
+*.jks
+*.keystore
+*.pem
+/backend/src/main/resources/application.properties
+/backend/docker-compose.yml
+
+# Local data, personal reports and training materials
+/backend/insert_students.sql
+/backend/test_upload.txt
+/report_work/
+/详细设计说明书补充版.docx
+/docs/从蓝图到实战：软件系统开发实训智慧课程项目课程导引.pdf
+
+# Machine-bound credentials and tools
+*.dpapi
+/backend/**/*.run
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.tsbuildinfo
+~$*
+Thumbs.db
+.DS_Store
+
+# Local delivery exports, duplicate packaging files and review screenshots
+/*.zip
+/delivery/*.zip
+/delivery/archives/
+/delivery/*.docx
+/delivery/*.pdf
+/delivery/README.md
+/delivery/子项目二数据对接说明.md
+/delivery/database/migrations/
+/docs/TASK-*/**/*.png
+
+# Private, revocable course invitations
+course-access.json

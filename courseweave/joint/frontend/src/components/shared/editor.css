@@ -1,0 +1,113 @@
+/* The scroll area includes the side gutters. Fields, title and actions share the same edges. */
+.el-dialog.editor-dialog {
+  --editor-inset: var(--el-dialog-padding-primary);
+  --editor-gap: 16px;
+  --editor-rule: 1px solid #e1ebe9;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+}
+.el-dialog.editor-dialog > .el-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px var(--editor-inset);
+  border-bottom: var(--editor-rule);
+}
+.editor-dialog > .el-dialog__header .el-dialog__headerbtn {
+  position: static;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+.editor-dialog .el-dialog__headerbtn:hover { background: #f0f5f4 }
+.editor-dialog > .el-dialog__body {
+  padding: 18px var(--editor-inset);
+  container: editor / inline-size;
+  color: #34474f;
+  overflow-wrap: anywhere;
+}
+.el-dialog.editor-dialog > .el-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px var(--editor-inset);
+  border-top: var(--editor-rule);
+}
+.editor-dialog > .el-dialog__footer .el-button + .el-button { margin-left: 0 }
+
+.editor-grid, .editor-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--editor-gap);
+  align-items: start;
+}
+.editor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.editor-grid > .editor-wide { grid-column: 1 / -1 }
+:is(.editor-grid, .editor-stack) > * { min-width: 0 }
+.editor-dialog .el-form-item { margin: 0 }
+.editor-dialog .el-form--label-top .el-form-item .el-form-item__label {
+  display: flex;
+  align-items: center;
+  margin: 0 0 6px;
+  padding: 0;
+  line-height: 20px;
+  font-weight: 600;
+  color: #34474f;
+}
+.editor-dialog .el-form-item.is-required .el-form-item__label::before { order: 1; margin: 0 0 0 4px }
+.editor-dialog .el-date-editor.el-input,
+.editor-dialog .el-form-item__content > .el-input-number { width: 100%; min-width: 0 }
+.editor-dialog .el-input__wrapper, .editor-dialog .el-select__wrapper { min-height: 36px }
+.editor-dialog .el-input-number { --el-component-size: 36px; max-width: 100% }
+.editor-dialog .el-switch { min-height: 36px }
+.editor-section { border-top: var(--editor-rule); padding-top: var(--editor-gap) }
+.editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  color: #20363e;
+  font-size: 16px;
+}
+.editor-hint { margin: 0; font-size: 13px; line-height: 1.6; color: #637083 }
+.editor-dialog .el-upload-dragger { padding: 20px 12px; border-radius: 8px; background: #f8fafb }
+.editor-dialog .el-upload-dragger:hover { background: #f3faf8 }
+@container editor (max-width: 480px) {
+  .editor-grid { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 760px), (max-height: 780px) {
+  .el-dialog.editor-dialog { --editor-gap: 12px }
+  .el-dialog.editor-dialog > .el-dialog__header, .el-dialog.editor-dialog > .el-dialog__footer { padding-block: 10px }
+  .editor-dialog > .el-dialog__body { padding-block: 14px }
+}
+
+
+/* 日期面板传送到 body，单独约束空间，保留底部确认操作。 */
+.editor-calendar .el-date-picker {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+}
+.editor-calendar .el-picker-panel__body-wrapper { overflow: auto; overscroll-behavior: contain }
+.editor-calendar .el-date-picker .el-picker-panel__content { width: auto }
+@media (max-height: 480px) {
+  .editor-calendar .el-date-picker__header { padding-top: 6px }
+  .editor-calendar .el-picker-panel__content { margin-block: 5px }
+  .editor-calendar .el-date-table td { padding-block: 1px }
+}
+
+/* 切换题型或预览时，标题和操作区保持原位。 */
+.question-dialog > .el-dialog__body { flex:1; scrollbar-gutter:stable }
+
+
+/* 切换局部表单时保持视窗锚点，长内容由正文滚动。 */
+.el-dialog.multi-view-editor { height:min(840px,92dvh) }
+.el-dialog.member-editor { height:min(520px,92dvh) }
+.el-dialog.lesson-editor { height:min(530px,92dvh) }
+:is(.multi-view-editor,.member-editor,.lesson-editor) > .el-dialog__body { flex:1; scrollbar-gutter:stable }

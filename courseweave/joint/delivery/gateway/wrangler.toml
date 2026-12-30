@@ -1,0 +1,23 @@
+name = "wenshu-course-ai"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+preview_urls = false
+
+[observability]
+enabled = false
+
+[vars]
+ENABLED = "false"
+EXPIRES_AT = ""
+GRANT_SHA256 = ""
+PER_MINUTE = "3"
+PER_DAY = "50"
+TOTAL = "100"
+
+[[durable_objects.bindings]]
+name = "BUDGET"
+class_name = "CourseBudget"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CourseBudget"]
