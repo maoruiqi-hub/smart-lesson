@@ -37,6 +37,7 @@
               <small v-else>未设置满分</small>
             </div>
           </div>
+          <p v-if="item.kpIds && item.kpIds.length" class="kp-line">关联知识点：{{ formatKpIds(item.kpIds) }}</p>
           <el-collapse :model-value="taskNo && String(taskNo) === item.taskNo ? ['fb-' + item.taskNo] : []">
             <el-collapse-item title="查看评语" :name="`fb-${item.taskNo}`">
               <p class="feedback-text">{{ item.feedbackText }}</p>
@@ -57,7 +58,7 @@
           <li v-for="item in summary.pending" :key="`${item.taskNo}-${item.submissionId}`">
             <router-link v-if="item.taskNo" :to="{name:'TaskDetail', params:{taskNo:item.taskNo}, query:{courseId:courseCode, from:'grades'}}">{{ item.taskName || `任务 ${item.taskNo}` }} ›</router-link>
             <span v-else>{{ item.taskName || '待批改作业' }}</span>
-            <small v-if="item.submittedAt">{{ dateLabel(item.submittedAt) }}</small>
+            <small v-if="item.submittedAt" class="pending-time">{{ dateLabel(item.submittedAt) }}</small>
             <el-tag size="small" type="info">{{ pendingLabel(item.status) }}</el-tag>
           </li>
         </ul>
@@ -105,6 +106,7 @@ function gradePoints(item) {
 function pointLocation(kpId, taskNo) {
   return {name:'KnowledgeGraph',params:{code:props.courseCode},query:{courseId:props.courseCode, kpId, from:'grades',gradeTaskNo:taskNo || undefined}}
 }
+const formatKpIds = ids => (Array.isArray(ids) ? ids.map(id => String(id)).join('、') : '')
 
 const loading = ref(false)
 const error = ref('')
@@ -176,6 +178,8 @@ h2 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: 24px; }
 .result-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .result-head strong { display: block; color: #fff1c9; }
 .result-head span { display: block; margin-top: 4px; color: #bda883; font-size: 12px; }
+.kp-line { margin: 6px 0 0; color: #cdb58e; font-size: 12px; }
+.pending-time { color: #bda883; font-size: 11px; }
 .score-box { display: grid; justify-items: end; gap: 3px; }
 .score-box b { color: #ffda85; font-size: 20px; }
 .score-box small { color: #cdb58e; font-size: 11px; }
