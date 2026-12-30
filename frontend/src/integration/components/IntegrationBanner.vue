@@ -14,8 +14,8 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { courseweaveLink } from '../config'
-import { integrationState, retryIntegrationSession } from '../guard'
-import { getIntegrationSession } from '../session'
+import { retryIntegrationSession } from '../guard'
+import { getIntegrationSession, integrationState } from '../session'
 
 const route = useRoute()
 const router = useRouter()

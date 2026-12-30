@@ -19,8 +19,8 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { courseweaveLink } from '../integration/config'
-import { integrationState, retryIntegrationSession } from '../integration/guard'
-import { getIntegrationSession } from '../integration/session'
+import { retryIntegrationSession } from '../integration/guard'
+import { getIntegrationSession, integrationState } from '../integration/session'
 
 const router = useRouter()
 const busy = computed(() => integrationState.status === 'checking')
