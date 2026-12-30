@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import router from '../../../router'
-import { resolveStepLocation, resolveAlternativeLocation, knowledgePointLocation } from '../destinations'
+import {
+  resolveStepLocation,
+  resolveAlternativeLocation,
+  knowledgePointLocation,
+  knowledgeGraphLocation,
+  taskListLocation
+} from '../destinations'
 
 describe('guide destinations 用真实 router.resolve 校验', () => {
   const context = { courseId: '1', studentNo: '7701', runId: 'R7', nodeId: 'N4', recId: 'rec-1' }
@@ -71,6 +77,40 @@ describe('guide destinations 用真实 router.resolve 校验', () => {
     expect(kp.name).toBe('KnowledgePointDetail')
     expect(kp.path).toBe('/knowledge-point/101')
     expect(kp.query.courseId).toBe('1')
+    expect(kp.query.from).toBe('home')
+
+    const kpMap = router.resolve(knowledgePointLocation('101', { courseId: '1', from: 'map' }))
+    expect(kpMap.query.from).toBe('map')
+  })
+
+  it('课程级快捷导航 helper', () => {
+    const graph = router.resolve(knowledgeGraphLocation('1', { status: 'weak', kpId: '102', from: 'map' }))
+    expect(graph.name).toBe('KnowledgeGraph')
+    expect(graph.path).toBe('/course/1/knowledge-graph')
+    expect(graph.params.code).toBe('1')
+    expect(graph.query.status).toBe('weak')
+    expect(graph.query.kpId).toBe('102')
+    expect(graph.query.from).toBe('map')
+
+    const graphFallback = knowledgeGraphLocation('1', { status: 'bogus', from: 'nope' })
+    expect(graphFallback.query.status).toBeUndefined()
+    expect(graphFallback.query.from).toBe('home')
+
+    expect(knowledgeGraphLocation('', {})).toBeNull()
+    expect(knowledgeGraphLocation(null, {})).toBeNull()
+
+    const tasks = router.resolve(taskListLocation('1', { state: 'overdue', from: 'tasks' }))
+    expect(tasks.name).toBe('TaskList')
+    expect(tasks.path).toBe('/task/1')
+    expect(tasks.params.courseCode).toBe('1')
+    expect(tasks.query.state).toBe('overdue')
+    expect(tasks.query.from).toBe('tasks')
+
+    const defaultTasks = taskListLocation('1')
+    expect(defaultTasks.query.state).toBe('pending')
+    expect(defaultTasks.query.from).toBe('home')
+
+    expect(taskListLocation('', {})).toBeNull()
   })
 
   it('缺少必要参数返回 null', () => {

@@ -219,6 +219,64 @@ describe('useGuideData', () => {
     expect(guide.refreshing.value).toBe(false)
   })
 
+  it('轮询发现 replaced 时立即重新加载首页并展示新版本', async () => {
+    getGuideHome
+      .mockResolvedValueOnce(homeResponse({
+        focus: { recId: 'rec-1', kpId: '102', kpName: '列表切片', source: 'rule', modelStatus: 'pending', steps: [] }
+      }))
+      .mockResolvedValueOnce(homeResponse({
+        focus: { recId: 'rec-2', kpId: '103', kpName: '列表推导式', source: 'rule', modelStatus: 'ready', steps: [] },
+        version: { key: 'e12|v9|g2|f1' }
+      }))
+    getGuideRecommendation.mockResolvedValue({
+      data: {
+        code: 200,
+        data: {
+          recId: 'rec-1', status: 'replaced', modelStatus: 'pending', source: 'rule',
+          version: { key: 'e12|v9|g1|f0' },
+          rec: { recId: 'rec-1', kpId: '102', kpName: '列表切片', source: 'rule', modelStatus: 'pending', steps: [] }
+        }
+      }
+    })
+    const guide = useGuideData(ref('7701'), ref('1'), { pollIntervalMs: 0, pollTimeoutMs: 100 })
+    await guide.loadHome()
+    await vi.waitFor(() => expect(getGuideHome).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(guide.home.value.focus.recId).toBe('rec-2'))
+    expect(guide.home.value.focus.kpId).toBe('103')
+    expect(guide.refreshTimedOut.value).toBe(false)
+    expect(getGuideRecommendation).toHaveBeenCalledTimes(1)
+  })
+
+  it('首页与闯关独立落盘：闯关未返回时首页先展示', async () => {
+    const run = deferred()
+    getLatestTowerRun.mockReturnValueOnce(run.promise)
+    getGuideHome.mockResolvedValueOnce(homeResponse())
+    const guide = useGuideData(ref('7701'), ref('1'))
+    const pending = guide.loadHome()
+    await vi.waitFor(() => expect(guide.home.value?.focus.kpId).toBe('102'))
+    expect(guide.latestRun.value).toBeNull()
+    expect(guide.loading.value).toBe(false)
+    run.resolve(okRun)
+    await pending
+    expect(guide.latestRun.value.runId).toBe('R7')
+  })
+
+  it('reset 清空全部上下文状态并中止在途请求', async () => {
+    getGuideHome.mockResolvedValue(homeResponse())
+    const guide = useGuideData(ref('7701'), ref('1'))
+    await guide.loadHome()
+    guide.feedbackState.value = { 'rec-1:s0': 'open' }
+    guide.refreshTimedOut.value = true
+    guide.reset()
+    expect(guide.home.value).toBeNull()
+    expect(guide.homeError.value).toBe('')
+    expect(guide.latestRun.value).toBeNull()
+    expect(guide.latestRunError.value).toBe('')
+    expect(guide.refreshing.value).toBe(false)
+    expect(guide.refreshTimedOut.value).toBe(false)
+    expect(guide.feedbackState.value).toEqual({})
+  })
+
   it('反馈本地记录且不把失败当作成功', async () => {
     postGuideFeedback.mockResolvedValueOnce({ data: { code: 200, data: { event: 'open' } } })
     postGuideFeedback.mockRejectedValueOnce(new Error('down'))

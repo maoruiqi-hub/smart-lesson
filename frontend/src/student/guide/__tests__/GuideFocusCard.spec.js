@@ -81,4 +81,34 @@ describe('GuideFocusCard', () => {
     const empty = mountCard(null)
     expect(empty.text()).toContain('暂无推荐')
   })
+
+  it('步骤序号、首步高亮与可读依据', () => {
+    const wrapper = mountCard(baseFocus(), {
+      trend: [{ submissionId: 82, taskName: '切片测验', score: 8, maxScore: 20, scorePct: 40 }],
+      urgentTasks: [{ taskNo: '503', taskName: '切片变式' }]
+    })
+    expect(wrapper.findAll('.step-index').map(node => node.text())).toEqual(['1', '2'])
+
+    const steps = wrapper.findAll('.step-button')
+    expect(steps[0].classes()).toContain('primary')
+    expect(steps[0].text()).toContain('开始 · 看资源')
+    expect(steps[0].text()).toContain('切片右边界')
+    expect(steps[1].text()).not.toContain('开始 ·')
+    expect(steps[1].text()).toContain('做练习')
+    expect(steps[1].text()).toContain('专项练习：练 3 题')
+
+    const evidence = wrapper.find('.evidence-row')
+    const evidenceText = evidence.text()
+    expect(evidenceText).toContain('成绩 · 切片测验（8/20，得分率 40%）')
+    expect(evidenceText).toContain('待交任务 · 切片变式')
+    expect(evidenceText).toContain('切片右边界 · 120 秒处')
+    expect(evidenceText).not.toContain('grade:82')
+    expect(evidenceText).not.toContain('task:503')
+    expect(evidenceText).not.toContain('video:701:120')
+    const tags = evidence.findAll('.el-tag')
+    expect(tags).toHaveLength(3)
+    expect(tags[0].text()).toBe('成绩 · 切片测验（8/20，得分率 40%）')
+
+    expect(wrapper.find('.alternative-row').text()).toContain('交任务')
+  })
 })

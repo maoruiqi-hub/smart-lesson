@@ -22,6 +22,7 @@ vi.mock('../useGuideData', async () => {
     refresh: vi.fn(),
     sendFeedback: vi.fn(),
     updateFocus: vi.fn(),
+    reset: vi.fn(),
     dispose: vi.fn()
   }
   return { useGuideData: () => state }
@@ -56,12 +57,12 @@ const sampleHome = () => ({
   taskCounts: { total: 3, done: 2, pending: 1, awaitingReview: 0, returned: 0, overdue: 0 },
   trend: [
     { taskNo: '501', taskName: '索引练习', score: 16, maxScore: 20, scorePct: 80, feedback: '索引不错' },
-    { taskNo: '502', taskName: '切片测验', score: 8, maxScore: 20, scorePct: 40, feedback: '右边界要再看' }
+    { taskNo: '502', taskName: '切片测验', score: 8, maxScore: 20, scorePct: 40, submissionId: '82', gradedAt: '2026-12-18T10:00:00+08:00', kpIds: ['102'], feedback: '右边界要再看' }
   ],
   urgentTasks: [{ taskNo: '503', taskName: '切片变式', state: 'pending', canSubmit: true, deadline: '2026-12-19T20:00:00+08:00', kpIds: ['102'] }],
   focus: {
     recId: 'rec-1', kpId: '102', kpName: '列表切片', source: 'rule', modelStatus: 'mock',
-    priority: 57.5, reason: '最近得分率为 40%', evidenceIds: ['grade:82'],
+    priority: 57.5, reason: '最近得分率为 40%', evidenceIds: ['grade:82', 'task:503'],
     steps: [{ stepId: 's0', type: 'resource', id: '701', startSec: 120, endSec: 150, kpId: '102', title: '切片右边界' }],
     alternative: null, check: '练完后确认掌握度'
   },
@@ -97,7 +98,8 @@ const mountCenter = async (path, modal = false) => {
         StudentAbilityMapPanel: { name: 'StudentAbilityMapPanel', props: ['studentNo', 'courseCode'], template: '<div data-testid="ability-stub" />' },
         ScoreTrend: { name: 'ScoreTrend', props: ['trend'], template: '<div data-testid="trend-stub" />' },
         GuideGrades: { name: 'GuideGrades', props: ['studentNo', 'courseCode', 'taskNo'], template: '<div data-testid="grades-stub">grades:{{ taskNo }}</div>' },
-        GuideProfileSummary: { name: 'GuideProfileSummary', template: '<div />' }
+        GuideProfileSummary: { name: 'GuideProfileSummary', template: '<div />' },
+        CharacterProfile: { name: 'CharacterProfile', props: ['studentNo', 'courseCode'], template: '<div data-testid="character-stub">{{ courseCode }}</div>' }
       }
     }
   })
@@ -152,6 +154,26 @@ describe('DataCenter 学习驾驶舱', () => {
     expect(getProfileSummary).not.toHaveBeenCalled()
     wrapper.unmount()
     expect(guide.dispose).toHaveBeenCalled()
+  })
+
+  it('建议卡依据显示可读文案且不含裸 ID', async () => {
+    guide.home.value = sampleHome()
+    const { wrapper } = await mountCenter('/data-center?courseId=1&tab=home')
+    const focus = wrapper.find('[data-testid="guide-focus"]')
+    expect(focus.text()).toContain('成绩 · 切片测验（8/20，得分率 40%）')
+    expect(focus.text()).toContain('待交任务 · 切片变式')
+    const evidenceText = focus.find('.evidence-row').text()
+    expect(evidenceText).not.toContain('grade:82')
+    expect(evidenceText).not.toContain('task:503')
+    wrapper.unmount()
+  })
+
+  it('成长足迹展示角色成长档案并保留学习复盘与战报入口', async () => {
+    guide.home.value = sampleHome()
+    const { wrapper } = await mountCenter('/data-center?courseId=1&tab=profile')
+    expect(wrapper.find('[data-testid="character-stub"]').text()).toBe('1')
+    expect(wrapper.text()).toContain('翻阅历次战报')
+    wrapper.unmount()
   })
 
   it('route.query.tab=grades 与 taskNo 传给成绩页', async () => {
@@ -215,6 +237,28 @@ describe('DataCenter 学习驾驶舱', () => {
     select.vm.$emit('change', '2')
     await flushPromises()
     expect(replace).toHaveBeenCalledWith({ name:'DataCenter', query:{courseId:'2'} })
+    wrapper.unmount()
+  })
+
+  it('首页接口失败时课程能力雷达仍独立可用', async () => {
+    guide.home.value = null
+    guide.homeError.value = '学习驾驶舱数据暂不可用'
+    const { wrapper } = await mountCenter('/data-center?courseId=1&tab=home')
+    expect(wrapper.text()).toContain('学习驾驶舱数据暂不可用')
+    await wrapper.get('#tab-ability').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="ability-stub"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('切换课程时先同步清空旧上下文再重载', async () => {
+    guide.home.value = sampleHome()
+    const { wrapper, router } = await mountCenter('/data-center?courseId=1&tab=home')
+    const resetCallsBefore = guide.reset.mock.calls.length
+    await router.push('/data-center?courseId=2&tab=home')
+    await flushPromises()
+    expect(guide.reset.mock.calls.length).toBeGreaterThan(resetCallsBefore)
+    expect(guide.reset.mock.invocationCallOrder.at(-1)).toBeLessThan(guide.loadHome.mock.invocationCallOrder.at(-1))
     wrapper.unmount()
   })
 })

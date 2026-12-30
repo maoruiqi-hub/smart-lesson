@@ -163,6 +163,26 @@ describe('StudentAbilityMapPanel', () => {
     vi.unstubAllGlobals()
   })
 
+  it('theme=game 时附加 theme-game 类并切换雷达图配色', async () => {
+    vi.stubGlobal('ResizeObserver', class { constructor() { this.disconnect = vi.fn(); this.observe = vi.fn() } })
+    mockApis(panelData({ threeDims: true }))
+    const { wrapper } = await mountPanel({ theme: 'game' })
+    expect(wrapper.find('.student-ability-map').classes()).toContain('theme-game')
+    expect(chartMock.setOption).toHaveBeenCalled()
+    const option = chartMock.setOption.mock.calls[chartMock.setOption.mock.calls.length - 1][0]
+    expect(option.color).toEqual(['#e8b85b'])
+    expect(option.radar.axisName.color).toBe('#cdb58e')
+    expect(option.radar.splitArea.areaStyle.color).toEqual(['rgba(232, 184, 91, .06)', 'rgba(0, 0, 0, 0)'])
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('默认主题不附加 theme-game 类', async () => {
+    mockApis(panelData())
+    const { wrapper } = await mountPanel()
+    expect(wrapper.find('.student-ability-map').classes()).not.toContain('theme-game')
+  })
+
   it('节点模式只展示后端评价前后快照，不拿当前累计分冒充', async () => {
     mockApis(panelData(), {
       mode: 'node',

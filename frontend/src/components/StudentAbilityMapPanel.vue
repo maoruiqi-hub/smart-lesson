@@ -1,5 +1,5 @@
 <template>
-  <section class="student-ability-map" :class="{ compact }" v-loading="loading">
+  <section class="student-ability-map" :class="{ compact, 'theme-game': theme === 'game' }" v-loading="loading">
     <div v-if="!compact && !dims.length && abilityCards.length" class="summary-row">
       <div>
         <strong>{{ abilityCards.length }}</strong>
@@ -170,9 +170,11 @@ const props = defineProps({
   courseCode: { type: [String, Number], required: true },
   runId: { type: [String, Number], default: '' },
   nodeId: { type: [String, Number], default: '' },
-  compact: { type: Boolean, default: false }
+  compact: { type: Boolean, default: false },
+  theme: { type: String, default: 'light' }
 })
 
+const isGameTheme = computed(() => props.theme === 'game')
 const router = useRouter()
 const route = useRoute()
 const unavailable = ref(false)
@@ -385,16 +387,25 @@ const courseRadius = () => {
   const { clientWidth: width, clientHeight: height } = radarRef.value || {}
   return width && height ? Math.max(35, Math.min((width - 146) / 2, height * .38)) : '66%'
 }
-const radarBase = indicators => ({
-  indicator: indicators,
-  radius: nodeMode.value ? '61%' : courseRadius(),
-  splitNumber: 5,
-  triggerEvent: true,
-  axisName: { color: nodeMode.value ? '#40382f' : '#edd8b1', fontSize: 14, lineHeight: 19, formatter: formatRadarLabel },
-  splitLine: { lineStyle: { color: nodeMode.value ? '#d6c9ae' : '#ae844974' } },
-  splitArea: { areaStyle: { color: nodeMode.value ? ['#f1ead9', '#faf5e8'] : ['#b7853921', '#ad7e2c08'] } },
-  axisLine: { lineStyle: { color: nodeMode.value ? '#cdbf9e' : '#b6884b80' } }
-})
+const radarBase = indicators => {
+  const game = isGameTheme.value
+  const axisColor = game ? (nodeMode.value ? '#40382f' : '#cdb58e') : (nodeMode.value ? '#40382f' : '#edd8b1')
+  const splitLine = game ? (nodeMode.value ? '#d6c9ae' : 'rgba(232, 184, 91, .18)') : (nodeMode.value ? '#d6c9ae' : '#ae844974')
+  const splitArea = game
+    ? (nodeMode.value ? ['#f1ead9', '#faf5e8'] : ['rgba(232, 184, 91, .06)', 'rgba(0, 0, 0, 0)'])
+    : (nodeMode.value ? ['#f1ead9', '#faf5e8'] : ['#b7853921', '#ad7e2c08'])
+  const axisLine = game ? (nodeMode.value ? '#cdbf9e' : 'rgba(232, 184, 91, .35)') : (nodeMode.value ? '#cdbf9e' : '#b6884b80')
+  return {
+    indicator: indicators,
+    radius: nodeMode.value ? '61%' : courseRadius(),
+    splitNumber: 5,
+    triggerEvent: true,
+    axisName: { color: axisColor, fontSize: 14, lineHeight: 19, formatter: formatRadarLabel },
+    splitLine: { lineStyle: { color: splitLine } },
+    splitArea: { areaStyle: { color: splitArea } },
+    axisLine: { lineStyle: { color: axisLine } }
+  }
+}
 
 const disposeRadar = () => {
   if (radarChart) {
@@ -436,10 +447,18 @@ const renderOriginalRadar = () => {
       areaStyle: { opacity: 0.08 }
     })
   }
+  const game = isGameTheme.value
+  const legend = nodeMode.value && seriesData.length > 1
+    ? { bottom: 0, ...(game ? { textStyle: { color: '#d6c19d' } } : {}) }
+    : undefined
   radarChart.setOption({
-    color: nodeMode.value ? ['#a9905e', '#23665c'] : ['#f2b954'],
-    legend: nodeMode.value && seriesData.length > 1 ? { bottom: 0 } : undefined,
-    tooltip: { trigger: 'item', backgroundColor:'#2b2018', textStyle:{ color:'#ffefcb' }, borderColor:'#b08750' },
+    color: game
+      ? (nodeMode.value ? ['#b98c55', '#ffda85'] : ['#e8b85b'])
+      : (nodeMode.value ? ['#a9905e', '#23665c'] : ['#f2b954']),
+    legend,
+    tooltip: game
+      ? { trigger: 'item', backgroundColor: 'rgba(20,14,13,.94)', borderColor: 'rgba(232,184,91,.45)', textStyle: { color: '#f5e4c0' } }
+      : { trigger: 'item', backgroundColor:'#2b2018', textStyle:{ color:'#ffefcb' }, borderColor:'#b08750' },
     radar: radarBase(indicators),
     series: [{ type: 'radar', data: seriesData }]
   }, true)
@@ -455,9 +474,12 @@ const renderTrueRadar = () => {
     return
   }
   if (!trueRadarChart) trueRadarChart = echarts.init(trueRadarRef.value)
+  const game = isGameTheme.value
   trueRadarChart.setOption({
-    color: ['#16a34a'],
-    tooltip: { trigger: 'item' },
+    color: game ? ['#8fd694'] : ['#16a34a'],
+    tooltip: game
+      ? { trigger: 'item', backgroundColor: 'rgba(20,14,13,.94)', borderColor: 'rgba(232,184,91,.45)', textStyle: { color: '#f5e4c0' } }
+      : { trigger: 'item' },
     radar: radarBase(chartList.map(item => ({ name: item.name || item.competencyId, max: 100 }))),
     series: [{
       type: 'radar',
@@ -595,9 +617,79 @@ onBeforeUnmount(() => {
 .progress-chip { color: #713f12; background: #fef3c7; }
 .weak-chip { color: #7f1d1d; background: #fee2e2; }
 .empty-chip { color: #64748b; background: #f1f5f9; }
+.theme-game { gap: 14px; }
+.theme-game .summary-row { gap: 0; border-top: 1px solid rgba(232, 184, 91, .14); border-bottom: 1px solid rgba(232, 184, 91, .14); }
+.theme-game .summary-row div { min-height: 58px; padding: 12px 14px; border: 0; border-left: 1px solid rgba(232, 184, 91, .14); border-radius: 0; background: transparent; }
+.theme-game .summary-row div:first-child { border-left: 0; padding-left: 0; }
+.theme-game .summary-row strong { color: #ffda85; font-family: Georgia, serif; }
+.theme-game .summary-row span { color: #cdb58e; font-size: 12px; }
+.theme-game .radar-panel,
+.theme-game .true-radar-panel { padding: 12px 0 0; border: 0; border-radius: 0; background: transparent; }
+.theme-game .radar-comparison { gap: 18px; }
+.theme-game .radar-title strong { color: #fff1c9; }
+.theme-game .radar-title span { color: #bda883; }
+.theme-game .radar-panel p { color: #d6c19d; font-size: 12px; }
+.theme-game .mode-hint { color: #bda883; }
+.theme-game .bar-head { color: #f5dfb8; }
+.theme-game .bar-head b { color: #ffda85; }
+.theme-game .dim-link { color: #e8b85b; }
+.theme-game .bar-track { background: rgba(255, 255, 255, .1); }
+.theme-game .bar-track i { background: linear-gradient(90deg, #b98c55, #ffda85); }
+.theme-game .bar-list small { color: #bda883; }
+.theme-game .dimension-explorer { gap: 18px; }
+.theme-game .dimension-button { padding: 10px 8px; border: 0; border-bottom: 1px solid rgba(232, 184, 91, .14); border-radius: 0; background: transparent; transition: background .15s ease; }
+.theme-game .dimension-button.active { border-bottom-color: #e8b85b; box-shadow: none; background: linear-gradient(90deg, rgba(232, 184, 91, .14), transparent); }
+.theme-game .dimension-button strong { color: #f5dfb8; }
+.theme-game .dimension-button small { color: #bda883; }
+.theme-game .dim-dot.mastered { background: #8fd694; }
+.theme-game .dim-dot.learning { background: #e8c37a; }
+.theme-game .dim-dot.weak { background: #f2a58b; }
+.theme-game .dim-dot.unknown { background: #bda883; }
+.theme-game .dimension-detail { padding: 12px 14px; border: 1px solid rgba(232, 184, 91, .2); border-radius: 8px; background: rgba(20, 14, 13, .42); }
+.theme-game .detail-head strong { color: #fff1c9; }
+.theme-game .detail-head span { color: #cdb58e; }
+.theme-game .detail-head :deep(.el-tag) { border-color: rgba(232, 184, 91, .4); background: rgba(232, 184, 91, .1); color: #f5dfb8; }
+.theme-game .dim-desc,
+.theme-game .dim-node,
+.theme-game .dim-empty { color: #d6c19d; }
+.theme-game .dimension-detail h5 { color: #f5dfb8; }
+.theme-game .kp-list { gap: 0; }
+.theme-game .kp-list li { padding: 9px 0; border-radius: 0; border-bottom: 1px solid rgba(232, 184, 91, .1); background: transparent; }
+.theme-game .kp-list li:last-child { border-bottom: 0; }
+.theme-game .kp-copy strong { color: #f5dfb8; }
+.theme-game .kp-copy span,
+.theme-game .kp-copy small { color: #bda883; }
+.theme-game .kp-list :deep(.el-button) { border-color: rgba(232, 184, 91, .42); background: rgba(232, 184, 91, .1); color: #f5dfb8; }
+.theme-game .kp-list :deep(.el-button:hover) { border-color: #e8b85b; background: rgba(232, 184, 91, .2); color: #fff5d6; }
+.theme-game .ability-grid { gap: 0 18px; }
+.theme-game .ability-card,
+.theme-game .ability-card.progressing,
+.theme-game .ability-card.no-evidence,
+.theme-game .ability-card.mastered { padding: 12px 0; border: 0; border-top: 1px solid rgba(232, 184, 91, .14); border-left: 0; border-radius: 0; background: transparent; }
+.theme-game .ability-card small { color: #dfa54f; }
+.theme-game .ability-card.weak small { color: #f2a58b; }
+.theme-game .ability-card.progressing small { color: #e8c37a; }
+.theme-game .ability-card.mastered small { color: #9fd6a3; }
+.theme-game .ability-card.no-evidence small { color: #bda883; }
+.theme-game .ability-card h3 { color: #fff1c9; }
+.theme-game .ability-card header b { color: #ffda85; font-family: Georgia, serif; }
+.theme-game .ability-card p { color: #cdb58e; }
+.theme-game .delta-line { background: rgba(232, 184, 91, .08); }
+.theme-game .delta-line.positive strong { color: #9fd6a3; }
+.theme-game .delta-line.negative strong { color: #f2a58b; }
+.theme-game .delta-line span { color: #d6c19d; }
+.theme-game .knowledge-chips span { border: 1px solid rgba(232, 184, 91, .24); background: rgba(255, 255, 255, .03); color: #f5dfb8; }
+.theme-game .mastered-chip { color: #c9e9c9; border-color: rgba(159, 214, 163, .35); background: rgba(143, 214, 148, .12); }
+.theme-game .progress-chip { color: #ffda85; border-color: rgba(232, 195, 122, .35); background: rgba(232, 195, 122, .1); }
+.theme-game .weak-chip { color: #f2a58b; border-color: rgba(242, 165, 139, .35); background: rgba(242, 165, 139, .1); }
+.theme-game .no-evidence-chip,
+.theme-game .empty-chip { color: #bda883; background: rgba(255, 255, 255, .03); }
+.theme-game :deep(.el-empty__description p) { color: #cdb58e; }
 @media (max-width: 720px) {
   .summary-row { grid-template-columns: 1fr; }
   .radar-comparison { grid-template-columns: 1fr; }
   .dimension-explorer { grid-template-columns: 1fr; }
+  .theme-game .summary-row div { border-left: 0; border-top: 1px solid rgba(232, 184, 91, .14); padding-left: 0; }
+  .theme-game .summary-row div:first-child { border-top: 0; }
 }
 </style>
