@@ -117,6 +117,16 @@ class StudyIntegrationTest {
     }
 
     @Autowired StudyController controller;
+    @Autowired org.springframework.context.ApplicationContext context;
+
+    @Test void studyTableMigrationIsOptInAndIdempotent() throws Exception {
+        assertFalse(context.containsBean("initializeStudyTables"));
+        var migrate = new StudyConfiguration().initializeStudyTables(db.getDataSource());
+        migrate.run(null);
+        migrate.run(null);
+        assertEquals(2, db.queryForObject("select count(*) from t62_study_binding where course_code='1'", Integer.class));
+        assertEquals(4, study.apply("7701", "1").path("tasks").size());
+    }
 
     @Test void reportsMissingStudyTablesAsFriendly503WithoutExposingSql() {
         var error = new org.springframework.jdbc.BadSqlGrammarException("query",
