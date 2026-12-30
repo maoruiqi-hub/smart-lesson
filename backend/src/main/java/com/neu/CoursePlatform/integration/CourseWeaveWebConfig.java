@@ -28,15 +28,19 @@ public class CourseWeaveWebConfig implements WebMvcConfigurer {
 
     private final CourseWeaveIntegrationService service;
     private final ObjectMapper objectMapper;
+    private final CourseWeaveIntegrationProperties properties;
 
-    public CourseWeaveWebConfig(CourseWeaveIntegrationService service, ObjectMapper objectMapper) {
+    public CourseWeaveWebConfig(CourseWeaveIntegrationService service,
+                                ObjectMapper objectMapper,
+                                CourseWeaveIntegrationProperties properties) {
         this.service = service;
         this.objectMapper = objectMapper;
+        this.properties = properties;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new CourseWeaveSessionGuard(service, objectMapper))
+        registry.addInterceptor(new CourseWeaveSessionGuard(service, objectMapper, properties))
                 .addPathPatterns("/api/**")
                 .excludePathPatterns(
                         "/api/integration/**",
@@ -73,10 +77,14 @@ public class CourseWeaveWebConfig implements WebMvcConfigurer {
     static final class CourseWeaveSessionGuard implements HandlerInterceptor {
         private final CourseWeaveIntegrationService service;
         private final ObjectMapper objectMapper;
+        private final CourseWeaveIntegrationProperties properties;
 
-        CourseWeaveSessionGuard(CourseWeaveIntegrationService service, ObjectMapper objectMapper) {
+        CourseWeaveSessionGuard(CourseWeaveIntegrationService service,
+                                ObjectMapper objectMapper,
+                                CourseWeaveIntegrationProperties properties) {
             this.service = service;
             this.objectMapper = objectMapper;
+            this.properties = properties;
         }
 
         @Override
@@ -84,6 +92,9 @@ public class CourseWeaveWebConfig implements WebMvcConfigurer {
                 throws IOException {
             HttpSession session = request.getSession(false);
             if (session == null) {
+                if (properties.isEnabled() && hasCampSessionCookie(request)) {
+                    return reject(response, 401, "联通会话已失效，请返回文枢重新登录");
+                }
                 return true;
             }
             Object marker = session.getAttribute(CourseWeaveSession.ATTRIBUTE);
@@ -115,6 +126,19 @@ public class CourseWeaveWebConfig implements WebMvcConfigurer {
                 guardLog.error("CourseWeave session guard failed type={}", ex.getClass().getSimpleName());
                 return reject(response, 503, "文枢服务暂时不可用，请稍后重试");
             }
+        }
+
+        private static boolean hasCampSessionCookie(HttpServletRequest request) {
+            jakarta.servlet.http.Cookie[] cookies = request.getCookies();
+            if (cookies == null) {
+                return false;
+            }
+            for (jakarta.servlet.http.Cookie cookie : cookies) {
+                if ("CAMP_SESSION".equals(cookie.getName()) && cookie.getValue() != null && !cookie.getValue().isBlank()) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private boolean reject(HttpServletResponse response, int status, String message) throws IOException {
