@@ -1,5 +1,18 @@
 # smart-lesson · 智慧课程
 
+## Windows 三端联合演示
+
+本仓库已包含学生爬塔营地、文枢教师端和评估端。按[运行说明](docs/integration/运行说明.md)安装工具并启动 Docker Desktop 后，双击 `Start-Demo.cmd` 或在仓库根目录运行以下命令。
+
+```powershell
+pwsh -NoProfile -File scripts/courseweave/Demo.ps1 Start
+pwsh -NoProfile -File scripts/courseweave/Demo.ps1 Password
+```
+
+在[统一入口](http://127.0.0.1:5173/login)使用学生 `demo01` 或教师 `demoTeacher` 登录。第二条命令将随机演示密码复制到剪贴板。停止时执行 `pwsh -NoProfile -File scripts/courseweave/Demo.ps1 Stop`。文枢保留本机演示数据，营地重启后重置游戏进度。
+
+## 项目概述
+
 大学软件工程课程「软件产品构建实训」项目仓库。
 
 > 本仓库承接上学期「软件系统开发实训」项目 [Practical-training](https://github.com/maoruiqi-hub/Practical-training) 的代码与完整提交历史，在其基础上继续开发本学期智慧课程。上学期的全部文档已归档至 [`archive/`](archive/README-Practical-training.md)。
