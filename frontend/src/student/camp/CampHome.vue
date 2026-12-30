@@ -30,6 +30,7 @@
         </template>
       </div>
       <CampDock v-if="!exploring" />
+      <CourseweaveEntry class="courseweave-slot" />
     </div>
     <CampDialog
       v-if="panel"
@@ -70,6 +71,7 @@ import AchievementWall from '../hall/AchievementWall.vue'
 import CampHeader from './CampHeader.vue'
 import CampDialog from './CampDialog.vue'
 import CampDock from './CampDock.vue'
+import CourseweaveEntry from './CourseweaveEntry.vue'
 const exploring = ref(!!hall)
 const portrait = hall ? 'url('+asset(hall.hero.spriteSheet)+')' : 'none'
 const portraitSize = hall ? Object.keys(hall.hero.directions).length*145+'%' : 'cover'
@@ -176,7 +178,15 @@ onBeforeUnmount(dispose)
 .ember.home .camp-dialog.honor-dialog {width:min(95vw,1120px);max-height:93dvh;background:radial-gradient(ellipse at top,#49332177,transparent 62%),#191410;border:1px solid #a77d46;box-shadow:inset 0 0 0 4px #211912,inset 0 0 0 5px #86603688,0 20px 80px #000a;scrollbar-color:#966f43 #211912}
 .ember.home.exploring :deep(.avatar) {background-image:v-bind(portrait);background-size:auto v-bind(portraitSize);background-position:4.6% 3%}
 .ember.home.exploring, .exploring .ember-screen {height:100dvh;min-height:0;overflow:clip}
+.ember.home .ember-screen {position:relative}
+.ember.home .courseweave-slot {position:absolute;left:clamp(10px,2.5vw,24px);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:4}
+.ember.home:not(.exploring) .courseweave-slot {bottom:calc(118px + env(safe-area-inset-bottom,0px))}
 .hall-stage {position:absolute;inset:0}
+@media(max-width:1000px){.ember.home.exploring .courseweave-slot{bottom:calc(46px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:760px){
+  .ember.home .courseweave-slot{left:8px;right:8px;max-width:none;justify-content:center}
+  .ember.home:not(.exploring) .courseweave-slot{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+}
 .ember .place .bounty-gate{display:flex;width:fit-content;align-items:center;gap:8px;margin-top:16px;padding:6px 20px 6px 9px;background:linear-gradient(100deg,#301814f2,#672f17db);border:1px solid #d9a253;box-shadow:0 5px 28px #0007,inset 0 0 10px #f39d5026;color:#ffe0a2;border-radius:9px;font-size:17px;text-decoration:none;font-weight:bold;position:relative;z-index:3;pointer-events:auto}
 .ember .bounty-gate svg{width:46px}.ember .bounty-gate small{display:block;color:#fce2bf;font-size:12px;font-weight:400}
 .ember .place .bounty-gate:hover{border-color:#fff6b0;background:#6c371d}

@@ -1,8 +1,10 @@
 <template>
+  <IntegrationBanner />
   <router-view />
 </template>
 
 <script setup>
+import IntegrationBanner from './integration/components/IntegrationBanner.vue'
 </script>
 
 <style>

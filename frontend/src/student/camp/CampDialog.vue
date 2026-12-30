@@ -92,8 +92,8 @@ async function signOut() {
   signingOut.value=true
   try {
     await logout(router)
-  } catch {
-    ElMessage.error('退出失败，请重试')
+  } catch (error) {
+    ElMessage.error(error?.message || '退出失败，请重试')
   } finally { signingOut.value=false }
 }
 </script>

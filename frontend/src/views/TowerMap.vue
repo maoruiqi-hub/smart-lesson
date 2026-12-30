@@ -639,7 +639,7 @@ const useSupply = async item => {
 }
 
 const logout = () => {
-  endSession(router).catch(() => ElMessage.error('退出失败，请重试'))
+  endSession(router).catch((error) => ElMessage.error(error?.message || '退出失败，请重试'))
 }
 
 onMounted(async () => {

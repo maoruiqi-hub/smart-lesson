@@ -29,9 +29,11 @@ import {
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import App from './App.vue'
 import router from './router'
+import { installIntegrationWatchers } from './integration/guard'
 
 const app = createApp(App)
 app.use(router)
+installIntegrationWatchers(router)
 const elementComponents = {
   ElAlert, ElAside, ElAvatar, ElButton, ElCard, ElCheckbox, ElCheckboxGroup, ElCol, ElCollapse, ElCollapseItem,
   ElContainer, ElDatePicker, ElDescriptions, ElDescriptionsItem, ElDialog, ElDivider,
