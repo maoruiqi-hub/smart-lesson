@@ -13,7 +13,7 @@ public class GuideExecutorConfig {
     public Executor guideModelExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(2);
-        executor.setMaxPoolSize(4);
+        executor.setMaxPoolSize(2);
         executor.setQueueCapacity(32);
         executor.setThreadNamePrefix("guide-model-");
         executor.setWaitForTasksToCompleteOnShutdown(false);

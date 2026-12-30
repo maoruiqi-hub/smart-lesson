@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS t62_recommendation (
     priority            NUMERIC(5, 1),
     evidence_version    VARCHAR(128),
     grade_version       VARCHAR(128),
-    rule_version        VARCHAR(32) NOT NULL DEFAULT 'g1',
+    rule_version        VARCHAR(32) NOT NULL DEFAULT 'g2',
     feedback_version    VARCHAR(128),
     composite_version   VARCHAR(320),
     reason              VARCHAR(512),
