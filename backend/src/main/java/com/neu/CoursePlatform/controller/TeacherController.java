@@ -4,6 +4,7 @@ import com.neu.CoursePlatform.common.Auth;
 import com.neu.CoursePlatform.common.Result;
 import com.neu.CoursePlatform.dto.LoginResponse;
 import com.neu.CoursePlatform.entity.Teacher;
+import com.neu.CoursePlatform.integration.CourseWeaveSession;
 import com.neu.CoursePlatform.service.TeacherService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.web.bind.annotation.*;
@@ -45,6 +46,7 @@ public class TeacherController {
         if (teacher == null) return Result.fail("账号或密码错误");
         // 同一会话只保留一种身份，避免混合角色会话
         session.removeAttribute("student");
+        session.removeAttribute(CourseWeaveSession.ATTRIBUTE);
         session.setAttribute("teacher", sessionTeacher(teacher));
         return Result.ok(LoginResponse.fromTeacher(teacher));
     }

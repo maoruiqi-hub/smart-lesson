@@ -4,6 +4,7 @@ import com.neu.CoursePlatform.common.Auth;
 import com.neu.CoursePlatform.common.Result;
 import com.neu.CoursePlatform.dto.LoginResponse;
 import com.neu.CoursePlatform.entity.Student;
+import com.neu.CoursePlatform.integration.CourseWeaveSession;
 import com.neu.CoursePlatform.service.StudentService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -47,6 +48,7 @@ public class StudentController {
         if (student == null) return Result.fail("账号或密码错误");
         // 同一会话只保留一种身份，避免先登教师再登学生（或反之）形成混合角色会话
         session.removeAttribute("teacher");
+        session.removeAttribute(CourseWeaveSession.ATTRIBUTE);
         session.setAttribute("student", sessionStudent(student));
         return Result.ok(LoginResponse.fromStudent(student));
     }
