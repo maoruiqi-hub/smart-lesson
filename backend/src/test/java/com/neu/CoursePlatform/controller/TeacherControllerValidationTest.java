@@ -15,8 +15,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TeacherControllerValidationTest {
@@ -43,6 +45,23 @@ class TeacherControllerValidationTest {
         assertEquals(500, result.getCode());
         assertTrue(result.getMsg().contains("用户名"));
         verify(teacherService, never()).register(any());
+    }
+
+    @Test
+    void successfulLoginClearsStudentIdentityFromSameSession() {
+        Teacher stored = new Teacher();
+        stored.setUsername("bob");
+        stored.setPassword("secret");
+        stored.setName("Bob");
+        stored.setTeacherNo("T1");
+        stored.setRole("teacher");
+        when(teacherService.login("bob", "secret")).thenReturn(stored);
+
+        Result<LoginResponse> result = controller.login(stored, session);
+
+        assertEquals(200, result.getCode());
+        verify(session).removeAttribute("student");
+        verify(session).setAttribute(eq("teacher"), any());
     }
 
     @Test

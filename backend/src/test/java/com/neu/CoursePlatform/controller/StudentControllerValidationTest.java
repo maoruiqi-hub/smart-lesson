@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -97,6 +98,19 @@ class StudentControllerValidationTest {
         Result<Void> result = controller.update("100", student("user", "", "New Name"), session);
 
         assertEquals(500, result.getCode());
+    }
+
+    @Test
+    void successfulLoginClearsTeacherIdentityFromSameSession() {
+        Student stored = student("alice", "secret", "Alice");
+        stored.setStudentNo("S1");
+        when(studentService.login("alice", "secret")).thenReturn(stored);
+
+        Result<LoginResponse> result = controller.login(stored, session);
+
+        assertEquals(200, result.getCode());
+        verify(session).removeAttribute("teacher");
+        verify(session).setAttribute(eq("student"), any());
     }
 
     private Student student(String username, String password, String name) {
