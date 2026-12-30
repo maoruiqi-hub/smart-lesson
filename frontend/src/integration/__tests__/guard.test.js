@@ -95,6 +95,19 @@ describe('联通路由守卫', () => {
     expect(sessionStorage.getItem(JSON.stringify(['study', '7701', '1', 'work', 'T1']))).toBeNull()
   })
 
+  it('应用已挂载时发现换号整页重载目标地址以隔离新用户视图', async () => {
+    login('7701')
+    localStorage.setItem(INTEGRATION_SESSION_KEY, JSON.stringify(session()))
+    fetchIntegrationSession.mockResolvedValue({
+      ok: true,
+      session: session({ userId: 42001, studentNo: '7702', name: '另一位同学' })
+    })
+    const target = route()
+    expect(await integrationGuard(target, { name: 'DataCenter' })).toBe(false)
+    expect(navigation.redirectFullPage).toHaveBeenCalledWith(target.fullPath)
+    expect(JSON.parse(localStorage.getItem('user'))).toMatchObject({ studentNo: '7702' })
+  })
+
   it('已有明确上下文时身份失效清除本地状态并返回文枢过期入口', async () => {
     login('7701')
     fetchIntegrationSession.mockResolvedValue({ ok: false, kind: 'expired', status: 401, message: '已失效' })

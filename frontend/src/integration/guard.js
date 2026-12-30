@@ -28,7 +28,7 @@ export function handleExpiredSession(message) {
 
 // 放在既有 entryGuard 之前：先向游戏后端恢复联通会话并写入 user/课程缓存，
 // 再由旧守卫按服务端确认的身份导航。
-export async function integrationGuard(to) {
+export async function integrationGuard(to, from) {
   if (!isIntegrationEnabled()) return true
   if (publicRoute(to)) return true
   const explicit = hasExplicitIntegrationContext(to)
@@ -41,6 +41,11 @@ export async function integrationGuard(to) {
     integrationState.message = ''
     integrationState.session = result.session
     pendingTarget = null
+    if (result.switched && from?.name) {
+      // 已挂载的应用仍持有旧用户对象，整页重载目标地址以彻底隔离新用户视图与临时状态。
+      redirectFullPage(to.fullPath)
+      return false
+    }
     return true
   }
   if (result.status === 'expired') {
