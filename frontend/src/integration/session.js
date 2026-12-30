@@ -40,6 +40,9 @@ function clearUserState() {
   clearCourse()
   try {
     localStorage.removeItem('tower.goal.changed')
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith('hall:')) sessionStorage.removeItem(key)
+    }
   } catch { /* 存储不可用时忽略临时状态清理。 */ }
 }
 

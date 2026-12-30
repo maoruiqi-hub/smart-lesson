@@ -33,6 +33,7 @@ const seedDrafts = (student = '7701') => {
   sessionStorage.setItem('t62:tower:draft', '{"turn":1}')
   sessionStorage.setItem(JSON.stringify(['study', student, '1', 'work', 'T1']), '{"content":"草稿"}')
   sessionStorage.setItem('study-playback:1', '[1]')
+  sessionStorage.setItem('hall:["' + student + '","1",1]', '{"x":1}')
   localStorage.setItem('tower.goal.changed', JSON.stringify([student, '1', 2]))
 }
 
@@ -74,6 +75,7 @@ describe('联通会话缓存', () => {
     expect(localStorage.getItem('courseId')).toBe('1')
     expect(sessionStorage.getItem('t62:tower:draft')).toBe('{"turn":1}')
     expect(sessionStorage.getItem(JSON.stringify(['study', '7701', '1', 'work', 'T1']))).toBe('{"content":"草稿"}')
+    expect(sessionStorage.getItem('hall:["7701","1",1]')).toBe('{"x":1}')
     expect(localStorage.getItem('tower.goal.changed')).not.toBeNull()
   })
 
@@ -92,6 +94,7 @@ describe('联通会话缓存', () => {
     expect(sessionStorage.getItem('t62:tower:draft')).toBeNull()
     expect(sessionStorage.getItem(JSON.stringify(['study', '7701', '1', 'work', 'T1']))).toBeNull()
     expect(sessionStorage.getItem('study-playback:1')).toBeNull()
+    expect(sessionStorage.getItem('hall:["7701","1",1]')).toBeNull()
     expect(sessionStorage.getItem('academyCourses')).toBeNull()
     expect(localStorage.getItem('tower.goal.changed')).toBeNull()
     expect(getIntegrationSession()).toMatchObject({ studentNo: '7702', userId: 42001 })
