@@ -57,9 +57,7 @@
       </article>
     </div>
 
-    <p v-if="progress && progress.mainlineTotal" class="mainline">
-      本局主线进度：{{ progress.mainlineCleared ?? 0 }}/{{ progress.mainlineTotal }}
-    </p>
+    <p v-if="mainline.total" class="mainline">本局主线进度：{{ mainline.cleared }}/{{ mainline.total }}</p>
   </section>
 </template>
 
@@ -101,6 +99,31 @@ const currentNode = computed(() => {
 })
 const currentNodeNumber = computed(() => battleNumber({ ...props.latestRun, currentNodeId: currentNode.value?.nodeId }))
 const runStatusLabel = computed(() => props.latestRun?.status === 'active' ? '进行中' : (props.latestRun?.status || ''))
+const mainline = computed(() => {
+  const p = props.progress
+  if (p && p.mainlineCleared !== null && p.mainlineCleared !== undefined
+    && p.mainlineTotal !== null && p.mainlineTotal !== undefined && typeof p.mainlineTotal === 'number') {
+    const total = Math.max(0, p.mainlineTotal)
+    const cleared = Math.min(total, Math.max(0, Number(p.mainlineCleared) || 0))
+    return { total, cleared }
+  }
+  const run = props.latestRun
+  if (!run || !Array.isArray(run.nodes)) return { total: 0, cleared: 0 }
+  const hasRunTotal = run.mainlineTotal !== null && run.mainlineTotal !== undefined
+    && Number.isFinite(Number(run.mainlineTotal))
+  // 只有显式 optional/mainline 标记或服务端主线统计才纳入主线；节点缺少标记时不猜测全部为主线
+  const classified = run.nodes.filter(n => n && (typeof n.optional === 'boolean' || typeof n.mainline === 'boolean'))
+  const mainNodes = classified.filter(n => n.mainline === true || n.optional === false)
+  if (!hasRunTotal && mainNodes.length === 0) return { total: 0, cleared: 0 }
+  const total = hasRunTotal ? Math.max(0, Number(run.mainlineTotal)) : mainNodes.length
+  if (!Number.isFinite(total) || total <= 0) return { total: 0, cleared: 0 }
+  const clearedStates = ['cleared', 'completed', 'done', 'passed', 'finished']
+  const rawCleared = run.mainlineCleared !== null && run.mainlineCleared !== undefined
+    ? Number(run.mainlineCleared)
+    : mainNodes.filter(n => clearedStates.includes(String(n.status || n.state || '').toLowerCase())).length
+  const cleared = Math.min(total, Math.max(0, Number.isFinite(rawCleared) ? rawCleared : 0))
+  return { total, cleared }
+})
 </script>
 
 <style scoped>
