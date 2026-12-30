@@ -44,6 +44,8 @@ public class CourseWeaveBindings {
                 ok = true;
             } catch (BindingConfigException ex) {
                 reason = ex.getMessage();
+            } catch (RuntimeException ex) {
+                reason = "bindings file invalid";
             }
         }
         this.bindings = Collections.unmodifiableMap(loaded);
