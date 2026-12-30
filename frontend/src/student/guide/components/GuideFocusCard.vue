@@ -18,7 +18,15 @@
       <p v-if="focus.hypothesis && focus.source === 'llm'" class="hypothesis">{{ focus.hypothesis }}</p>
       <div v-if="focus.evidenceIds.length" class="evidence-row">
         <span class="row-label">依据</span>
-        <el-tag v-for="label in evidenceLabels" :key="label" size="small" effect="plain">{{ label }}</el-tag>
+        <el-tag
+          v-for="item in evidenceItems"
+          :key="item.id"
+          size="small"
+          effect="plain"
+          :title="item.id"
+        >
+          {{ item.label }}
+        </el-tag>
       </div>
 
       <div class="steps">
@@ -27,12 +35,13 @@
           :key="step.stepId"
           type="button"
           class="step-button"
+          :class="{ primary: index === 0 }"
           :data-testid="`step-${step.stepId}`"
           @click="openStep(step)"
         >
           <span class="step-index">{{ index+1 }}</span>
           <span class="step-copy">
-            <small>{{ stepTypeLabel(step.type) }}</small>
+            <small>{{ index === 0 ? `开始 · ${stepTypeLabel(step.type)}` : stepTypeLabel(step.type) }}</small>
             <strong>{{ step.title || step.id }}</strong>
           </span>
           <span class="step-arrow">→</span>
@@ -51,7 +60,7 @@
       <footer class="focus-actions">
         <el-button size="small" :loading="refreshing" @click="$emit('refresh', focus.kpId)">刷新建议</el-button>
         <el-button size="small" @click="feedback('helpful')">有用</el-button>
-        <el-button size="small" @click="feedback('unhelpful')">不太有用</el-button>
+        <el-button size="small" @click="feedback('unhelpful')">无用</el-button>
         <el-button size="small" type="warning" plain @click="feedback('skip')">跳过这个建议</el-button>
         <span v-if="localMessage" class="local-message">{{ localMessage }}</span>
       </footer>
@@ -64,11 +73,13 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { modelStatusText, sourceLabel, stepTypeLabel } from '../model'
+import { describeEvidence, modelStatusText, sourceLabel, stepTypeLabel } from '../model'
 import { resolveAlternativeLocation, resolveStepLocation } from '../destinations'
 
 const props = defineProps({
   focus: { type: Object, default: null },
+  trend: { type: Array, default: () => [] },
+  urgentTasks: { type: Array, default: () => [] },
   context: { type: Object, default: () => ({}) },
   refreshing: { type: Boolean, default: false },
   refreshTimedOut: { type: Boolean, default: false }
@@ -76,9 +87,10 @@ const props = defineProps({
 const emit = defineEmits(['navigate', 'feedback', 'refresh'])
 
 const localMessage = ref('')
-const evidenceLabels=computed(()=>[...new Set((props.focus?.evidenceIds||[]).map(id=>({
-  grade:'课程成绩',practice:'练习表现',task:'待完成任务',video:'视频回看',resource:'资料阅读',mastery:'知识掌握度',drill:'专项练习'
-}[String(id).split(':')[0]] || '学习记录')))])
+const evidenceItems = computed(() => (props.focus?.evidenceIds || []).map(id => ({
+  id,
+  label: describeEvidence(id, { focus: props.focus, trend: props.trend, urgentTasks: props.urgentTasks })
+})))
 const modelNote = computed(() => {
   if (!props.focus) return ''
   const base = modelStatusText(props.focus.modelStatus, props.focus.source)
@@ -142,6 +154,8 @@ h2 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: clamp(22
 .steps { display: grid; gap: 9px; margin-top: 14px; }
 .step-button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 1px solid rgba(232, 184, 91, .3); border-radius: 8px; color: #fff5d6; background: rgba(255, 255, 255, .06); cursor: pointer; text-align: left; transition: background .15s ease, border-color .15s ease; }
 .step-button:hover { background: rgba(232, 184, 91, .16); border-color: rgba(232, 184, 91, .62); }
+.step-button.primary { border-color: rgba(232, 184, 91, .58); background: linear-gradient(120deg, rgba(232, 184, 91, .18), rgba(232, 184, 91, .05)); }
+.step-button.primary:hover { background: linear-gradient(120deg, rgba(232, 184, 91, .28), rgba(232, 184, 91, .1)); border-color: rgba(232, 184, 91, .82); }
 .step-index { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; color: #2b170e; background: #e8b85b; font-weight: 800; }
 .step-copy { display: grid; gap: 3px; flex: 1; min-width: 0; }
 .step-copy small { color: #dfa54f; font-size: 11px; }

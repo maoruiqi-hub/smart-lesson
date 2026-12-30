@@ -62,6 +62,8 @@
               <div class="area-focus">
                 <GuideFocusCard
                   :focus="home.focus"
+                  :trend="home.trend"
+                  :urgent-tasks="home.urgentTasks"
                   :context="navigationContext"
                   :refreshing="refreshing"
                   :refresh-timed-out="refreshTimedOut"
