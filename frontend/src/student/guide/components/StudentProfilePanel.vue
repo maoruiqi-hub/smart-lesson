@@ -51,6 +51,7 @@
         <el-tab-pane label="成长足迹" name="profile">
           <div v-if="activeTab === 'profile'" class="tab-content">
             <GuideProfileSummary :student-no="studentNo" :course-code="courseId" />
+            <CharacterProfile class="profile-archive" :student-no="studentNo" :course-code="courseId" />
             <div class="record-actions">
               <button @click="navigate({ name:'TowerMap', query:{ courseId, from:'profile', view:'history' } })">翻阅历次战报 ›</button>
             </div>
@@ -118,6 +119,7 @@ import UrgentTasks from './UrgentTasks.vue'
 import ScoreTrend from './ScoreTrend.vue'
 import GuideGrades from './GuideGrades.vue'
 import GuideProfileSummary from './GuideProfileSummary.vue'
+import CharacterProfile from './CharacterProfile.vue'
 
 import { logout } from '../../tower/api'
 const props = defineProps({ mode: { type: String, default: 'page' }, guide: Object })
@@ -283,6 +285,7 @@ h1 { margin: 0; color: #fff5d6; font-family: Georgia, serif; font-size: clamp(32
 .block-alert { margin-top: 14px; }
 .guide-tabs { margin-top: 12px; }
 .tab-content { padding-top: 4px; }
+.profile-archive { margin-top: 16px; }
 .home-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); grid-template-areas: "focus urgent"; gap: 16px; align-items: start; }
 .area-focus { grid-area: focus; }
 .area-urgent { grid-area: urgent; }
