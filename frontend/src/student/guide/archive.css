@@ -46,7 +46,11 @@
 .data-center .student-ability-map .bar-list small {color:#d1bf9c}
 .data-center .student-ability-map .bar-track {background:#4a3926}
 .data-center .student-ability-map .bar-track i {background:#daa354}
-.data-center :is(.guide-progress,.guide-focus,.guide-grades,.profile-summary,.score-trend,.home-metrics,.urgent-tasks) {background:#131e1ded;border-color:#876d47a0;box-shadow:none;border-radius:5px}
+.data-center :is(.guide-progress,.guide-focus,.guide-grades,.profile-summary,.score-trend,.home-metrics,.urgent-tasks,.character-profile) {background:#131e1ded;border-color:#876d47a0;box-shadow:none;border-radius:5px}
+.data-center .character-profile .hero-panel,.data-center .character-profile .overview-panel,
+.data-center .character-profile .timeline-panel,.data-center .character-profile .achievement-panel,
+.data-center .character-profile .dimension-grid,.data-center .character-profile .record-panels {border-color:#876d4750}
+.data-center .character-profile .el-tag {border-color:#876d47a0;background:#2a1f16;color:#f2dcaf}
 .data-center .guide-progress .ended-run {font-size:20px;font-weight:600;color:#f1cd90}
 .data-center .guide-grades .feedback-text {color:#ecdec3}
 .data-center .el-tabs__content {overflow:visible}
