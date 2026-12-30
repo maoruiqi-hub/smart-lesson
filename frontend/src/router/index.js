@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { confirmCourseChange } from '../student/camp/courseAccess'
+import { integrationGuard } from '../integration/guard'
 import { destination, oldPages, oldRooms } from '../student/tower/navigation'
 import MainLayout from '../views/MainLayout.vue'
 import { clearCourse, getStudentId, getCurrentUser, getCourseId } from '../utils/authContext'
@@ -12,6 +13,12 @@ const routes = [
   { path: '/', redirect: '/login' },
   { path: '/login', name: 'Login', component: () => import('../views/Login.vue') },
   { path: '/register', name: 'Register', component: () => import('../views/Register.vue') },
+  {
+    path: '/integration-unavailable',
+    name: 'IntegrationUnavailable',
+    meta: { integrationPublic: true },
+    component: () => import('../views/IntegrationUnavailable.vue')
+  },
   {
     path: '/',
     component: MainLayout,
@@ -93,6 +100,7 @@ export function entryGuard(to, from) {
   return true
 }
 
+router.beforeEach(integrationGuard)
 router.beforeEach(entryGuard)
 router.beforeResolve(confirmCourseChange)
 export default router
