@@ -57,13 +57,24 @@ const router = createRouter({
   routes
 })
 
-export function entryGuard(to) {
+export function entryGuard(to, from) {
   const user = getCurrentUser()
   if (to.meta.requiresAuth && !user.role) return { path: '/login', query: { redirect: to.fullPath } }
   if (to.meta.roles && !to.meta.roles.includes(user.role)) return '/dashboard'
   if (user.role !== 'student' || !to.meta.requiresAuth) return true
   const owner = localStorage.getItem('courseStudentNo')
   if (owner && owner !== getStudentId(user)) clearCourse()
+  const pathCourse = to.params.courseCode || to.params.code
+  if (pathCourse && (to.query.courseId !== pathCourse || 'course_id' in to.query)) {
+    const query = { ...to.query, courseId: pathCourse }
+    delete query.course_id
+    return { path: to.path, query, hash: to.hash }
+  }
+  const childPages = ['CourseResourcePreview','KnowledgePointDetail','LessonDetail','QuizTake','TaskDetail']
+  if (childPages.includes(to.name) && !to.query.courseId && !to.query.course_id && from?.meta.requiresAuth) {
+    const sourceCourse = getCourseId(from)
+    if (sourceCourse) return { path: to.path, query: { ...to.query, courseId: sourceCourse }, hash: to.hash }
+  }
   const courseId = getCourseId(to)
   if (to.name === 'DataCenter' && to.query.tab === 'achievements' && courseId) {
     return { ...destination('achievements', { ...to.query, courseId }), replace: true }
