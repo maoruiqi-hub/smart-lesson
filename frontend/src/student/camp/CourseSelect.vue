@@ -130,7 +130,7 @@ async function signOut() {
       {confirmButtonText:'确认退出', cancelButtonText:'留在这里', customClass:'study-confirm'})
   } catch { return }
   leaving.value = true
-  try { await logout(router) } catch { ElMessage.error('退出失败，请重试。') }
+  try { await logout(router) } catch (error) { ElMessage.error(error?.message || '退出失败，请重试。') }
   finally { leaving.value = false }
 }
 onMounted(search)

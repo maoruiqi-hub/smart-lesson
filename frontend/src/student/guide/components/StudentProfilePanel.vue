@@ -209,7 +209,7 @@ const handleCourseChange = value => {
 
 async function signOut() {
   if (!window.confirm('确认退出登录？未提交的本地草稿将清除。')) return
-  try { await logout(router) } catch { ElMessage.error('退出失败，请重试') }
+  try { await logout(router) } catch (error) { ElMessage.error(error?.message || '退出失败，请重试') }
 }
 
 const navigate = location => {
