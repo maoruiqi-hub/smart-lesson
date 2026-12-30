@@ -94,7 +94,7 @@
 
         <el-tab-pane label="课程能力雷达" name="ability">
           <div v-if="activeTab === 'ability'" class="tab-content ability-tab">
-            <StudentAbilityMapPanel :student-no="studentNo" :course-code="courseId" />
+            <StudentAbilityMapPanel :student-no="studentNo" :course-code="courseId" theme="game" />
 
           </div>
         </el-tab-pane>
