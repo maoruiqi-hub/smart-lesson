@@ -43,7 +43,12 @@ public final class GuideModels {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record StudyBehavior(String kpId, String kind, String id, Integer startSec, Integer endSec,
-                                Integer passes, Integer replays, Integer visits, Integer uniqueSec) {}
+                                Integer passes, Integer replays, Integer visits, Integer uniqueSec, String updatedAt) {
+        public StudyBehavior(String kpId, String kind, String id, Integer startSec, Integer endSec,
+                             Integer passes, Integer replays, Integer visits, Integer uniqueSec) {
+            this(kpId, kind, id, startSec, endSec, passes, replays, visits, uniqueSec, null);
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record StudyDrill(String attemptId, String kpId, String runId, String nodeId, Integer correctCount,
