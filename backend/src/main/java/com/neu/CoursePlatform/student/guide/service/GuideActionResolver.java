@@ -20,6 +20,13 @@ public class GuideActionResolver {
     public GuideModels.FocusRecommendation resolve(String recId, GuideModels.Candidate candidate,
                                                    GuideModels.StudySnapshot study, OffsetDateTime asOf,
                                                    String source, String modelStatus) {
+        return resolve(recId, candidate, study, asOf, source, modelStatus, null);
+    }
+
+    public GuideModels.FocusRecommendation resolve(String recId, GuideModels.Candidate candidate,
+                                                   GuideModels.StudySnapshot study, OffsetDateTime asOf,
+                                                   String source, String modelStatus,
+                                                   GuideModels.ActionStep secondCandidatePrimary) {
         GuideModels.KpEvidence ev = candidate.evidence();
         String kpId = ev.kpId();
         String kpName = ev.name();
@@ -109,7 +116,8 @@ public class GuideActionResolver {
                     s.endSec(), s.kpId(), s.taskNo(), s.title()));
         }
 
-        GuideModels.AlternativeAction alternative = buildAlternative(kpId, normalizedSteps, task, drill, doc);
+        GuideModels.AlternativeAction alternative = buildAlternative(kpId, normalizedSteps, task, drill, doc,
+                secondCandidatePrimary);
         String reason = buildReason(candidate, recentGood, video, normalizedSteps);
         String check = buildCheck(category, kpName);
 
@@ -120,9 +128,24 @@ public class GuideActionResolver {
     public GuideModels.AlternativeAction buildAlternative(String kpId, List<GuideModels.ActionStep> steps,
                                                           GuideModels.StudyTask task, boolean drill,
                                                           GuideModels.StudyResource doc) {
+        return buildAlternative(kpId, steps, task, drill, doc, null);
+    }
+
+    public GuideModels.AlternativeAction buildAlternative(String kpId, List<GuideModels.ActionStep> steps,
+                                                          GuideModels.StudyTask task, boolean drill,
+                                                          GuideModels.StudyResource doc,
+                                                          GuideModels.ActionStep secondCandidatePrimary) {
         boolean hasTask = steps.stream().anyMatch(s -> "task".equals(s.type()));
         if (task != null && !hasTask) {
             return new GuideModels.AlternativeAction("alt", "task", "task", task.taskNo(), null, null, kpId, task.taskNo());
+        }
+        if (secondCandidatePrimary != null) {
+            String targetKpId = secondCandidatePrimary.kpId() == null || secondCandidatePrimary.kpId().isBlank()
+                    ? kpId : secondCandidatePrimary.kpId();
+            return new GuideModels.AlternativeAction("alt", secondCandidatePrimary.type(),
+                    secondCandidatePrimary.kind(), secondCandidatePrimary.id(),
+                    secondCandidatePrimary.startSec(), secondCandidatePrimary.endSec(),
+                    targetKpId, secondCandidatePrimary.taskNo());
         }
         boolean hasDrill = steps.stream().anyMatch(s -> "drill".equals(s.type()));
         if (drill && !hasDrill) {
@@ -341,18 +364,33 @@ public class GuideActionResolver {
         if (study == null || study.recentDrills() == null) {
             return null;
         }
-        return study.recentDrills().stream()
+        List<GuideModels.StudyDrill> drills = study.recentDrills().stream()
                 .filter(d -> d != null && kpId.equals(d.kpId()) && d.total() != null && d.total() > 0
-                        && d.correctCount() != null && d.correctCount() * 3 >= d.total() * 2)
+                        && d.correctCount() != null)
                 .filter(d -> {
                     OffsetDateTime t = GuideSupport.parseOffset(d.finishedAt());
                     return t == null || !t.isBefore(asOf.minusDays(7));
                 })
-                .max(Comparator.comparing(d -> {
+                .sorted(Comparator.comparing((GuideModels.StudyDrill d) -> {
                     OffsetDateTime t = GuideSupport.parseOffset(d.finishedAt());
                     return t == null ? OffsetDateTime.MIN : t;
-                }))
-                .orElse(null);
+                }).reversed())
+                .toList();
+        if (drills.isEmpty()) {
+            return null;
+        }
+        GuideModels.StudyDrill latest = drills.get(0);
+        if (!isGoodDrill(latest)) {
+            return null;
+        }
+        if (drills.size() >= 2 && !isGoodDrill(drills.get(1))) {
+            return null;
+        }
+        return latest;
+    }
+
+    private boolean isGoodDrill(GuideModels.StudyDrill d) {
+        return d.correctCount() * 3 >= d.total() * 2;
     }
 
     private String trimNumber(double v) {
