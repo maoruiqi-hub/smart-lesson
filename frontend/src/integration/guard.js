@@ -26,6 +26,13 @@ export function handleExpiredSession(message) {
   return false
 }
 
+// 受保护的游戏接口返回 401 时，只有明确联通上下文才联动返回文枢过期入口，
+// 避免在营地内部落回本地登录页或影响原生营地登录。
+export function handleIntegrationAuthFailure(route) {
+  if (!isIntegrationEnabled() || !hasExplicitIntegrationContext(route)) return false
+  return handleExpiredSession('登录状态已失效，请返回文枢重新登录。')
+}
+
 // 放在既有 entryGuard 之前：先向游戏后端恢复联通会话并写入 user/课程缓存，
 // 再由旧守卫按服务端确认的身份导航。
 export async function integrationGuard(to, from) {

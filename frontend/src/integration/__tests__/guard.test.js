@@ -11,6 +11,7 @@ vi.mock('../api', async importOriginal => {
 import {
   checkActiveSession,
   handleExpiredSession,
+  handleIntegrationAuthFailure,
   installIntegrationWatchers,
   integrationGuard,
   retryIntegrationSession
@@ -243,5 +244,32 @@ describe('切回标签页与后退恢复校验', () => {
     delete process.env.VUE_APP_COURSEWEAVE_URL
     expect(handleExpiredSession('已失效')).toBe(false)
     expect(integrationState).toMatchObject({ status: 'unavailable', message: '已失效' })
+  })
+})
+
+describe('受保护游戏请求 401 处理', () => {
+  it('明确联通上下文失效时联动返回文枢过期入口并清理本地状态', () => {
+    login('7701')
+    expect(handleIntegrationAuthFailure(route())).toBe(true)
+    expect(navigation.redirectFullPage).toHaveBeenCalledWith('http://127.0.0.1:5173/login?camp=expired')
+    expect(localStorage.getItem('user')).toBeNull()
+  })
+
+  it('已保存联通会话但 URL 无标记时仍联动退出', () => {
+    login('7701')
+    localStorage.setItem(INTEGRATION_SESSION_KEY, JSON.stringify(session()))
+    expect(handleIntegrationAuthFailure(route({ query: { courseId: '1' } }))).toBe(true)
+    expect(navigation.redirectFullPage).toHaveBeenCalledWith('http://127.0.0.1:5173/login?camp=expired')
+  })
+
+  it('没有明确联通上下文或未配置时保留原生营地处理', () => {
+    login('7701')
+    expect(handleIntegrationAuthFailure(route({ query: { courseId: '1' } }))).toBe(false)
+    expect(navigation.redirectFullPage).not.toHaveBeenCalled()
+    expect(localStorage.getItem('user')).not.toBeNull()
+
+    delete process.env.VUE_APP_COURSEWEAVE_URL
+    expect(handleIntegrationAuthFailure(route())).toBe(false)
+    expect(navigation.redirectFullPage).not.toHaveBeenCalled()
   })
 })
