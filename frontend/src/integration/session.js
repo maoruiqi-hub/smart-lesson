@@ -95,6 +95,17 @@ export function clearIntegrationState() {
   integrationState.message = ''
 }
 
+// 本地登录成功后只解除旧联通标记与提示，不清理同用户已有草稿；
+// 残留的联通标记会让后续路由守卫把本地会话误判为文枢过期。
+export function forgetIntegrationSession() {
+  try {
+    localStorage.removeItem(INTEGRATION_SESSION_KEY)
+  } catch { /* 存储不可用时没有可清理的联通标记。 */ }
+  integrationState.session = null
+  integrationState.status = 'idle'
+  integrationState.message = ''
+}
+
 export async function restoreIntegrationSession() {
   if (!isIntegrationEnabled()) return { status: 'disabled' }
   const result = await fetchIntegrationSession()

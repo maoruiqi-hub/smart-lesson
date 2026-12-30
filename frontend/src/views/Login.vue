@@ -65,6 +65,7 @@ import { searchCourse, studentLogin, teacherLogin } from '../api'
 import { clearCourse, rememberCourse, getStudentId, cacheCourseNames } from '../utils/authContext'
 import { resolveLink, explicitCourse, destination } from '../student/tower/navigation'
 import { validateLoginForm } from '../utils/authFormValidation'
+import { forgetIntegrationSession } from '../integration/session'
 
 const router = useRouter()
 const route = useRoute()
@@ -98,6 +99,7 @@ const handleLogin = async () => {
     if (res.data.code === 200) {
       const user = res.data.data
       user.role = role === 'student' ? 'student' : (res.data.data.role || 'teacher')
+      forgetIntegrationSession()
       localStorage.setItem('user', JSON.stringify(user))
       if (role!=='student') ElMessage.success('登录成功')
       const link = resolveLink(router, route.query.redirect, user.role)
