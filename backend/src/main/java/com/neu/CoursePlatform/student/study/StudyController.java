@@ -5,6 +5,7 @@ import com.neu.CoursePlatform.common.Result;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 import static com.neu.CoursePlatform.student.study.StudySupport.*;
@@ -51,6 +52,16 @@ public class StudyController {
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<Result<?>> invalid(IllegalArgumentException ex) {
         return problem(new Problem(400,ex.getMessage()));
+    }
+
+    @ExceptionHandler(BadSqlGrammarException.class)
+    ResponseEntity<Result<?>> missingSchema(BadSqlGrammarException ex) {
+        String state = ex.getSQLException() == null ? null : ex.getSQLException().getSQLState();
+        if (("42P01".equals(state) || "42S02".equals(state)) &&
+                ex.getSql() != null && ex.getSql().contains("t62_")) {
+            return problem(new Problem(503, "学习中心数据表未初始化，请联系管理员执行 migration-t62-b.sql 后重试。"));
+        }
+        throw ex;
     }
 
     @GetMapping("/study")

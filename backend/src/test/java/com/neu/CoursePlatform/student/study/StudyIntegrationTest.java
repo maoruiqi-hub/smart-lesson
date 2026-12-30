@@ -116,6 +116,20 @@ class StudyIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].answer").doesNotExist());
     }
 
+    @Autowired StudyController controller;
+
+    @Test void reportsMissingStudyTablesAsFriendly503WithoutExposingSql() {
+        var error = new org.springframework.jdbc.BadSqlGrammarException("query",
+                "select * from t62_study_completion", new java.sql.SQLException("test", "42P01"));
+        var reply = controller.missingSchema(error);
+        assertEquals(503, reply.getStatusCode().value());
+        assertTrue(reply.getBody().getMsg().contains("migration-t62-b.sql"));
+        assertFalse(reply.getBody().getMsg().contains("t62_study_completion"));
+        var other = new org.springframework.jdbc.BadSqlGrammarException("query",
+                "select * from course", new java.sql.SQLException("test", "42P01"));
+        assertThrows(org.springframework.jdbc.BadSqlGrammarException.class, () -> controller.missingSchema(other));
+    }
+
     @Test void emptyQuizAndInvalidAttachmentDoNotSpendAttempts() throws Exception {
         teacherUpdate("delete from task_question where task_no='501'");
         mvc.perform(get("/api/student/study/tasks/501/questions").session(session))
