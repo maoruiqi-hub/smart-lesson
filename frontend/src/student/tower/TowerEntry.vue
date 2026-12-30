@@ -98,6 +98,7 @@ import { computed, ref, onMounted, onBeforeUnmount, defineAsyncComponent, watch,
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { courseLabel, getCourseId, getStudentId, clearIdentity } from '../../utils/authContext'
+import { handleIntegrationAuthFailure } from '../../integration/guard'
 import { destination } from './navigation'
 import { unwrap } from '../study/api'
 import CampHeader from '../camp/CampHeader.vue'
@@ -213,6 +214,7 @@ async function load(){
   } catch(e){
     error.value='请检查网络后重新读取，或回营地切换课程。'
     if(!disposed && (e.code===401||e.response?.status===401) && student===getStudentId()){
+      if(handleIntegrationAuthFailure(route))return
       clearIdentity();router.replace({name:'Login',query:{redirect:route.fullPath}})
     }
   } finally{loading.value=false}
