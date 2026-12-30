@@ -1,5 +1,9 @@
 import api from '../../api'
 import { clearIdentity, clearStudentDrafts } from '../../utils/authContext'
+import { endIntegrationSession } from '../../integration/api'
+import { courseweaveAuthUrl, isIntegrationEnabled } from '../../integration/config'
+import { redirectFullPage } from '../../integration/navigation'
+import { clearIntegrationState, hasExplicitIntegrationContext } from '../../integration/session'
 export { chooseTowerNodeOption, getTowerNodeOptions, generateTowerRun } from '../../api'
 
 export function latestRun(studentNo, courseId) {
@@ -8,6 +12,15 @@ export function latestRun(studentNo, courseId) {
 }
 
 export async function logout(router) {
+  if (isIntegrationEnabled() && hasExplicitIntegrationContext()) {
+    const result = await endIntegrationSession()
+    if (!result.ok) throw new Error(result.message || '退出失败，请检查网络后重试。')
+    clearIntegrationState()
+    const url = courseweaveAuthUrl('logout')
+    if (!url) throw new Error('文枢地址未配置，无法完成退出。')
+    redirectFullPage(url)
+    return
+  }
   const { data } = await api.post('/api/session/logout')
   if (data.code !== 200) throw new Error('退出失败')
   clearStudentDrafts()
