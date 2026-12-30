@@ -38,6 +38,7 @@ public class AgenticClient {
     private static final Logger log = LoggerFactory.getLogger(AgenticClient.class);
 
     private final RestTemplate restTemplate;
+    private final RestTemplate guideRestTemplate;
     private final ObjectMapper objectMapper;
     private final DifyClient difyClient;
     private final DifyKnowledgeService difyKnowledgeService;
@@ -60,6 +61,10 @@ public class AgenticClient {
         // AI responses, especially class-wide analyses, can exceed a short HTTP timeout.
         requestFactory.setReadTimeout(60000);
         this.restTemplate = new RestTemplate(requestFactory);
+        SimpleClientHttpRequestFactory guideRequestFactory = new SimpleClientHttpRequestFactory();
+        guideRequestFactory.setConnectTimeout(5000);
+        guideRequestFactory.setReadTimeout(6000);
+        this.guideRestTemplate = new RestTemplate(guideRequestFactory);
         this.objectMapper = new ObjectMapper();
         this.difyClient = difyClient;
         this.difyKnowledgeService = difyKnowledgeService;
@@ -669,7 +674,8 @@ public class AgenticClient {
         try {
             String systemPrompt = getSystemPrompt(capability);
             String userMessage = buildUserMessage(capability, request);
-            String rawResponse = callDeepSeek(systemPrompt, userMessage);
+            RestTemplate template = "student-guide".equals(capability) ? guideRestTemplate : restTemplate;
+            String rawResponse = callDeepSeek(template, systemPrompt, userMessage);
             Map<String, Object> data = parseDeepSeekResponse(capability, rawResponse);
             return new AgenticResponse(true, data, "ok");
         } catch (Exception e) {
@@ -679,6 +685,10 @@ public class AgenticClient {
     }
 
     private String callDeepSeek(String systemPrompt, String userMessage) throws Exception {
+        return callDeepSeek(restTemplate, systemPrompt, userMessage);
+    }
+
+    private String callDeepSeek(RestTemplate template, String systemPrompt, String userMessage) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("max_tokens", 4096);
@@ -691,7 +701,7 @@ public class AgenticClient {
         headers.set("anthropic-version", "2023-06-01");
 
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
-        ResponseEntity<String> resp = restTemplate.exchange(
+        ResponseEntity<String> resp = template.exchange(
                 baseUrl + "/v1/messages", HttpMethod.POST, entity, String.class);
 
         if (!resp.getStatusCode().is2xxSuccessful() || resp.getBody() == null) {
@@ -723,11 +733,16 @@ public class AgenticClient {
     private String buildUserMessage(String capability, AgenticRequest request) {
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("capability", capability);
-        if (request.getContent() != null && !request.getContent().isBlank()) {
-            msg.put("input", request.getContent());
-        }
         if (request.getContext() != null && !request.getContext().isEmpty()) {
             msg.putAll(request.getContext());
+        }
+        String content = request.getContent();
+        if (content != null && !content.isBlank()) {
+            if (!msg.containsKey("input")) {
+                msg.put("input", content);
+            } else {
+                msg.put("instruction", content);
+            }
         }
         if (request.getCourseCode() != null && !request.getCourseCode().isBlank()) {
             msg.put("courseCode", request.getCourseCode());
@@ -738,7 +753,7 @@ public class AgenticClient {
         try {
             return objectMapper.writeValueAsString(msg);
         } catch (Exception e) {
-            return request.getContent() != null ? request.getContent() : "";
+            return content != null ? content : "";
         }
     }
 
@@ -802,9 +817,9 @@ public class AgenticClient {
                     """;
             case "recommend" -> "根据学生学习数据生成个性化推荐理由。直接返回推荐理由文本，30字以内。";
             case "student-guide" -> """
-                    你是课程学习驾驶舱的路径规划助手。输入 input 只包含匿名目标知识点、候选知识点、先修关系、知识点分数/样本数、任务计数、可用资源与练习 ID 白名单。
+                    你是课程学习驾驶舱的路径规划助手。输入 input 是匿名结构化数据：候选知识点 kpId/name/category/priority/scorePct/sampleCount/mastery/importance/prerequisites/evidenceIds、任务计数、可用 actions 白名单（kpId/stepId/type/kind/id/startSec/endSec/taskNo/title）以及规则推荐。
                     必须严格输出 JSON，不要输出 Markdown 或额外文字：
-                    {"kpId":"只能从 candidates 的 kpId 中选择","hypothesis":"不超过80字的学习假设","evidenceIds":["只能使用 input 中给出的 evidenceIds，1-3个"],"actionIds":["只能使用所选候选 steps 的 stepId（可含 alt），1-3个，按建议顺序"],"reason":"不超过100字，不要臆造分数或时间","check":"不超过80字的完成检查方法"}
+                    {"kpId":"只能从 input.candidates 的 kpId 中选择","hypothesis":"不超过200字的学习假设","evidenceIds":["只能使用所选候选 input.candidates[].evidenceIds 中的 ID，1-3个"],"actionIds":["只能使用所选候选对应 actions 的 stepId（可含 alt，且仅当该候选存在 alt），1-3个，按建议顺序"],"reason":"不超过240字，只做定性补充解释，不得出现任何数字、百分比、分数或视频时长，不要重复或改写 input 中的名称","check":"不超过200字的完成检查方法"}
                     规则：不得输出学生姓名、学号、附件、完整答案或任何 input 之外的知识点/资源/任务 ID；证据不足时选择规则首选候选并保持其步骤顺序。
                     """;
             case "clusterProblems" -> """
