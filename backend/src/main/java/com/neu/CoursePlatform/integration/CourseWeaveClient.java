@@ -54,6 +54,12 @@ public class CourseWeaveClient {
         this.configError = error;
     }
 
+    public void ensureConfigured() {
+        if (configError != null) {
+            throw new IntegrationException(503, configError);
+        }
+    }
+
     public UpstreamUser fetchUser(String token) {
         JsonNode data = getData(ME_PATH, token);
         if (!data.isObject()) {
@@ -94,9 +100,7 @@ public class CourseWeaveClient {
     }
 
     private JsonNode getData(String path, String token) {
-        if (configError != null) {
-            throw new IntegrationException(503, configError);
-        }
+        ensureConfigured();
         HttpRequest request;
         try {
             request = HttpRequest.newBuilder(baseUri.resolve(path))

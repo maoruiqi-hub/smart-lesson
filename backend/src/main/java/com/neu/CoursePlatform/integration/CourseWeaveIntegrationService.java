@@ -40,6 +40,11 @@ public class CourseWeaveIntegrationService {
         this.courseService = courseService;
     }
 
+    public void requireAvailable() {
+        ensureAvailable();
+        client.ensureConfigured();
+    }
+
     public Resolved establish(String token, long classId) {
         ensureAvailable();
         if (token == null || token.isBlank()) {

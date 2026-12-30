@@ -81,6 +81,12 @@ public class CourseWeaveIntegrationController {
         if (!originAllowed(request, true)) {
             return fail(403, "请求来源不被允许");
         }
+        // Unavailable linkage must not disturb an independent local game session.
+        try {
+            service.requireAvailable();
+        } catch (IntegrationException ex) {
+            return fail(ex.status(), ex.getMessage());
+        }
         // Any exchange attempt first drops the previous linked session; a failed
         // validation must leave the browser logged out rather than stale.
         HttpSession previous = request.getSession(false);
