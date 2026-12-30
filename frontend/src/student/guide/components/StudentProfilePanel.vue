@@ -162,6 +162,7 @@ const {
   loadHome,
   refresh,
   sendFeedback,
+  reset,
   dispose
 } = props.guide || useGuideData(studentNo, courseId)
 
@@ -248,7 +249,11 @@ function syncTabToRoute(name) {
 
 watch(courseId, () => {
   if (!studentNo.value || !courseId.value) return
-  if (!props.guide) loadHome()
+  if (!props.guide) {
+    // 切课先同步清空旧上下文（首页、闯关、成绩与反馈状态），再按新课程加载
+    reset()
+    loadHome()
+  }
   if (!courseOptions.value.some(c => c.courseCode === String(courseId.value))) loadCourses()
 })
 

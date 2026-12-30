@@ -22,6 +22,7 @@ vi.mock('../useGuideData', async () => {
     refresh: vi.fn(),
     sendFeedback: vi.fn(),
     updateFocus: vi.fn(),
+    reset: vi.fn(),
     dispose: vi.fn()
   }
   return { useGuideData: () => state }
@@ -236,6 +237,28 @@ describe('DataCenter 学习驾驶舱', () => {
     select.vm.$emit('change', '2')
     await flushPromises()
     expect(replace).toHaveBeenCalledWith({ name:'DataCenter', query:{courseId:'2'} })
+    wrapper.unmount()
+  })
+
+  it('首页接口失败时课程能力雷达仍独立可用', async () => {
+    guide.home.value = null
+    guide.homeError.value = '学习驾驶舱数据暂不可用'
+    const { wrapper } = await mountCenter('/data-center?courseId=1&tab=home')
+    expect(wrapper.text()).toContain('学习驾驶舱数据暂不可用')
+    await wrapper.get('#tab-ability').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="ability-stub"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('切换课程时先同步清空旧上下文再重载', async () => {
+    guide.home.value = sampleHome()
+    const { wrapper, router } = await mountCenter('/data-center?courseId=1&tab=home')
+    const resetCallsBefore = guide.reset.mock.calls.length
+    await router.push('/data-center?courseId=2&tab=home')
+    await flushPromises()
+    expect(guide.reset.mock.calls.length).toBeGreaterThan(resetCallsBefore)
+    expect(guide.reset.mock.invocationCallOrder.at(-1)).toBeLessThan(guide.loadHome.mock.invocationCallOrder.at(-1))
     wrapper.unmount()
   })
 })
