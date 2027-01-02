@@ -64,8 +64,9 @@ public class PaperKnowledgeService {
     public static String capture(Question q) {
         List<Long> ids = q.getValidKnowledgeNodeIds();
         var names = ids.stream().map(id -> q.getKnowledgeNodeNames().get(q.getKnowledgeNodeIds().indexOf(id))).toList();
+        // Match the database scale even when the question was created in this persistence context.
         return QuestionRules.json(new Content(q.getId(),q.getCatalogNodeId(),q.getQuestionType(),q.getStem(),
-                q.getOptionsJson(),q.getAnswerJson(),q.getAnalysis(),q.getDifficulty(),q.getScore(),
+                q.getOptionsJson(),q.getAnswerJson(),q.getAnalysis(),q.getDifficulty(),q.getScore().setScale(2),
                 q.getCodingLanguage(),q.getJudgeConfigJson(),ids,names));
     }
 

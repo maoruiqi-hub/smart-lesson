@@ -2,6 +2,7 @@
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
 import * as echarts from 'echarts'
 import type { Book } from '../../api/gradebook'
+import { taskTitle } from '../../utils/taskTitle'
 
 const props=defineProps<{rows:Book['trend']; individual?:boolean}>()
 const chart=ref<HTMLElement>()
@@ -12,7 +13,7 @@ function render() {
   if (!chart.value || !chart.value.clientWidth) return
   if (!hasData.value) { instance?.clear(); return }
   instance??=echarts.init(chart.value)
-  const rows=props.rows
+  const rows=props.rows.map(row=>({...row,taskTitle:taskTitle(row.taskTitle)}))
   const lines = props.individual ? [
     {name:'个人成绩',key:'score',color:'#067d70'},{name:'班级平均',key:'average',color:'#748ea7'},
   ] as const : [

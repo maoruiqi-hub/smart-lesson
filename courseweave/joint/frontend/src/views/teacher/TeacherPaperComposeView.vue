@@ -188,7 +188,7 @@ async function persist(status: 'DRAFT' | 'READY', openPublish=false) {
 </script>
 
 <template>
-  <div v-loading="loading" class="sc-page compose" :data-panel="auto ? undefined : manualPanel" :class="{ 'list-page': !completed && (!auto || !configuring) }">
+  <div v-loading="loading" class="sc-page compose assessment-scope" :data-panel="auto ? undefined : manualPanel" :class="{ 'list-page': !completed && (!auto || !configuring) }">
     <header ref="toolbar" class="sc-head">
       <PaperComposeNav :active="auto ? 'auto' : 'manual'" />
       <div v-if="completed" class="sc-tools">
@@ -219,7 +219,7 @@ async function persist(status: 'DRAFT' | 'READY', openPublish=false) {
       <SegmentedControl v-if="!auto" v-model="manualPanel" class="manual-panels" label="组卷工作区"
         :options="[{ id:'basics', label:'试卷信息', short:'信息' }, { id:'bank', label:'从题库选题', short:'选题' },
         { id:'basket', label:'试题篮', short:'题篮', count:rows.length }]" />
-      <div class="sc-panel basics" :class="{auto}" :inert="disabled">
+      <div class="analysis-block basics" :class="{auto}" :inert="disabled">
         <label>试卷名称<el-input v-model="form.title" maxlength="160" aria-label="试卷名称" /></label>
         <label>考试时长<el-input-number v-model="form.minutes" :precision="0" :min="1" :max="1440" :controls="false" aria-label="考试时长" /> 分钟</label>
         <label v-if="auto">目标总分<el-input-number v-model="rule.totalScore" :precision="2" :min=".01" :controls="false" aria-label="目标总分" /> 分</label>
@@ -240,26 +240,24 @@ async function persist(status: 'DRAFT' | 'READY', openPublish=false) {
           <GenerationSummaryPanel :rows="rows" :result="result" :checking="checking" :rule="rule" />
         </div>
         <div v-else class="manual" :inert="disabled">
-          <section class="sc-panel list-stack">
-            <QuestionList ref="list" :questions="bank" compose :picked="picked" @selected="selected = $event" @picked="q => add([q])">
-              <template #heading>
-                <div class="sc-head">
-                  <h2>从题库选题</h2>
-                  <el-dropdown trigger="click">
-                    <el-button>新增题目<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
-                    <template #dropdown>
-                      <el-dropdown-menu>
-                        <el-dropdown-item v-for="(type,key) in backendTypes" :key="key" @click="selectedType = key">
-                          {{ typeLabels[type] }}
-                        </el-dropdown-item>
-                      </el-dropdown-menu>
-                    </template>
-                  </el-dropdown>
-                </div>
-              </template>
-              <el-button size="small" type="primary" @click="add(selected)">加入试题篮</el-button>
-            </QuestionList>
-          </section>
+          <QuestionList ref="list" :questions="bank" compose :picked="picked" @selected="selected = $event" @picked="q => add([q])">
+            <template #filterHeader>
+              <div class="sc-head">
+                <h2>从题库选题</h2>
+                <el-dropdown trigger="click">
+                  <el-button>新增题目<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item v-for="(type,key) in backendTypes" :key="key" @click="selectedType = key">
+                        {{ typeLabels[type] }}
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
+            </template>
+            <el-button size="small" type="primary" @click="add(selected)">加入试题篮</el-button>
+          </QuestionList>
           <PaperBasket v-model="rows" :busy="disabled" />
         </div>
       </template>
@@ -273,10 +271,10 @@ async function persist(status: 'DRAFT' | 'READY', openPublish=false) {
 </template>
 
 <style scoped>
-.compose { gap:14px; }
-.compose > header { padding:5px 0; }
+.compose { gap:16px; }
+.compose > header { position:sticky; z-index:10; top:0; background:#f5f7f8; padding:5px 0; }
 .saved { color:#126657; }
-.basics { display:grid; grid-template-columns:minmax(220px,1.1fr) auto minmax(190px,1fr); padding:14px 20px; gap:18px; }
+.basics { display:grid; grid-template-columns:minmax(220px,1.1fr) auto minmax(190px,1fr); padding:14px 16px; gap:18px; }
 .basics.auto { grid-template-columns:minmax(250px,1.3fr) auto auto minmax(180px,1fr); }
 .basics label { min-width:0; display:flex; align-items:center; gap:9px; font-size:14px; white-space:nowrap; }
 .basics .el-input-number { width:76px; }
@@ -323,17 +321,14 @@ async function persist(status: 'DRAFT' | 'READY', openPublish=false) {
   .compose.list-page { gap:6px }
 
 }
-.manual > section { padding-inline:17px; }
 .done { text-align:center; padding-block:52px; }
 .done p { color:#5a737d; margin-block:20px; }
 @media (max-height:800px) {
   .compose.list-page > header { padding:0; }
   .compose.list-page .basics { padding-block:8px; }
-  .manual > .list-stack { padding-block:10px; }
   .manual .sc-head { margin-bottom:5px; }
 }
 @media (min-width:761px) and (max-height:600px) {
-  .manual > .list-stack { padding-block:6px }
 }
 @media (max-width:1440px) {
   .actions { gap:7px; }

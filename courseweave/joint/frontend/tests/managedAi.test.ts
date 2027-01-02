@@ -23,6 +23,20 @@ it('shows teaching actions without exposing even legacy provider fields or askin
   expect(api.post).not.toHaveBeenCalled()
   expect(api.delete).not.toHaveBeenCalled()
 })
+it('shows partial availability and preserves each workflow status',async()=>{
+  const scenes={GRAPH:false,CHAT:false,CATALOG:false,HOMEWORK:true,EXAM:true,PAPER:true,RECOMMENDATION:true}
+  api.get.mockResolvedValue({data:{active:true,scenes}})
+  const page=mount(TeachingAi,{global:{plugins:[ElementPlus]}})
+  await flushPromises()
+  expect(page.text()).toContain('AI 部分可用')
+  expect(sceneStatus.value).toEqual(scenes)
+  await page.get('button').trigger('click')
+  await flushPromises()
+  const text=document.querySelector('.el-dialog')!.textContent!
+  expect(text).toContain('智能组卷可用')
+  expect(text).toContain('课程答疑暂不可用')
+})
+
 it('rechecks an unavailable course service and clears state on logout',async()=>{
   api.get.mockResolvedValueOnce({data:{active:false,scenes:{HOMEWORK:false}}})
     .mockResolvedValueOnce({data:{active:true,scenes:{HOMEWORK:true}}})

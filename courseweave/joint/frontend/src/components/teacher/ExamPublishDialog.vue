@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { invalidateClassEvidence } from '../teaching/classEvidence'
+import TablePagination from '../TablePagination.vue'
+import { useTablePage } from '../../composables/useTablePage'
+import { useListTable } from '../../composables/useListTable'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getPapers, type PaperItem } from '../../api/papers'
 import { publicationHistory, publishExam, type PublishRecord, type PublicationTarget } from '../../api/examSessions'
 import { teaching } from '../../stores/teaching'
-import { invalidateClassEvidence } from '../teaching/classEvidence'
 import { examError as getErrorMessage, publicationId } from '../../utils/examSession'
 
 const visible = defineModel<boolean>({ required: true })
@@ -13,6 +16,11 @@ const emit = defineEmits<{ published: [number[]] }>()
 const router = useRouter()
 const paper = ref<PaperItem>()
 const records = ref<PublishRecord[]>([])
+const stateTypes: Record<string,'primary'|'success'|'warning'|'info'> = {
+  '进行中':'primary', '待批改':'warning', '已完成':'success', '成绩已发布':'success',
+}
+const {page,pageSize,visibleRows}=useTablePage(()=>records.value)
+useListTable(page,pageSize,records)
 const mode = ref<'form' | 'history' | 'success'>('form')
 const busy = ref(false)
 const loading = ref(false)
@@ -24,9 +32,6 @@ const classLabel = (id: number) => teaching.classes.find(c => c.id === id)?.seme
 const form = reactive({ taskTitle: '', classIds: [] as number[], description: '', durationMinutes: 90,
   counted: true, scoreComponent: '', startAt: '', deadlineAt: '', individual: false })
 const slots = reactive<Record<number, PublicationTarget>>({})
-const schedules = computed(() => form.individual && form.classIds.length
-  ? form.classIds.map(id => ({ id, label: className(id), times: slots[id]! }))
-  : [{ id: 0, label: '统一考试时间', times: form }])
 const requestId = ref('')
 const chapters = computed(() => new Set(paper.value?.questions.map(q => q.catalogNodeId).filter(Boolean)).size)
 const tags = computed(() => new Set(paper.value?.questions.flatMap(q => q.knowledgeNodeIds ?? [])).size)
@@ -92,8 +97,8 @@ async function submit() {
     ids.value = (await publishExam(paper.value.id, { revision:paper.value.revision, requestId:requestId.value, targets,
       taskTitle:form.taskTitle.trim(), durationMinutes:form.durationMinutes, description:form.description,
       counted:form.counted, scoreComponent:form.scoreComponent })).data
-    form.classIds.forEach(id => invalidateClassEvidence(id))
     mode.value = 'success'
+    form.classIds.forEach(id => invalidateClassEvidence(id))
     emit('published', ids.value)
   } catch (reason) { error.value = getErrorMessage(reason, '发布未确认，请检查发布记录后重试。') }
   finally { busy.value = false }
@@ -105,17 +110,20 @@ function view(taskId: number) {
 </script>
 
 <template>
-  <el-dialog v-model="visible" class="editor-dialog exam-publish-dialog" :title="mode === 'history' ? '考试发布记录' : mode === 'success' ? '考试已发布' : '发布考试'"
+  <el-dialog v-model="visible" class="exam-publish-dialog assessment-scope" :title="mode === 'history' ? '考试发布记录' : mode === 'success' ? '考试已发布' : '发布考试'"
     :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" width="min(760px,94vw)" align-center destroy-on-close append-to-body>
     <div v-if="loading" v-loading="true" style="min-height:140px"></div>
     <section v-else-if="mode === 'history'">
-      <el-table :data="records" empty-text="尚未发布考试" max-height="460">
+      <el-table class="teacher-table" ref="listTable" :data="visibleRows" empty-text="尚未发布考试" max-height="460">
         <el-table-column label="教学班 / 考试" min-width="156"><template #default="{ row }"><strong>{{ className(row.classId) }}</strong><br>{{ row.taskTitle }}</template></el-table-column>
         <el-table-column label="起止时间" width="156"><template #default="{ row }">{{ dateText(row.startAt) }}<br>{{ dateText(row.deadlineAt) }}</template></el-table-column>
-        <el-table-column label="状态" prop="state" width="104" />
-        <el-table-column label="已交 / 待批" width="100"><template #default="{row}">{{ row.submitted }} / {{ row.pending }}</template></el-table-column>
-        <el-table-column label="操作" width="98"><template #default="{row}"><el-button link type="primary" @click="view(row.taskId)">查看答卷</el-button></template></el-table-column>
+        <el-table-column label="状态" width="108" align="center">
+          <template #default="{row}"><el-tag size="small" :type="stateTypes[row.state] || 'info'">{{ row.state }}</el-tag></template>
+        </el-table-column>
+        <el-table-column label="已交 / 待批" width="100" align="center"><template #default="{row}">{{ row.submitted }} / {{ row.pending }}</template></el-table-column>
+        <el-table-column label="操作" width="106" align="center"><template #default="{row}"><el-button plain size="small" type="primary" @click="view(row.taskId)">查看答卷</el-button></template></el-table-column>
       </el-table>
+      <TablePagination v-model:current-page="page" v-model:page-size="pageSize" :total="records.length"/>
     </section>
     <section v-else-if="mode === 'success'" class="success">
       <p>{{ form.taskTitle }} 已发布至 {{ ids.length }} 个教学班。</p>
@@ -123,32 +131,33 @@ function view(taskId: number) {
     </section>
     <template v-else-if="paper">
       <div class="paper-summary"><strong>{{ paper.paperTitle }}</strong><span>第 {{ paper.revision }} 版 · {{ paper.questions.length }} 题 · {{ paper.totalScore }} 分 · {{ chapters }} 个章节 · {{ tags }} 个知识点</span></div>
-      <el-form label-position="top" class="editor-grid publish-fields">
+      <el-form label-position="top" class="publish-fields">
         <el-form-item label="考试名称" required><el-input v-model="form.taskTitle" maxlength="160" /></el-form-item>
         <el-form-item label="考试时长（分钟）" required><el-input-number v-model="form.durationMinutes" :min="1" :max="1440" :precision="0" /></el-form-item>
-        <el-form-item label="目标教学班" required class="editor-wide">
-          <el-select v-model="form.classIds" multiple clearable filterable placeholder="选择一个或多个开放教学班">
+        <el-form-item label="目标教学班" required class="wide">
+          <el-select v-model="form.classIds" multiple clearable filterable placeholder="开放教学班（可多选）">
             <el-option v-for="c in classChoices" :key="c.id" :label="className(c.id)" :value="c.id">{{ className(c.id) }} · {{ classLabel(c.id) }}</el-option>
           </el-select>
         </el-form-item>
-        <div class="editor-wide editor-section editor-heading">
-          <strong>考试时间（北京时间）</strong>
-          <el-checkbox v-if="form.classIds.length > 1" v-model="form.individual">分班设置时间</el-checkbox>
+        <div class="wide schedule"><span>考试时间（北京时间）</span><el-checkbox v-if="form.classIds.length > 1" v-model="form.individual">分班设置时间</el-checkbox></div>
+        <div v-if="!form.individual || !form.classIds.length" class="wide times">
+          <el-date-picker v-model="form.startAt" type="datetime" placeholder="开始时间" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm:ss" />
+          至
+          <el-date-picker v-model="form.deadlineAt" type="datetime" placeholder="截止时间" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm:ss" />
         </div>
-        <div v-for="entry in schedules" :key="entry.id" class="editor-wide editor-grid" role="group" :aria-label="entry.label">
-          <strong v-if="entry.id" class="editor-wide">{{ entry.label }}</strong>
-          <el-form-item label="开始时间">
-            <el-date-picker popper-class="editor-calendar" v-model="entry.times.startAt" type="datetime" placeholder="开始时间" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm:ss" />
-          </el-form-item>
-          <el-form-item label="截止时间">
-            <el-date-picker popper-class="editor-calendar" v-model="entry.times.deadlineAt" type="datetime" placeholder="截止时间" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm:ss" />
-          </el-form-item>
-        </div>
+        <template v-else>
+          <div v-for="id in form.classIds" :key="id" class="wide times">
+            <span>{{ className(id) }}</span>
+            <el-date-picker v-model="slots[id]!.startAt" type="datetime" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm:ss" />
+            至
+            <el-date-picker v-model="slots[id]!.deadlineAt" type="datetime" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm:ss" />
+          </div>
+        </template>
         <el-form-item label="成绩设置"><el-switch v-model="form.counted" active-text="计入课程成绩" /></el-form-item>
         <el-form-item v-if="form.counted" label="成绩构成"><el-select v-model="form.scoreComponent"><el-option v-for="c in components" :key="c" :value="c" /></el-select></el-form-item>
-        <el-form-item label="考试说明" class="editor-wide"><el-input v-model="form.description" type="textarea" :rows="2" maxlength="2000" placeholder="填写作答要求（可选）" /></el-form-item>
+        <el-form-item label="考试说明" class="wide"><el-input v-model="form.description" type="textarea" :rows="2" maxlength="2000" placeholder="填写作答要求（可选）" /></el-form-item>
       </el-form>
-      <div class="notice"><span v-if="form.classIds.length">发布至 {{ form.classIds.map(className).join('、') }}。</span>个人限时或统一截止时间先到即交卷。</div>
+      <div class="notice">个人限时或考试截止时间先到即交卷。</div>
     </template>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <template #footer>
@@ -160,9 +169,18 @@ function view(taskId: number) {
 </template>
 
 <style scoped>
-.paper-summary { display: grid; gap: 6px; margin-bottom: var(--editor-gap); color: #526673 }
-.paper-summary strong { font-size: 16px; color: #20363e }
-.success p { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px }
+:global(.exam-publish-dialog.el-dialog) { margin-block:auto !important; max-height:calc(100dvh - 48px); display:flex; flex-direction:column; }
+:global(.exam-publish-dialog .el-dialog__body) { overflow:auto; min-height:0; }
+.paper-summary { display:flex; flex-direction:column; gap:6px; padding:14px 16px; color:#175e59; background:#eef7f5; border-left:3px solid #157d71; }
+.paper-summary strong { font-size:16px; }
+.publish-fields { display:grid; grid-template-columns:1.7fr 1fr; gap:16px 20px; margin-top:18px; }
+.publish-fields :deep(.el-form-item) { min-width:0; margin:0; }
+.publish-fields :deep(.el-input-number) { width:100%; }
+.wide { grid-column:1/-1; }
+.schedule, .times, .success p { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.times { flex-wrap:wrap; }
+.times :deep(.el-date-editor) { flex:1; min-width:170px; }
 .notice, .error { margin:12px 0 0; line-height:1.7; color:#4c616f; }
 .error { color:#b12a30; }
+@media(max-width:600px){.publish-fields{grid-template-columns:1fr}.times { flex-direction:column; }}
 </style>

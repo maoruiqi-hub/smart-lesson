@@ -392,7 +392,7 @@ onMounted(fetchTasks)
   font-size: 14px;
   line-height: 1.6;
 }
-.task-meta-row strong { color: #05665a }
+.task-meta-row strong { color: var(--primary-hover) }
 .task-desc { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--text-regular) }
 
 .task-desc summary:hover { text-decoration: underline }

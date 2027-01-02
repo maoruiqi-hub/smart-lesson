@@ -59,6 +59,44 @@ class PaperSelectionTest {
     }
 
     @Test
+    void focusMayNeedToRevisitWhichQuestionCoversARequiredPoint() {
+        var data = List.of(q(1,"SINGLE","EASY",1L), q(2,"SINGLE","HARD",1L),
+                q(3,"JUDGE","EASY",2L), q(4,"JUDGE","HARD",2L));
+        var priority = List.of(1L,2L,3L);
+        var rules = pair("GENERATE",List.of(1L,2L),null,null,null);
+        var focused = new PaperSelection(rules,data,Map.of(),priority).solve();
+        assertThat(focused.questions()).extracting(Row::id).containsExactly(2L,3L);
+        var locked = pair("GENERATE",List.of(1L,2L),List.of(1L),null,null);
+        assertThat(new PaperSelection(locked,data,Map.of(),priority).solve().questions())
+                .extracting(Row::id).containsExactly(1L,4L);
+    }
+
+    @Test
+    void focusedPaperReservesOnlyTheSlotsNeededForOtherRequiredPoints() {
+        var pool = new ArrayList<Candidate>();
+        var priority = new ArrayList<Long>();
+        var required = new ArrayList<Long>();
+        for (long node=1; node<=10; node++) {
+            required.add(node);
+            for (String type : List.of("SINGLE","FILL","MULTIPLE")) {
+                for (int i=0; i<10; i++) {
+                    long id = pool.size()+1L;
+                    pool.add(q(id,type,PaperSelection.LEVELS.get(i%3),node));
+                    if (node == 1) priority.add(id);
+                }
+            }
+        }
+        var quota = new Quota(5,BigDecimal.ONE);
+        var rule = new Rules("GENERATE",BigDecimal.valueOf(15),
+                Map.of("SINGLE",quota,"FILL",quota,"MULTIPLE",quota),RATIOS,null,required,required,
+                null,null,null,null,true,false,0L,null,null);
+        var result = new PaperSelection(rule,pool,Map.of(),priority).solve();
+        assertThat(result.feasible()).isTrue();
+        assertThat(result.summary().coveredNodeIds()).containsExactlyInAnyOrderElementsOf(required);
+        assertThat(result.questions().stream().filter(r -> priority.contains(r.id())).count()).isEqualTo(6);
+    }
+
+    @Test
     void rejectsExclusionsAndJointlyImpossibleKnowledgeEvenWithEnoughInventory() {
         var data = List.of(q(17,"SINGLE","EASY",1L),q(42,"SINGLE","HARD",2L),
                 q(103,"JUDGE","EASY",3L),q(206,"JUDGE","HARD",3L));
@@ -127,17 +165,23 @@ class PaperSelectionTest {
             var required = List.of(1L,2L,3L,4L);
             var rule = new Rules("GENERATE",BigDecimal.valueOf(3),types,RATIOS,null,null,required,null,
                     null,excluded,locked,true,true,(long)trial,null,null);
-            boolean found = false;
+            var priority = pool.stream().map(Candidate::id).filter(id -> id % 5 < 3).toList();
+            int best = -1;
             // Three questions at 30/50/20 require exactly one of each difficulty.
             for (int i=0; i<9; i+=3) for (int j=1; j<9; j+=3) for (int k=2; k<9; k+=3) {
                 var candidates = List.of(pool.get(i),pool.get(j),pool.get(k));
                 if (!locked.isEmpty() && i != 0 || k == 8) continue;
                 if (candidates.stream().map(Candidate::difficulty).distinct().count() == 3 &&
                         candidates.stream().flatMap(c -> c.nodes().stream()).distinct().count() == 4)
-                    found = true;
+                    best = Math.max(best,(int)candidates.stream().filter(c -> priority.contains(c.id())).count());
             }
+            boolean found = best >= 0;
             if (found) feasible++;
             assertThat(solve(rule,pool).feasible()).as("candidate set %s",trial).isEqualTo(found);
+            var focused = new PaperSelection(rule,pool,Map.of(),priority).solve();
+            assertThat(focused.feasible()).as("focused set %s",trial).isEqualTo(found);
+            if (found) assertThat(focused.questions().stream().filter(r -> priority.contains(r.id())).count())
+                    .as("best feasible priority hits, set %s",trial).isEqualTo(best);
         }
         assertThat(feasible).isBetween(1,249);
     }

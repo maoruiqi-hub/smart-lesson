@@ -129,7 +129,7 @@ function deadline(task: StudentTaskSummary) {
                 <h3>{{ hasLesson ? (lesson?.lastLearn || '上次学习') : (chapterCount ? '已发布 ' + chapterCount + ' 章' : '课程学习') }}</h3>
                 <span v-if="currentClass?.teacherName" class="teacher">{{ currentClass.teacherName }}</span>
                 <div class="progress-bar" v-if="hasLesson">
-                  <el-progress :percentage="lesson?.progress ?? 0" :show-text="false" color="#077466" aria-label="视频进度" />
+                  <el-progress :percentage="lesson?.progress ?? 0" :show-text="false" color="var(--el-color-primary)" aria-label="视频进度" />
                   <b>{{ lesson?.progress ?? 0 }}%</b>
                 </div>
                 <RouterLink class="continue-btn" :to="lesson?.link || '/student/courses'">
@@ -175,7 +175,7 @@ function deadline(task: StudentTaskSummary) {
             </header>
             <div v-if="report" class="progress-body">
               <el-progress type="circle" :width="120" :stroke-width="8" :percentage="report.completionRate ?? 0"
-                color="#10b981" aria-label="任务完成率">
+                color="var(--el-color-primary)" aria-label="任务完成率">
                 <span class="percentage">{{ report.totalTasks ? report.completionRate + '%' : '—' }}</span>任务完成率
               </el-progress>
               <dl>
@@ -296,7 +296,7 @@ header button:hover { color: var(--primary-hover) }
   min-height: 156px;
   border-radius: 12px;
   color: white;
-  background: linear-gradient(135deg, #09574f, #086c61 78%, #197e6d);
+  background: linear-gradient(135deg, #1e1b4b, #312e81 78%, #473181);
   overflow-wrap: anywhere;
 }
 .video-cover .el-icon {
@@ -309,7 +309,7 @@ header button:hover { color: var(--primary-hover) }
   background: rgb(255 255 255 / 12%);
 }
 .video-cover strong { font-size: 18px; margin: 8px 0 4px }
-.video-cover span { color: #d7f4ee; font-size: 13px }
+.video-cover span { color: #e1e6ff; font-size: 13px }
 .course-details { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; overflow-wrap: anywhere }
 .semester { background: #f1f5f9; border-radius: 6px; padding: 4px 8px; color: #475569; font-size: 13px }
 .course-details h3 { font-size: 17px; line-height: 1.35 }
@@ -372,15 +372,17 @@ header button:hover { color: var(--primary-hover) }
 .deadline { max-width: 45%; color: #40516b; font-size: 13px; text-align: right }
 .overdue { color: #b83737 }
 footer { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; color: #475569 }
-footer .el-icon, .join-class .el-icon { color: #0caa7b }
+footer .el-icon { color: var(--success-color) }
+.join-class .el-icon { color: var(--primary-color) }
 .progress-body { display: flex; gap: 20px; align-items: center; margin-block: 20px }
 .progress-body :deep(.el-progress__text) { font-size: 13px !important; color: var(--muted) }
 .percentage { display: block; margin-bottom: 7px; font-size: 27px; font-weight: 700; color: var(--text-main) }
 dl { display: grid; flex: 1; gap: 16px }
 dl > div, .grade-row { display: flex; align-items: center; gap: 8px; justify-content: space-between }
 dt { color: #53637d; font-size: 13px }
-dt::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #10b981 }
+dt::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--el-color-primary-light-3) }
 dl div:nth-child(2) dt::before { background: var(--primary-color) }
+dl div:nth-child(3) dt::before { background: var(--primary-hover) }
 dd { font-weight: 600 }
 .latest { padding-top: 16px; border-top: 1px solid var(--line) }
 .latest header { margin-bottom: 8px }
@@ -393,14 +395,14 @@ dd { font-weight: 600 }
 .reminders { overflow-wrap: anywhere }
 .timeline-item:last-child { padding-bottom: 0 }
 .timeline-item {
-  --accent: #077466;
-  --surface: #e8f6f3;
+  --accent: var(--primary-color);
+  --surface: var(--el-color-primary-light-9);
   position: relative;
   display: flex;
   gap: 12px;
   padding: 3px 0 24px 20px;
 }
-.timeline-item.GRADE { --accent: #0daa78; --surface: #e9faf4 }
+.timeline-item.GRADE { --accent: var(--primary-hover); --surface: var(--el-color-primary-light-9) }
 .timeline-item.TASK_DUE { --accent: #d76312; --surface: #fff3e6 }
 .timeline-item::before {
   content: '';

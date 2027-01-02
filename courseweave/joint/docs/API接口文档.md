@@ -4,6 +4,7 @@ Python 编程与数据分析基础  |  课程大脑、教学评价与学情分�
 ## 修订记录
 | 版本 | 日期 | 范围 | 核对依据 |
 |---|---|---|---|
+| 1.8 集成 | 2027-01-02 | 增补班级薄弱点查询和试卷预览、修改、确认，保留原有组卷接口 | ExamPaperController · [OpenAPI](../delivery/openapi.json) |
 | 1.8 本地 | 2026-12-30 | 校对联合版 200 条路径、241 个操作，新增共享出处分页查询与撤回，补充教学证据板人工已确认口径、构图疑似代码符号提示及过程题首偏步诊断 | [课程大脑联调](课程大脑联调.md) · [OpenAPI](../delivery/openapi.json) |
 | 1.8 本地 | 2026-12-29 | 校对联合版 198 条路径、239 个操作，补齐构图、资源、课次、课堂反馈、助手与教学 AI 状态 | [课程大脑联调](课程大脑联调.md) · [OpenAPI](../delivery/openapi.json) |
 | 1.4 本地 | 2026-12-28 | 课件引擎、作业提交方式、批改能力与助手送审 | [课程大脑联调](课程大脑联调.md) · [OpenAPI](../delivery/openapi.json) |
@@ -15,9 +16,9 @@ Python 编程与数据分析基础  |  课程大脑、教学评价与学情分�
 ## 第一章  项目与接口概述
 本系统对一门 Python 课程提供多教学班的考核和学习分析。教学班承载成员、任务、考试、成绩与视频记录，知识点按课程维护。子项目二可读取教师负责班级的聚合结果和单人在班成绩。跨系统开发先读第二至四章和第十七章。
 
-与接收版本 ffa6841 比较，保留原有 167 条路径、205 个操作，新增 33 条路径、36 个操作。第六章列出教师端新增操作，课堂练习的本人接口与跨组调用见第十七章。
+与接收版本 ffa6841 比较，保留原有 167 条路径、205 个操作，新增 37 条路径、40 个操作。第六章列出教师端新增操作，课堂练习的本人接口与跨组调用见第十七章。
 
-主应用运行时共有 200 条路径、241 个方法与路径组合。附录 D 为完整索引，openapi.json 可导入接口客户端。它基于运行服务导出，另补充动态对象、鉴权与二进制响应。接口中的编号是样例，来自隔离环境或合成示例。实际调用需使用本环境返回的编号。具体得分和统计按调用时的数据库快照决定。
+主应用运行时共有 204 条路径、245 个方法与路径组合。附录 D 为完整索引，openapi.json 可导入接口客户端。它基于运行服务导出，另补充动态对象、鉴权与二进制响应。接口中的编号是样例，来自隔离环境或合成示例。实际调用需使用本环境返回的编号。具体得分和统计按调用时的数据库快照决定。
 
 边界包括 3 个未启用的旧路由，详见附录 C。可选 Kingbase 兼容模块不属于本版主应用契约。AI 章节以真实文件解析、受控模拟返回和教师确认后的数据说明格式，不承诺在线供应商一定响应。
 
@@ -564,6 +565,46 @@ POST /api/questions/export
 先求解再保存试卷。优先约束题型数量、分值、知识点、排除项与难度。feasible=false 时向教师展示 reason 和 messages，禁止按成功处理。规则算法与 AI 组卷是独立入口。
 
 POST /api/papers/ai-generate 可传 includePublic=true 加入本课程只读公共题，默认仅个人题。由模型提出候选题号顺序，规则求解器核对题型、难度和必选知识点，分值精确到 0.01 分。成功保存试卷后仍须单独发布。限流返回 429，不自动重试。
+
+### AI 组卷前的班级分析
+GET /api/papers/ai-weaknesses?classId=17
+
+仅本课程的任课教师可查。按当前在班学生已发布、计分且批改完整的考试记录计算，以考试发布时的知识点快照为准。没有有效作答的知识点不参与判断。
+
+响应中的 `classId`、`className` 标识分析对象，`assessedCount` 是有成绩的知识点数。`weakPoints` 各项含 `nodeId`、`name`、平均掌握度 `average`（百分数）、有效人数 `valid`、低于 60% 的人数 `weakCount` 和小样本标记 `small`。平均掌握度低于 60% 或至少半数有效学生低于 60% 时列入。先列样本充分的知识点，各组按掌握度升序。少于两次考试、两道题、三名学生或有效人数不足全班一半时标为小样本，仅作参考。
+
+### AI 组卷
+先调用 `POST /api/papers/ai-preview` 生成预览。教师可以多次修改，只有确认时才创建试卷和题目关联。兼容接口仍可直接生成。预览由当前教师持有，在服务端内存中保留一小时，重启后须重新生成。
+
+| 组卷方向 `focusMode` | 输入与选题方式 |
+| --- | --- |
+| `BALANCED` | 默认均衡覆盖，兼容原有请求。 |
+| `CLASS_WEAKNESS` | 必传 `classId`，可用 `focusText` 补充要求。后端重新分析成绩，只向模型提供候选题涉及的薄弱点汇总。 |
+| `TEACHER_FOCUS` | 必填 `focusText`，如“侧重列表切片与字典遍历，重点考查代码输出”。没有直接文字匹配时由模型根据题干和知识点名称判断。 |
+
+教师输入最多 300 字。示例请求如下。
+
+```json
+{
+  "focusMode": "CLASS_WEAKNESS",
+  "classId": 17,
+  "includePublic": true,
+  "focusText": "加强代码阅读",
+  "paperTitle": "Python 巩固练习",
+  "durationMinutes": 60,
+  "totalScore": 100,
+  "questionTypeCounts": {"single": 6, "multiple": 2, "fill": 4, "short": 2},
+  "difficultyRatios": {"easy": 0.4, "medium": 0.4, "hard": 0.2},
+  "knowledgeNodeIds": []
+}
+```
+
+题量为 1 至 100，难度比例之和为 1。默认仅使用教师个人题库。显式传入 includePublic=true 可以加入本课程只读公共题。指定范围后，每道题至少关联其中一个知识点，整卷须覆盖全部指定知识点。班级模式下，范围内须有可用薄弱点且至少命中一道题。优先题充足时要求题量过半，题型、难度或题库限制下以可行组合的命中量为准。无成绩、无薄弱点、条件冲突时返回 400 并提示调整。校验失败不保存试卷。
+
+预览返回 `previewId`、`paperTitle`、`durationMinutes`、`totalScore` 和按题号排列的 `questions`。每题含题库编号 `id`、题干、题型、难度、选项、答案、解析、知识点和本卷分值 `questionScore`。答案和解析仅供教师预览，不发送给模型。
+
+- `POST /api/papers/ai-revise` 接收 `{"previewId":"当前预览编号","prompt":"把第 3 题换成列表切片题"}`。每轮修改要求为 1 至 300 个字符。模型参考当前选题、分值和最近五轮要求，在原条件内调整。成功后返回完整的新预览和新的 `previewId`，旧编号失效。修改失败可继续使用当前预览。
+- `POST /api/papers/ai-confirm` 接收 `{"previewId":"最新预览编号"}`。服务端核对题目可用性、内容和知识点后按预览顺序保存，返回课程试卷。确认时不调用模型，不自动发布。创建人取当前登录教师，班级仅用作分析依据。`ruleJson` 记录原始组卷条件、最低重点题量 `minPriorityCount`、实际命中题号 `matchedQuestionIds` 和最终选题。
 
 ### 规则组卷
 POST /api/papers/generation
@@ -1431,6 +1472,10 @@ GET /api/gradebook?classId=700&page=1&pageSize=20 返回 students 和 stats，GE
 | GET | /api/papers | 教师 | Q classId knowledgeNodeIds |
 | POST | /api/papers | 教师 |  B JSON |
 | POST | /api/papers/ai-generate | 教师 |  B JSON |
+| POST | /api/papers/ai-confirm | 教师 |  B Confirmation |
+| POST | /api/papers/ai-preview | 教师 |  B JSON |
+| POST | /api/papers/ai-revise | 教师 |  B Revision |
+| GET | /api/papers/ai-weaknesses | 教师 | Q classId* |
 | POST | /api/papers/generation | 教师 |  B JSON |
 | PUT | /api/papers/{id} | 教师 |  B JSON |
 | DELETE | /api/papers/{id} | 教师 | — |

@@ -2,6 +2,7 @@ package com.smartcourse.backend.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.smartcourse.backend.common.BusinessException;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.math.*;
 import static com.smartcourse.backend.service.AiOutput.*;
 
@@ -112,6 +113,12 @@ public final class GradingRules {
         var node=object(raw);
         inspect(node);return node;
     }
+    // A space after '<' is common in Python comparisons, e.g. x < limit and y > 0.
+    // Reject real tags, plus spaced closing tags, bare tags and tags with assigned attributes.
+    private static final Pattern UNSAFE_TEXT=Pattern.compile(
+        "https?://|www\\.|javascript:|data:text/"
+        +"|<(?:[a-z]|\\s*/\\s*[a-z])[^>]*>"
+        +"|<\\s+[a-z][\\w:-]*(?:\\s*/?>|\\s++[^>=]*=[^>]*>)", Pattern.CASE_INSENSITIVE);
     private static void inspect(JsonNode node){
         if(node.isObject()){
             var fields=node.fields();
@@ -121,7 +128,7 @@ public final class GradingRules {
                 inspect(e.getValue());
             }
         }else if(node.isArray())node.forEach(GradingRules::inspect);
-        else if(node.isTextual()&&node.asText().matches("(?is).*(?:https?://|www\\.|javascript:|data:text/|<\\s*/?\\s*[a-z][^>]*>).*"))throw invalid();
+        else if(node.isTextual()&&UNSAFE_TEXT.matcher(node.asText()).find())throw invalid();
     }
     private static String quote(JsonNode n){
         if(!n.path("evidence").isTextual()||n.path("evidence").asText().length()>180)throw invalid();

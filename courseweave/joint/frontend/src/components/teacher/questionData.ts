@@ -7,6 +7,7 @@ export const backendTypes = {
   single: 'SINGLE', multiple: 'MULTIPLE', judge: 'JUDGE', fill: 'FILL', short: 'SHORT', coding: 'CODING',
 } as const
 export type QuestionType = keyof typeof backendTypes
+export const writingLines: Record<string, number> = { SHORT: 4, CODING: 7 }
 export const typeLabels: Record<RuleType, string> = {
   SINGLE: '单选题', MULTIPLE: '多选题', JUDGE: '判断题', FILL: '填空题', SHORT: '简答题', CODING: '编程题',
 }
@@ -47,6 +48,10 @@ export function readQuestionFields(source: QuestionSource) {
   }
   if (type === 'judge') answer = judgeMeaning(answer) || answer
   return { type: type ?? 'single', answer, options }
+}
+
+export function displayType(q: QuestionSource) {
+  return backendTypes[readQuestionFields(q).type]
 }
 
 export function displayAnswer(q: QuestionSource) {

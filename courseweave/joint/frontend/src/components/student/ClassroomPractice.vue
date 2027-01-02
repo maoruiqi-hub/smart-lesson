@@ -113,16 +113,16 @@ async function send(){
 </template>
 <style scoped>
 .outputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;margin-bottom:12px;font-size:13px}
-.practice{padding:16px 20px;border:1px solid #cfe3df;border-radius:10px;background:white;margin-bottom:16px}
+.practice{padding:16px 20px;border:1px solid #dce5ff;border-radius:10px;background:white;margin-bottom:16px}
 .line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.item{border-top:1px solid #e2eae9;margin-top:12px;padding-top:12px}
+.item{border-top:1px solid #e2e8f0;margin-top:12px;padding-top:12px}
 h2{font-size:17px;margin:0}small{color:#53686e;font-size:13px;font-weight:400}
 .item small{display:block;margin-top:5px}
 h3{font-size:17px;color:#19363e;line-height:1.65;margin:10px 0}
-.answer{line-height:1.8;max-height:58vh;overflow:auto}.answer .line{padding:8px 0;border-bottom:1px solid #e6edeb}
+.answer{line-height:1.8;max-height:58vh;overflow:auto}.answer .line{padding:8px 0;border-bottom:1px solid #e8edf4}
 .answer,.item{overflow-wrap:anywhere}
 .wrong{color:#a74c21}.correct{color:var(--el-color-primary)}
-.review b{margin-right:10px;color:#1c4846}
-.explain{white-space:pre-line;background:#eef7f4;color:#205650;padding:12px 14px;border-radius:6px}
+.review b{margin-right:10px;color:#1e386b}
+.explain{white-space:pre-line;background:var(--el-color-primary-light-9);color:#253f74;padding:12px 14px;border-radius:6px}
 .el-radio-group{margin-top:10px}
 </style>

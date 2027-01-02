@@ -99,6 +99,70 @@ export function generateAiPaper(data: {
   )
 }
 
+export type AiPaperFocus = 'BALANCED' | 'CLASS_WEAKNESS' | 'TEACHER_FOCUS'
+
+export interface PaperWeaknesses {
+  classId: number
+  className: string
+  assessedCount: number
+  weakPoints: {
+    nodeId: number
+    name: string
+    average: number
+    valid: number
+    weakCount: number
+    small: boolean
+  }[]
+}
+
+export function getPaperWeaknesses(classId: number) {
+  return request.get<unknown, { data: PaperWeaknesses }>('/api/papers/ai-weaknesses', {
+    params: { classId },
+    skipGlobalErrorMessage: true,
+  })
+}
+
+export interface AiPaperPreview {
+  previewId: string
+  paperTitle: string
+  durationMinutes: number
+  totalScore: number
+  questions: Pick<PaperQuestionDto, 'id' | 'questionType' | 'difficulty' | 'stem' | 'optionsJson'
+    | 'answerJson' | 'analysis' | 'score' | 'questionScore' | 'catalogNodeId' | 'knowledgeNodeIds' | 'knowledgeNodeNames'>[]
+}
+
+export function previewAiPaper(data: {
+  includePublic?: boolean
+  focusMode?: AiPaperFocus
+  focusText?: string
+  classId?: number
+  paperTitle: string
+  totalScore: number
+  durationMinutes: number
+  questionTypeCounts: Record<string, number>
+  difficultyRatios: Record<string, number>
+  knowledgeNodeIds: number[]
+  createdBy: number
+}) {
+  return request.post<unknown, { data: AiPaperPreview }>(
+    '/api/papers/ai-preview',
+    data,
+    { timeout: 195000, skipGlobalErrorMessage: true },
+  )
+}
+
+export function reviseAiPaper(previewId: string, prompt: string) {
+  return request.post<unknown, { data: AiPaperPreview }>(
+    '/api/papers/ai-revise', { previewId, prompt }, { timeout: 195000, skipGlobalErrorMessage: true },
+  )
+}
+
+export function confirmAiPaper(previewId: string) {
+  return request.post<unknown, { data: { id: number } }>(
+    '/api/papers/ai-confirm', { previewId }, { skipGlobalErrorMessage: true },
+  )
+}
+
 export function deletePaper(id: number) {
   return request.delete<any, { code: number }>(`/api/papers/${id}`)
 }

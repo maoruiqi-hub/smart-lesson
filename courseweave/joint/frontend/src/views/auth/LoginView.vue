@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { isTeacherEntry } from '../../router/entry'
 import AuthFrame from './AuthFrame.vue'
-import KnowledgeSky from './KnowledgeSky.vue'
+import { isTeacherEntry } from '../../router/entry'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '../../stores/user'
@@ -166,10 +165,9 @@ const handleSubmit = async () => {
 </script>
 
 <template>
-  <AuthFrame :title="teacherEntry ? '教师登录' : '登录文枢'">
-    <template #illustration><KnowledgeSky /></template>
-    <p class="course-name">Python 编程与数据分析基础</p>
-    <div class="role-switch" aria-label="选择登录入口">
+  <AuthFrame title="文枢" subtitle="欢迎回来，请登录您的账户">
+    <span id="login-mode" class="login-mode">{{ teacherEntry ? '教师登录' : '登录文枢' }}</span>
+    <div class="role-switch" role="group" aria-label="选择登录入口">
       <button type="button" class="role-option" :aria-pressed="entry === 'student'"
         :class="{ active: entry === 'student' }" @click="selectEntry('student')">学生入口</button>
       <button type="button" class="role-option" :aria-pressed="entry === 'teacher'"
@@ -180,7 +178,7 @@ const handleSubmit = async () => {
       {{ teacherEntry ? '当前为学生账号，登录后将切换到教师端。' : '当前已登录学生账号，登录后将切换到新账号。' }}
       <RouterLink to="/student/home">继续使用学生端</RouterLink>
     </p>
-    <form class="login-form" @submit.prevent="handleSubmit">
+    <form class="login-form" aria-labelledby="login-mode" @submit.prevent="handleSubmit">
       <div class="input-wrapper">
         <input
           v-model="account"
@@ -225,18 +223,91 @@ const handleSubmit = async () => {
     </form>
   </AuthFrame>
 </template>
+
 <style scoped>
-.switch-account{margin:0 0 16px;color:#40565f;font-size:14px;line-height:1.7}
-.switch-account a{color:var(--el-color-primary);white-space:nowrap}
-.course-name{color:#4a666a;margin:-16px 0 26px}
-.login-notice{margin:0 0 14px;padding:9px 12px;border-radius:7px;background:#f3f8f7;color:#2d5a54;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
-.action-links{display:flex;gap:16px}
-.error-msg{color:#ad3d2e;font-size:14px}
-.form-actions{flex-wrap:wrap;gap:10px}
-.login-form .input-wrapper { transition: border-color .18s, box-shadow .18s; }
-.login-form .input-wrapper:focus-within { outline: none; box-shadow: 0 0 0 3px rgb(8 120 107 / 15%); }
-@media (prefers-reduced-motion: reduce) {
-  .login-form .input-wrapper { transition: none; }
+.login-mode {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-@media(max-width:380px){.action-links{gap:9px}}
+
+.switch-account,
+.login-notice {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  color: var(--text-main);
+}
+
+.login-notice {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--bg-color);
+}
+
+.switch-account a {
+  color: var(--primary-hover);
+  white-space: nowrap;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.remember-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+.remember-box input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.action-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.forgot-link {
+  color: var(--primary);
+  font-size: 13.5px;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.forgot-link:hover {
+  text-decoration: underline;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 480px) {
+  .action-links { gap: 10px; }
+}
 </style>

@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import TablePagination from '../TablePagination.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
 import type { MasteryMatrix, MasteryMetric } from '../../api/mastery'
 import { matrixCells, matrixHint } from './mastery'
 
 const props = defineProps<{ matrix: MasteryMatrix; nodes: MasteryMetric[] }>()
-const emit = defineEmits<{ open:[node:number, student:number]; page:[page:number] }>()
+const emit = defineEmits<{ open:[node:number, student:number] }>()
+const page = defineModel<number>('currentPage', {required:true})
+const pageSize = defineModel<number>('pageSize', {required:true})
 const chart = ref<HTMLElement>()
 // Keep the visible knowledge columns when paging through the rest of the class.
 const offset = defineModel<number>('offset',{default:0})
@@ -90,23 +93,20 @@ watch([()=>props.matrix,visible],redraw,{flush:'post'})
 <template>
   <section class="heatmap">
     <div class="step">
-      <span>共 {{ matrix.total }} 人</span>
       <span>知识点 {{ offset+1 }}–{{ offset+visible.length }} / {{ nodes.length }}</span>
-      <div class="sc-tools">
-        <el-button size="small" :disabled="!offset" @click="offset=Math.max(0,offset-length)">上一组</el-button>
-        <el-button size="small" :disabled="offset+length>=nodes.length" @click="offset+=length">下一组</el-button>
-      </div>
+      <el-button-group size="small">
+        <el-button :disabled="!offset" @click="offset=Math.max(0,offset-length)">上一组</el-button>
+        <el-button :disabled="offset+length>=nodes.length" @click="offset+=length">下一组</el-button>
+      </el-button-group>
     </div>
-    <div ref="chart" class="matrix" :style="{height:height+'px'}" role="img" aria-label="学生与知识点得分率热力图" />
-    <el-pagination v-if="matrix.total>matrix.pageSize" :current-page="matrix.page" :page-size="matrix.pageSize"
-      layout="prev,pager,next" :total="matrix.total" @current-change="emit('page',$event)" />
+    <div ref="chart" class="matrix" :style="{height:height+'px'}" role="img" aria-label="学生与知识点掌握度热力图" />
+    <TablePagination v-model:current-page="page" v-model:page-size="pageSize" :total="matrix.total" unit="人"/>
   </section>
 </template>
 
 <style scoped>
 .heatmap { min-width:0; width:100%; }
-.step { display:flex; align-items:center; gap:14px; margin-top:10px; padding:12px 0 4px; color:#516a77; font-size:13px; }
+.step { display:flex; align-items:center; flex-wrap:wrap; gap:14px; padding-bottom:4px; color:#516a77; font-size:13px; }
 .step span:first-child { margin-right:auto; }
 .matrix { width:100%; }
-.el-pagination { margin-top:12px; justify-content:flex-end; }
 </style>

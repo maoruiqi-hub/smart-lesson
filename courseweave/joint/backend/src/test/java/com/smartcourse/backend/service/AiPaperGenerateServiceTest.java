@@ -12,7 +12,6 @@ import com.smartcourse.backend.entity.ExamPaperQuestion;
 import com.smartcourse.backend.entity.Question;
 import com.smartcourse.backend.repository.ExamPaperQuestionRepository;
 import com.smartcourse.backend.repository.ExamPaperRepository;
-import com.smartcourse.backend.repository.QuestionKnowledgeRepository;
 import com.smartcourse.backend.repository.QuestionRepository;
 import java.math.BigDecimal;
 import java.util.List;
@@ -27,7 +26,7 @@ class AiPaperGenerateServiceTest {
     void generatePaperUsesDifyWorkflowAndPersistsSelectedQuestions() {
         DifyGatewayService difyGatewayService = mock(DifyGatewayService.class);
         QuestionRepository questionRepository = mock(QuestionRepository.class);
-        QuestionKnowledgeRepository questionKnowledgeRepository = mock(QuestionKnowledgeRepository.class);
+        KnowledgeMasteryService questionKnowledgeRepository = mock(KnowledgeMasteryService.class);
         ExamPaperRepository examPaperRepository = mock(ExamPaperRepository.class);
         ExamPaperQuestionRepository examPaperQuestionRepository = mock(ExamPaperQuestionRepository.class);
         AiPaperGenerateService service = new AiPaperGenerateService(
@@ -101,7 +100,7 @@ class AiPaperGenerateServiceTest {
         var bank=mock(QuestionRepository.class);
         var papers=mock(ExamPaperRepository.class);
         var links=mock(ExamPaperQuestionRepository.class);
-        var service=new AiPaperGenerateService(router,bank,mock(QuestionKnowledgeRepository.class),papers,links);
+        var service=new AiPaperGenerateService(router,bank,mock(KnowledgeMasteryService.class),papers,links);
         ReflectionTestUtils.setField(service,"transactions",new org.springframework.transaction.support.TransactionTemplate(
                 mock(org.springframework.transaction.PlatformTransactionManager.class)));
         ReflectionTestUtils.setField(service,"bindings",mock(KnowledgeBindingService.class));
@@ -132,7 +131,7 @@ class AiPaperGenerateServiceTest {
 
     @Test void publicBankIsExplicitCourseScopedReadOnlyAndDeduplicated(){
         var repo=mock(QuestionRepository.class);
-        var service=new AiPaperGenerateService(mock(AiRouter.class),repo,mock(QuestionKnowledgeRepository.class),
+        var service=new AiPaperGenerateService(mock(AiRouter.class),repo,mock(KnowledgeMasteryService.class),
             mock(ExamPaperRepository.class),mock(ExamPaperQuestionRepository.class));
         ReflectionTestUtils.setField(service,"bindings",mock(KnowledgeBindingService.class));
         var personal=question(1L,"SINGLE","MEDIUM","A","5");

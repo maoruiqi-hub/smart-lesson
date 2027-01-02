@@ -38,7 +38,7 @@ public class AiRouter {
         return route==null?Provider.DISABLED:route.deepSeek()?Provider.DEEPSEEK:Provider.DIFY;
     }
     Provider provider(AiScene scene){
-        if(portable!=null)return selectedProvider(portable.route());
+        if(portable!=null)return selectedProvider(portable.route(scene));
         String global=value("ai.provider").toUpperCase(Locale.ROOT);
         if(global.equals("DISABLED")||!env.getProperty("ai.enabled",Boolean.class,true))return Provider.DISABLED;
         String which=value(scene.prefix()+"provider").toUpperCase(Locale.ROOT);
@@ -61,7 +61,7 @@ public class AiRouter {
     }
     boolean portableConnected(){return portable!=null&&configured(AiScene.GRAPH);}
     boolean configured(AiScene scene){
-        if(portable!=null)return portable.route()!=null;
+        if(portable!=null)return portable.route(scene)!=null;
         return !credential(scene,provider(scene)).isEmpty();
     }
     String model(AiScene scene,Provider p){
@@ -98,7 +98,7 @@ public class AiRouter {
     public record Meter(String provider,String model,long millis,DirectModelClient.Usage usage){}
     String generate(AiScene scene,String system,String input,AiDocuments.FileInput file,Consumer<String> sink,Consumer<Meter> measured){
         long uid=access.userId();
-        var route=portable==null?null:portable.route();
+        var route=portable==null?null:portable.route(scene);
         Provider provider=portable==null?provider(scene):selectedProvider(route);
         if(provider==Provider.DISABLED)throw new BusinessException(503,"生成服务暂未启用，可继续人工处理。");
         String prefix=scene.prefix();
@@ -127,6 +127,8 @@ public class AiRouter {
         long start=System.nanoTime();
         String status="failed";DirectModelClient.Usage usage=null;
         try{
+            // Check the deployed input schema before sending assessment data, including attachments.
+            if(route!=null && route.workflow()!=null)portable.verify(route);
             charge(uid,scene);
             String answer;
             if(provider==Provider.DIFY){
@@ -155,14 +157,14 @@ public class AiRouter {
         }
     }
     private String workflow(AiScene scene,String prompt,String input,String key,AiDocuments.FileInput file,int seconds,PortableAi.Route route){
-        if(route!=null){
+        if(route!=null && route.workflow()==null){
             if(file!=null)throw AiErrors.file();
             return DifyGatewayService.timed(seconds,()->dify.runWorkflow(route.url(),key,
                 Map.of("system_prompt",prompt,"chat_context",input)));
         }
-        String url=env.getProperty("dify.base-url","http://localhost/v1");
+        String url=route==null?env.getProperty("dify.base-url","http://localhost/v1"):route.url();
         return DifyGatewayService.timed(seconds,()->{
-            if(workflow(scene).isBlank())return dify.chat(url,key,prompt,input);
+            if(route==null && workflow(scene).isBlank())return dify.chat(url,key,prompt,input);
             Map<String,Object> data=new LinkedHashMap<>();
             data.put("system_prompt",prompt);data.put(scene.variable,input);
             if(file!=null){

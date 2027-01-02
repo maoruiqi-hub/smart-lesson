@@ -623,12 +623,12 @@ onMounted(() => {
 
 .report-strip {
   display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
-  padding:15px 20px; background:#f1f9f7; color:#184a46; border-bottom:1px solid #dcefeb;
+  padding:15px 20px; background:#f3f7ff; color:#1e386b; border-bottom:1px solid #dce5ff;
 }
 .report-strip b,.report-strip span { display:block; font-size:14px; line-height:1.65 }
-.report-strip span { color:#435e5c; font-size:13px; font-variant-numeric:tabular-nums }
-.try-example { font:inherit; color:#086e63; border:1px solid #c5dedb; padding:7px 14px; background:white; border-radius:8px; cursor:pointer }
-.try-example:hover { background:#f0f9f7 }
+.report-strip span { color:#475569; font-size:13px; font-variant-numeric:tabular-nums }
+.try-example { font:inherit; color:var(--el-color-primary-dark-2); border:1px solid var(--el-color-primary-light-7); padding:7px 14px; background:white; border-radius:8px; cursor:pointer }
+.try-example:hover { background:var(--el-color-primary-light-9) }
 .chat-workspace {
   flex: 1;
   min-width: 0;

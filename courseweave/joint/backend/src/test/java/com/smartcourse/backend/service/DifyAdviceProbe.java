@@ -43,8 +43,8 @@ final class DifyAdviceProbe {
         var stats = mock(MasteryMath.Statistics.class);
         when(stats.average()).thenReturn(grade.getScore());
         var dashboard = mock(KnowledgeMasteryService.Dashboard.class);
-        when(dashboard.nodes()).thenReturn(List.of(
-                new KnowledgeMasteryService.Metric(11L, topic, 2L, "函数", "P", 1, stats, "")));
+        var metric = new KnowledgeMasteryService.Metric(11L, topic, 2L, "函数", "P", 1, stats, "");
+        when(dashboard.nodes()).thenReturn(List.of(metric));
         var mastery = mock(KnowledgeMasteryService.class);
         when(mastery.dashboard(new KnowledgeMasteryService.Scope(classId, studentId, null))).thenReturn(dashboard);
 

@@ -15,7 +15,10 @@ interface Status {
 }
 const status=ref<Status>()
 const busy=ref(false)
-const label=computed(()=>status.value?.active?'AI 已连接':busy.value?'AI 检查中…':status.value?'AI 暂不可用':'AI 状态未知')
+const label=computed(()=>{
+  if (status.value?.active) return Object.values(status.value.scenes).includes(false) ? 'AI 部分可用' : 'AI 已连接'
+  return busy.value ? 'AI 检查中…' : status.value ? 'AI 暂不可用' : 'AI 状态未知'
+})
 let mounted=true
 async function refresh(){
   if(busy.value)return
@@ -49,7 +52,7 @@ watch(showConnection,open=>{if(open && !status.value?.active)void refresh()})
     <div class="connect" :aria-busy="busy">
       <section class="current" :class="{unavailable:!status?.active}" role="status">
         <strong>{{busy?'正在检查教学 AI…':label}}</strong>
-        <p v-if="status?.active">可在对应页面直接使用。请核对生成的内容和建议分，再决定是否采纳。</p>
+        <p v-if="status?.active">可在下方标为可用的功能中使用 AI。请核对生成的内容和建议分，再决定是否采纳。</p>
         <p v-else-if="!busy">可继续备课、手动组卷和批改。请检查网络后重试，仍无法使用时请联系课程负责人。</p>
       </section>
       <div v-if="status?.active" class="features">

@@ -7,6 +7,7 @@ const props = defineProps<{
   chapterId?: number | null
   disabled?: boolean
   compact?: boolean
+  chapterToggle?: boolean
   followChapter?: boolean
   activeOnly?: boolean
   placeholder?: string
@@ -92,7 +93,8 @@ async function create() {
       </el-select>
     </div>
     <div v-if="!compact && !disabled" class="picker-meta">
-      <el-button v-if="followChapter && chapterId" link type="primary" :aria-pressed="!chapter"
+      <el-checkbox v-if="chapterToggle && followChapter && chapterId" :model-value="chapter === chapterId" @change="chapter = $event ? (chapterId ?? undefined) : undefined">只看本章</el-checkbox>
+      <el-button v-else-if="followChapter && chapterId" link type="primary" :aria-pressed="!chapter"
         @click="chapter = chapter ? undefined : chapterId">{{ chapter ? '跨章节选择' : '只看本章' }}</el-button>
       <span v-else>已选 {{ selected.length }} 个{{ chapter ? ' · 清除章节可跨章选择' : '' }}</span>
       <slot name="hint" />

@@ -27,7 +27,10 @@ class CourseGatewayTest {
         from(CATALOG,AiChatService.class,"COURSE_CATALOG_SYSTEM_PROMPT");
         from(GRAPH,AiChatService.class,"KNOWLEDGE_GRAPH_SYSTEM_PROMPT");
         from(GRAPH,LessonExtraction.class,"PROMPT");
+        from(PAPER,AiPaperGenerateService.class,"LEGACY_PROMPT");
         from(PAPER,AiPaperGenerateService.class,"SYSTEM_PROMPT");
+        template(PAPER,AiPaperGenerateService.REVISION_PROMPT);
+        template(PAPER,AiPaperGenerateService.scoredPrompt(0,"[]"));
         template(PAPER,AiPaperGenerateService.rankingPrompt(0));
         from(RECOMMENDATION,AiLearningRecommendationService.class,"SYSTEM_PROMPT");
         from(EXAM,AiExamGradingService.class,"SYSTEM_PROMPT");
@@ -43,6 +46,6 @@ class CourseGatewayTest {
         }
         assertEquals(json.readTree(file.toFile()),json.valueToTree(templates),
             "Regenerate the teaching gateway templates after changing the prompts");
-        assertEquals(13,templates.size());
+        assertEquals(16,templates.size());
     }
 }

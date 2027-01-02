@@ -95,4 +95,87 @@ class TeachingAiSessionTest {
             assertThat((Map<?,?>)state.get("scenes")).hasSize(7);
         }finally{mock.stop(0);}
     }
+    @Test void assessmentBindingsAreScopedToTheFourWorkflowsAndSession() {
+        var env = new HashMap<String,String>();
+        for (var s : AiScene.values()) env.put("WENSHU_ASSESSMENT_DIFY_"+s+"_KEY", "test-key-"+s);
+        env.put("WENSHU_DEEPSEEK_API_KEY", "platform-test");
+        var settings = new PortableAi(access,env);
+        assertThat(settings.route(AiScene.PAPER)).isNull();
+        String ticket=sessions.issue(41001L);
+        use(ticket);
+        for (var s : List.of(AiScene.CHAT,AiScene.GRAPH,AiScene.CATALOG)) {
+            assertThat(settings.route(s)).isEqualTo(settings.route());
+            assertThat(settings.route(s).deepSeek()).isTrue();
+        }
+        for (var s : List.of(AiScene.PAPER,AiScene.HOMEWORK,AiScene.EXAM,AiScene.RECOMMENDATION))
+            assertThat(settings.route(s).workflow()).isEqualTo(s);
+        env.put("WENSHU_ASSESSMENT_DIFY_URL","http://invalid.example/v1");
+        assertThat(settings.route(AiScene.PAPER)).isNull();
+        assertThat(settings.route(AiScene.CHAT)).isNotNull();
+        env.remove("WENSHU_ASSESSMENT_DIFY_URL");
+        env.put("WENSHU_AI_PROVIDER","off");
+        assertThat(settings.route(AiScene.EXAM)).isNull();
+        env.remove("WENSHU_AI_PROVIDER");
+        sessions.revoke(ticket);
+        assertThat(settings.route(AiScene.HOMEWORK)).isNull();
+    }
+
+    @Test void portableAssessmentUsesOriginalInputNamesAndDocumentUpload() {
+        var env=new HashMap<String,String>();
+        var gateway=mock(DifyGatewayService.class);
+        var settings=spy(new PortableAi(access,env));
+        doNothing().when(settings).verify(any());
+        var router=new AiRouter(new MockEnvironment().withProperty("ai.per-user-minute","10"),access,gateway,null);
+        ReflectionTestUtils.setField(router,"portable",settings);
+        use(sessions.issue(700001L));
+        var base="http://127.0.0.1/v1";
+        var variables=Map.of(AiScene.PAPER,"paper_context",AiScene.HOMEWORK,"homework_context",
+                AiScene.EXAM,"grading_context",AiScene.RECOMMENDATION,"recommendation_context");
+        when(gateway.runWorkflow(anyString(),anyString(),anyMap())).thenReturn("answer");
+        var path=java.nio.file.Path.of("example.docx");
+        var file=new AiDocuments.FileInput(path,"example.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                new byte[0],"",false,List.of(),false);
+        when(gateway.uploadFile(base,"test-key-HOMEWORK",path,file.name(),"smart-course-teacher")).thenReturn("file-id");
+        for (var scene:variables.keySet()) {
+            var key="test-key-"+scene;
+            env.put("WENSHU_ASSESSMENT_DIFY_"+scene+"_KEY",key);
+            var upload=scene==AiScene.HOMEWORK?file:null;
+            assertThat(router.generate(scene,"prompt","context",upload,null)).isEqualTo("answer");
+            var expected=new HashMap<String,Object>();
+            expected.put("system_prompt","prompt"+AiRouter.GUARD);
+            expected.put(variables.get(scene),"context");
+            if(upload!=null)expected.put("homework_file_word",Map.of("transfer_method","local_file",
+                    "type","document","upload_file_id","file-id"));
+            verify(gateway).runWorkflow(base,key,expected);
+        }
+        assertThat(router.configured(AiScene.CHAT)).isFalse();
+        verify(gateway,never()).chat(anyString(),anyString(),anyString(),anyString());
+    }
+
+    @Test void incorrectWorkflowBindingDoesNotDisableOtherScenesOrExposeKeys() throws Exception {
+        use(sessions.issue(41001L));
+        var server=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+        server.createContext("/v1/parameters",req->{
+            var bytes="""
+                {"user_input_form":[{"paragraph":{"variable":"system_prompt"}},{"paragraph":{"variable":"paper_context"}}]}
+                """.getBytes();
+            req.sendResponseHeaders(200,bytes.length);
+            req.getResponseBody().write(bytes);req.close();
+        });
+        server.start();
+        try {
+            var settings=new PortableAi(access,Map.of("WENSHU_ASSESSMENT_DIFY_URL","http://127.0.0.1:"+server.getAddress().getPort()+"/v1",
+                    "WENSHU_ASSESSMENT_DIFY_PAPER_KEY","test-key-paper","WENSHU_ASSESSMENT_DIFY_EXAM_KEY","test-key-exam"));
+            var result=settings.state().getData();
+            assertThat(result).containsEntry("active",true);
+            assertThat(result.get("scenes")).isEqualTo(Map.of("PAPER",true,"EXAM",false,"HOMEWORK",false,
+                    "RECOMMENDATION",false,"GRAPH",false,"CHAT",false,"CATALOG",false));
+            assertThat(result.toString()).doesNotContain("test-key","127.0.0.1");
+            var gateway=mock(DifyGatewayService.class);
+            var router=new AiRouter(new MockEnvironment(),access,gateway,null);
+            ReflectionTestUtils.setField(router,"portable",settings);
+            assertThatThrownBy(()->router.generate(AiScene.EXAM,"prompt","context")).isInstanceOf(BusinessException.class);
+            verifyNoInteractions(gateway);
+        } finally {server.stop(0);}
+    }
 }

@@ -6,6 +6,7 @@ import com.smartcourse.backend.entity.ExamPaper;
 import com.smartcourse.backend.entity.ExamPaperQuestion;
 import com.smartcourse.backend.entity.Question;
 import com.smartcourse.backend.service.KnowledgeBindingService;
+import com.smartcourse.backend.service.KnowledgeMasteryService;
 import com.smartcourse.backend.service.PaperSelection;
 import com.smartcourse.backend.service.PaperGenerationService;
 import com.smartcourse.backend.service.PaperEditingService;
@@ -41,6 +42,7 @@ public class ExamPaperController {
     @Autowired private PaperEditingService editor;
     @Autowired private PaperGenerationService generation;
     @Autowired private KnowledgeBindingService bindings;
+    @Autowired private KnowledgeMasteryService mastery;
     @Autowired private PaperKnowledgeService paperKnowledge;
     @Autowired private com.smartcourse.backend.service.ClassAccess access;
     @Autowired private com.smartcourse.backend.service.PythonCourseService course;
@@ -246,6 +248,39 @@ public class ExamPaperController {
         Map<String, Object> request = new LinkedHashMap<>(body);
         request.put("createdBy", teacherId);
         return ApiResponse.success(aiPaperGenerateService.generateCoursePaper(request, course.courseId(), access.classIds()));
+    }
+
+    @GetMapping("/papers/ai-weaknesses")
+    public ApiResponse<KnowledgeMasteryService.WeaknessAnalysis> aiWeaknesses(@RequestParam Long classId) {
+        return ApiResponse.success(mastery.paperWeaknesses(classId));
+    }
+
+    @PostMapping("/papers/ai-preview")
+    public ApiResponse<AiPaperGenerateService.Preview> previewAiPaper(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody Map<String, Object> body
+    ) {
+        Long teacherId = parseUserId(authorization);
+        Long classId = RequestMaps.longValue(body, "classId");
+        ensureTeacherClass(classId, teacherId);
+        Map<String, Object> request = new LinkedHashMap<>(body);
+        request.put("createdBy", teacherId);
+        return ApiResponse.success(aiPaperGenerateService.preview(request, course.courseId(), access.classIds()));
+    }
+
+    public record Revision(String previewId, String prompt) {}
+    public record Confirmation(String previewId) {}
+
+    @PostMapping("/papers/ai-revise")
+    public ApiResponse<AiPaperGenerateService.Preview> reviseAiPaper(@RequestBody Revision body) {
+        return ApiResponse.success(aiPaperGenerateService.revise(body.previewId(), body.prompt(),
+                access.teacherId(), course.courseId(), access.classIds()));
+    }
+
+    @PostMapping("/papers/ai-confirm")
+    public ApiResponse<ExamPaper> confirmAiPaper(@RequestBody Confirmation body) {
+        return ApiResponse.success(aiPaperGenerateService.confirm(body.previewId(),
+                access.teacherId(), course.courseId(), access.classIds()));
     }
 
     @org.springframework.transaction.annotation.Transactional

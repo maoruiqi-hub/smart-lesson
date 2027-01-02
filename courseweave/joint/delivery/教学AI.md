@@ -2,6 +2,28 @@
 
 教师和学生登录文枢后，按现有课程权限直接使用教学 AI。教师可在右上角检查服务是否可用。师生端不提供模型切换或凭证输入。外部 Agent 的授权仅用于接入其他工具。
 
+## 子系统三的独立 Dify 工作流
+
+需要使用 Python 课程的四个工作流时，在后端为对应功能提供独立凭据。不要切换全局 AI 提供商。课程答疑、课件构图和大纲识别仍使用平台原配置。
+
+| 功能 | 后端环境变量 | Dify 输入字段（另需 system_prompt） |
+| --- | --- | --- |
+| 智能组卷 | `WENSHU_ASSESSMENT_DIFY_PAPER_KEY` | `paper_context` |
+| 作业初评 | `WENSHU_ASSESSMENT_DIFY_HOMEWORK_KEY` | `homework_context`、`homework_file`、`homework_file_word` |
+| 主观题初评 | `WENSHU_ASSESSMENT_DIFY_EXAM_KEY` | `grading_context` |
+| 学习建议 | `WENSHU_ASSESSMENT_DIFY_RECOMMENDATION_KEY` | `recommendation_context` |
+
+未设置独立凭据的功能继续使用平台服务。设置后仅走指定工作流，验证失败时该功能停用。默认地址为 `http://127.0.0.1/v1`，受控部署可用 `WENSHU_ASSESSMENT_DIFY_URL` 指向已获授权的 HTTPS 服务。全局 `WENSHU_AI_PROVIDER=off` 或 `AI_ENABLED=false` 时独立工作流关闭。
+
+Windows 本机使用当前用户的 DPAPI 加密文件，默认位置为 `%LOCALAPPDATA%\CourseWeave\Joint\assessment.dpapi`。保留原版加密 JSON 的 PAPER_GENERATE_WORKFLOW、HOMEWORK_GRADING_WORKFLOW、EXAM_GRADING_WORKFLOW、LEARNING_RECOMMENDATION_WORKFLOW 四项即可。不要将凭据放入代码库或交付包。在 backend 目录运行以下命令，使用原有的数据库和上传配置。
+
+```powershell
+.\scripts\AssessmentDify.ps1 -Mode Check
+.\scripts\AssessmentDify.ps1 -Mode Start
+```
+
+Check 只验证本机文件可读。Start 仅向本次启动的后端注入四个凭据，固定连接本机 Dify。也可以在部署目录用 `-Mode Start -Jar <后端文件路径>` 启动已构建的 JAR。需要切换凭据文件时传入 `-KeyFile`。登录后在教师头像菜单检查各项状态。部分功能可用时菜单显示“AI 部分可用”。状态检查不调用模型。生成会消耗对应工作流的额度，上传报告前应确认有权向该服务发送材料。
+
 ## 平台管理员配置
 
 管理员通过对话调整服务端配置，项目不另设管理端。服务停用或不可达时，允许手动备课、批改和本地提取。状态检查只读元数据，不生成内容，生成结果仍需单独验收。

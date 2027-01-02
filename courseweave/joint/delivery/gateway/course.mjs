@@ -22,7 +22,23 @@ async function boundedJson(message, limit) {
   return JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(data.subarray(0, length)))
 }
 
-// Only the paper size varies in the Java system messages. Never forward client options.
+// The preview template has two identical counts and a server-generated numeric
+// question/mark array. Accept no other fields, text or substitutions.
+function paperTemplate(instructions) {
+  const fixed = instructions.replace(/最适合的 (?:[1-9][0-9]?|100) 道题。/, '最适合的 0 道题。')
+  if (fixed === instructions && fixed.includes('最适合的 0 道题。')) return
+  if (!fixed.includes('下方为本次 questions 的完整数组。')) return fixed
+  const size = fixed.match(/共 ([1-9][0-9]?|100) 题。你只负责选择教学内容。返回的 questions 必须恰好有 \1 项，/)
+  const line = fixed.match(/下方为本次 questions 的完整数组。\n(\[[^\n]*\])\n/)
+  if (!size || !line || line[1].length > 8000) return
+  const rows = line[1].slice(1,-1).split('},{')
+  if (rows.length !== Number(size[1]) || !/^\[\{.*\}\]$/.test(line[1])) return
+  if (!line[1].slice(2,-2).split('},{').every(row =>
+    /^"questionId":[1-9]\d{0,18},"questionScore":(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?$/.test(row))) return
+  return fixed.replace(size[0], '共 0 题。你只负责选择教学内容。返回的 questions 必须恰好有 0 项，')
+    .replace(line[0], '下方为本次 questions 的完整数组。\n[]\n')
+}
+
 export function teachingRequest(raw, templates) {
   if (Array.isArray(raw?.input)) {
     const [message] = raw.input
@@ -38,9 +54,9 @@ export function teachingRequest(raw, templates) {
   }
   if (typeof raw?.input !== 'string' || typeof raw.instructions !== 'string' ||
       raw.model !== model || raw.store !== false || !Number.isSafeInteger(raw.max_output_tokens)) return
-  const fixed = raw.instructions.replace(/最适合的 (?:[1-9][0-9]?|100) 道题。/, '最适合的 0 道题。')
+  const fixed = paperTemplate(raw.instructions)
   const template = templates.find(t => t.body.instructions === fixed)
-  if (!template || (fixed === raw.instructions && fixed.includes('最适合的 0 道题。'))) return
+  if (!template) return
   const {body, inputLimit} = template
   if (Object.keys(raw).some(k => !Object.hasOwn(body,k)) ||
       raw.max_output_tokens < 1 || raw.max_output_tokens > body.max_output_tokens ||

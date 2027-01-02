@@ -104,4 +104,30 @@ class MasteryMathTest {
         assertThat(List.of(stats.fluent(),stats.good(),stats.basic(),stats.weakCount())).containsExactly(2,2,2,2);
         assertThat(stats.noData()).isZero();
     }
+
+    @Test void exactlyHalfBelowSixtyCountsEvenWithAHighAverage() {
+        var node = new Bucket();
+        for (int task = 1; task <= 2; task++) {
+            for (int student = 1; student <= 4; student++)
+                node.add(new Observation(student, new Key(task,100+task),
+                        BigDecimal.valueOf(student <= 2 ? 5 : 10), BigDecimal.TEN, null));
+        }
+        var stats = node.summary(4,false);
+        assertThat(stats.average()).isEqualByComparingTo("75");
+        assertThat(stats.weak()).isTrue();
+        assertThat(meetsWeakThreshold(stats.level(),stats.weakCount(),stats.valid())).isTrue();
+    }
+
+    @Test void smallSampleUsesTheUnroundedAverageOnlyAsAProvisionalSignal() {
+        var node = new Bucket();
+        node.add(given(1,10,5999,10000));
+        node.add(given(2,10,6000,10000));
+        node.add(given(3,10,6000,10000));
+        var stats = node.summary(3,false);
+        assertThat(stats.average()).isEqualByComparingTo("60.00");
+        assertThat(stats.weakCount()).isOne();
+        assertThat(stats.small()).isTrue();
+        assertThat(stats.weak()).isFalse();
+        assertThat(meetsWeakThreshold(stats.level(),stats.weakCount(),stats.valid())).isTrue();
+    }
 }

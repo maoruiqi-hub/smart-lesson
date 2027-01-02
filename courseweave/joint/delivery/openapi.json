@@ -5688,6 +5688,298 @@
         }
       }
     },
+    "/api/papers/ai-preview": {
+      "post": {
+        "tags": [
+          "exam-paper-controller"
+        ],
+        "operationId": "previewAiPaper",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {},
+                "properties": {
+                  "includePublic": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "纳入本课程可用的只读公共题"
+                  },
+                  "classId": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "focusMode": {
+                    "type": "string",
+                    "enum": [
+                      "BALANCED",
+                      "CLASS_WEAKNESS",
+                      "TEACHER_FOCUS"
+                    ]
+                  },
+                  "focusText": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "paperTitle": {
+                    "type": "string"
+                  },
+                  "durationMinutes": {
+                    "type": "integer",
+                    "format": "int32"
+                  },
+                  "totalScore": {
+                    "type": "number"
+                  },
+                  "questionTypeCounts": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "integer",
+                      "format": "int32"
+                    }
+                  },
+                  "difficultyRatios": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number"
+                    }
+                  },
+                  "knowledgeNodeIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseCom.smartcourse.backend.service.AiPaperGenerateService.Preview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseJava.lang.Void"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "预览失效、内容变化或操作正在进行",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseJava.lang.Void"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseJava.lang.Void"
+                }
+              }
+            }
+          }
+        },
+        "summary": "生成试卷预览"
+      }
+    },
+    "/api/papers/ai-revise": {
+      "post": {
+        "tags": [
+          "exam-paper-controller"
+        ],
+        "operationId": "reviseAiPaper",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.smartcourse.backend.controller.ExamPaperController.Revision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseCom.smartcourse.backend.service.AiPaperGenerateService.Preview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseJava.lang.Void"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "预览失效、内容变化或操作正在进行",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseJava.lang.Void"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseJava.lang.Void"
+                }
+              }
+            }
+          }
+        },
+        "summary": "根据当前预览和补充要求修改试卷"
+      }
+    },
+    "/api/papers/ai-confirm": {
+      "post": {
+        "tags": [
+          "exam-paper-controller"
+        ],
+        "operationId": "confirmAiPaper",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/com.smartcourse.backend.controller.ExamPaperController.Confirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseCom.smartcourse.backend.entity.ExamPaper"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseJava.lang.Void"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "预览失效、内容变化或操作正在进行",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseJava.lang.Void"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseJava.lang.Void"
+                }
+              }
+            }
+          }
+        },
+        "summary": "确认预览并保存试卷"
+      }
+    },
+    "/api/papers/ai-weaknesses": {
+      "get": {
+        "tags": [
+          "exam-paper-controller"
+        ],
+        "operationId": "aiWeaknesses",
+        "parameters": [
+          {
+            "name": "classId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseCom.smartcourse.backend.service.KnowledgeMasteryService.WeaknessAnalysis"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseJava.lang.Void"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/com.smartcourse.backend.common.ApiResponseJava.lang.Void"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按班级查询组卷可参考的薄弱知识点"
+      }
+    },
     "/api/papers/ai-generate": {
       "post": {
         "tags": [
@@ -14730,6 +15022,185 @@
   },
   "components": {
     "schemas": {
+      "com.smartcourse.backend.controller.ExamPaperController.Revision": {
+        "type": "object",
+        "required": [
+          "previewId",
+          "prompt"
+        ],
+        "properties": {
+          "previewId": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      },
+      "com.smartcourse.backend.controller.ExamPaperController.Confirmation": {
+        "type": "object",
+        "required": [
+          "previewId"
+        ],
+        "properties": {
+          "previewId": {
+            "type": "string"
+          }
+        }
+      },
+      "com.smartcourse.backend.common.ApiResponseCom.smartcourse.backend.service.AiPaperGenerateService.Preview": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.smartcourse.backend.service.AiPaperGenerateService.Preview"
+          }
+        }
+      },
+      "com.smartcourse.backend.service.AiPaperGenerateService.Preview": {
+        "type": "object",
+        "properties": {
+          "previewId": {
+            "type": "string"
+          },
+          "paperTitle": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer"
+          },
+          "totalScore": {
+            "type": "number"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/com.smartcourse.backend.service.AiPaperGenerateService.PreviewQuestion"
+            }
+          }
+        }
+      },
+      "com.smartcourse.backend.service.AiPaperGenerateService.PreviewQuestion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "questionType": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "stem": {
+            "type": "string"
+          },
+          "optionsJson": {
+            "type": "string"
+          },
+          "answerJson": {
+            "type": "string"
+          },
+          "analysis": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          },
+          "questionScore": {
+            "type": "number"
+          },
+          "catalogNodeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "knowledgeNodeIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "knowledgeNodeNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "com.smartcourse.backend.service.KnowledgeMasteryService.WeakPoint": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "average": {
+            "type": "number"
+          },
+          "valid": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "weakCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "small": {
+            "type": "boolean"
+          }
+        }
+      },
+      "com.smartcourse.backend.service.KnowledgeMasteryService.WeaknessAnalysis": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "className": {
+            "type": "string"
+          },
+          "assessedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "weakPoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/com.smartcourse.backend.service.KnowledgeMasteryService.WeakPoint"
+            }
+          }
+        }
+      },
+      "com.smartcourse.backend.common.ApiResponseCom.smartcourse.backend.service.KnowledgeMasteryService.WeaknessAnalysis": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/com.smartcourse.backend.service.KnowledgeMasteryService.WeaknessAnalysis"
+          }
+        }
+      },
       "com.smartcourse.backend.common.ApiResponseJava.lang.Void": {
         "type": "object",
         "properties": {

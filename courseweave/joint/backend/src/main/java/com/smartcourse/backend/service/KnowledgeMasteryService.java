@@ -1,5 +1,6 @@
 package com.smartcourse.backend.service;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.smartcourse.backend.common.BusinessException;
 import com.smartcourse.backend.entity.*;
@@ -58,11 +59,17 @@ public class KnowledgeMasteryService {
     public record Dashboard(Long classId, String className, Long courseId, boolean individual, List<Student> students,
                             List<Assessment> tasks, List<Metric> chapters, List<Metric> nodes, List<Edge> edges,
                             int omitted, int unlinked) {}
+    public record WeakPoint(long nodeId, String name, BigDecimal average, int valid, int weakCount, boolean small) {}
+    public record WeaknessAnalysis(Long classId, String className, int assessedCount, List<WeakPoint> weakPoints) {}
     public record Row(Student student, Map<Long,Cell> cells) {}
     public record Matrix(int page, int pageSize, int total, List<Long> nodeIds, List<Row> rows) {}
-    public record Link(long id, String name) {}
+    public record Link(long id, String name, String questionType, String difficulty, String optionsJson,
+                       BigDecimal questionScore, String answerJson, String analysis) {}
     public record Resource(Long id, String title, String url, String type) {}
-    public record Tested(long taskId, String task, long questionId, String stem, Statistics stats) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Tested(long taskId, String task, long questionId, String stem, Statistics stats,
+                         String questionType, String difficulty, String optionsJson,
+                         BigDecimal questionScore, String answerJson, String analysis) {}
     public record Answer(long taskId, String task, long attemptId, long questionId, String stem, String optionsJson,
                          String answer, String comment, BigDecimal score, BigDecimal full,
                          LocalDateTime time, String evidence) {}
@@ -87,6 +94,7 @@ public class KnowledgeMasteryService {
         final Map<Long,Set<Key>> tested=new HashMap<>();
         final Set<Key> shared=new HashSet<>();
         final Map<Key,String> stems = new LinkedHashMap<>();
+        final Map<Key,ExamMarking.Item> snapshots = new HashMap<>();
         final Map<Long,Integer> links = new HashMap<>();
         final List<Answer> answers = new ArrayList<>();
         final Long drill;
@@ -152,6 +160,17 @@ public class KnowledgeMasteryService {
             return new Row(learner,cells);
         }
 
+        Tested tested(Key key, Bucket bucket) {
+            String task = exams.get(key.taskId()).getTaskTitle();
+            var stats = bucket.summary(roster.size(),individual);
+            // Never fill gaps in historical snapshots with the current bank answer.
+            var q = snapshots.get(key);
+            return new Tested(key.taskId(),task,key.questionId(),stems.get(key),stats,
+                    q == null ? null : q.questionType(), q == null ? null : q.difficulty(),
+                    q == null ? null : q.optionsJson(), q == null ? null : q.questionScore(),
+                    q == null ? null : q.answerJson(), q == null ? null : q.analysis());
+        }
+
         void add(LearningTask task, ExamAttempt attempt, ExamMarking.Result answer, ExamMarking.Item item) {
             Key key = new Key(task.getId(), answer.questionId());
             var value = new Observation(attempt.getStudentId(), key, answer.score(), answer.maxScore(), attempt.getSubmittedAt());
@@ -172,6 +191,7 @@ public class KnowledgeMasteryService {
                 String stem = item == null ? "历史题目 #" + answer.questionId() + "（无题面快照）" : item.stem();
                 perQuestion.computeIfAbsent(key,k -> new Bucket()).add(value);
                 stems.put(key,stem);
+                if (!individual && item != null) snapshots.put(key,item);
                 if (individual) answers.add(new Answer(task.getId(),task.getTaskTitle(),attempt.getId(),
                         answer.questionId(), stem, item == null ? null : item.optionsJson(), answer.answer(),
                         answer.comment(), answer.score(),answer.maxScore(),attempt.getSubmittedAt(),
@@ -320,7 +340,7 @@ public class KnowledgeMasteryService {
         """;
 
     private List<Object[]> bank(Index index, String select, String clause) {
-        if (!access.isTeacher()) return List.of();
+        if (index.individual || !access.isTeacher()) return List.of();
         var query = em.createQuery(select + BANK_QUERY + clause,Object[].class)
                 .setParameter("teacher",access.teacherId())
                 .setParameter("cid",index.group.getId()).setParameter("course",index.group.getCourseId());
@@ -342,6 +362,26 @@ public class KnowledgeMasteryService {
                 idx.metrics(true),idx.metrics(false),relations,idx.omitted,idx.unlinked);
     }
 
+    /** Small samples are tentative suggestions for the teacher, ranked after confirmed weak points. */
+    public WeaknessAnalysis paperWeaknesses(Long classId) {
+        access.teacherId();
+        Index idx = build(new Scope(classId, null, null), null);
+        int assessed = 0;
+        List<WeakPoint> points = new ArrayList<>();
+        for (var entry : idx.perNode.entrySet()) {
+            Statistics stats = entry.getValue().summary(idx.roster.size(), false);
+            if (stats.valid() == 0) continue;
+            assessed++;
+            if (!meetsWeakThreshold(stats.level(), stats.weakCount(), stats.valid())) continue;
+            long id = entry.getKey();
+            points.add(new WeakPoint(id, idx.topics.get(id).getNodeName(), stats.average(),
+                    stats.valid(), stats.weakCount(), stats.small()));
+        }
+        points.sort(Comparator.comparing(WeakPoint::small).thenComparing(WeakPoint::average)
+                .thenComparingLong(WeakPoint::nodeId));
+        return new WeaknessAnalysis(classId, idx.group.getClassName(), assessed, List.copyOf(points));
+    }
+
     private static List<Student> filter(List<Student> students, String keyword) {
         if (keyword == null || keyword.isBlank()) return students;
         String term = keyword.strip().toLowerCase(Locale.ROOT);
@@ -361,8 +401,10 @@ public class KnowledgeMasteryService {
 
     public Detail detail(Scope scope, Long nodeId) {
         Index idx = build(scope,nodeId);
-        var links = bank(idx,"select q.id,q.stem "," and k.nodeId=:node order by q.id").stream()
-                .map(r -> new Link((Long)r[0], (String)r[1])).toList();
+        var links = bank(idx,"select q.id,q.stem,q.questionType,q.difficulty,q.optionsJson,q.score,q.answerJson,q.analysis ",
+                " and k.nodeId=:node order by q.id").stream()
+                .map(r -> new Link((Long)r[0], (String)r[1], (String)r[2], (String)r[3],
+                        (String)r[4], (BigDecimal)r[5], (String)r[6], (String)r[7])).toList();
         idx.links.put(nodeId,links.size());
         List<Resource> materials = resources.findByClassIdAndDeletedFalse(scope.classId()).stream()
                 .filter(r -> KnowledgeBindingService.parse(r.getKnowledgeNodeIdsJson()).contains(nodeId))
@@ -370,8 +412,7 @@ public class KnowledgeMasteryService {
                         || idx.topics.values().stream().anyMatch(n -> n.getCatalogNodeId().equals(r.getCatalogNodeId())))
                 .map(r -> new Resource(r.getId(), r.getResourceTitle(),r.getFileUrl(),r.getResourceType())).toList();
         List<Tested> questions = idx.perQuestion.entrySet().stream()
-                .map(e -> new Tested(e.getKey().taskId(),idx.exams.get(e.getKey().taskId()).getTaskTitle(),
-                        e.getKey().questionId(),idx.stems.get(e.getKey()),e.getValue().summary(idx.roster.size(),idx.individual))).toList();
+                .map(e -> idx.tested(e.getKey(),e.getValue())).toList();
         idx.answers.sort(Comparator.comparing(Answer::time).reversed().thenComparing(Answer::questionId));
         return new Detail(idx.metric(nodeId,false), idx.topics.get(nodeId).getDescription(),links,materials,
                 idx.roster.stream().map(s -> idx.row(s,List.of(nodeId))).toList(),questions,idx.answers);

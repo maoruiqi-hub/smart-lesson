@@ -27,6 +27,10 @@ public final class MasteryMath {
         return "WEAK";
     }
 
+    static boolean meetsWeakThreshold(String level, int weakCount, int valid) {
+        return valid > 0 && ("WEAK".equals(level) || weakCount * 2 >= valid);
+    }
+
     record Key(long taskId, long questionId) {}
     // Both administrations contribute points. A repeated item is still one question for inference.
     private static boolean singleItem(Set<Key> keys){
@@ -101,7 +105,7 @@ public final class MasteryMath {
             BigDecimal average = valid == 0 ? null : sum.divide(BigDecimal.valueOf(valid), MC);
             boolean small = valid > 0 && (singleItem(keys) || tasks.size() < 2 || (!individual && (valid < 3 || valid * 2 < total)));
             String level = level(average);
-            boolean weak = !small && valid > 0 && (level.equals("WEAK") || weakCount * 2 >= valid);
+            boolean weak = !small && meetsWeakThreshold(level, weakCount, valid);
             return new Statistics(valid, total, total - valid, keys.size(), tasks.size(),
                     output(percent(BigDecimal.valueOf(valid),BigDecimal.valueOf(total))),
                     output(average), output(percent(score, full)), score, full, fluent, good, basic, weakCount,

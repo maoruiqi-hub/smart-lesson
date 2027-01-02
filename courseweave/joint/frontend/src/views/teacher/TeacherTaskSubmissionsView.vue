@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import SegmentedControl from '../../components/shared/SegmentedControl.vue'
 import TaskDetailHeader from '../../components/shared/TaskDetailHeader.vue'
+import TablePagination from '../../components/TablePagination.vue'
+import { useTablePage } from '../../composables/useTablePage'
 import DirectoryHeading from '../../components/shared/DirectoryHeading.vue'
 import ListToolbar from '../../components/shared/ListToolbar.vue'
 import { sceneStatus } from '../../stores/portable'
@@ -11,7 +12,9 @@ import ReviewScores from '../../components/teacher/ReviewScores.vue'
 import ReviewTools from '../../components/teacher/ReviewTools.vue'
 import ReportReview from '../../components/teacher/ReportReview.vue'
 import {read,send,path,type Desk,type ExamAdvice} from '../../api/grading'
-import QuestionPreview from '../../components/shared/QuestionPreview.vue'
+import ExamQuestionReview from '../../components/teacher/ExamQuestionReview.vue'
+import TaskGradingRequirements from '../../components/teacher/TaskGradingRequirements.vue'
+import '../../components/grades/assessment.css'
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
@@ -19,7 +22,7 @@ import type { PendingReview } from '../../api/grading'
 import { useUserStore } from '../../stores/user'
 import { teaching } from '../../stores/teaching'
 import { invalidateClassEvidence } from '../../components/teaching/classEvidence'
-import { ArrowLeft, User, MagicStick, Refresh } from '@element-plus/icons-vue'
+import { ArrowLeft, User, Refresh, Search } from '@element-plus/icons-vue'
 import type { TeachingClass } from '../../api/classes'
 import { getTeachingRoster, type TeacherStudent } from '../../api/teacherStudents'
 import { getTaskDetail, gradeMissingSubmission, gradeSubmission, listTaskSubmissions, type LearningTask, type TaskSubmission } from '../../api/tasks'
@@ -118,15 +121,6 @@ const route = useRoute()
 const router = useRouter()
 const showTeacherToast = inject<(message: string) => void>('showTeacherToast')
 
-const questionTypeLabels: Record<QuestionType, string> = {
-  single: '单选题',
-  multiple: '多选题',
-  fill: '填空题',
-  judge: '判断题',
-  short: '简答题',
-  coding: '编程题',
-}
-
 const userStore = useUserStore()
 
 const gradeTargets = ref<number[]>([])
@@ -142,6 +136,11 @@ const aiExamGradingLoading = ref(false)
 const examDesk=ref<Desk>()
 const shareExam=ref(false)
 const deskKey=ref(0)
+const reportReview=ref<InstanceType<typeof ReportReview>>()
+function refreshRequirements(){
+  if(task.value.type==='exam')void loadSuggestion()
+  else void reportReview.value?.refreshRubric()
+}
 const pendingReviews=ref(new Map<number,PendingReview>())
 function promptLeave(){
   if(!pendingReviews.value.size)return true
@@ -260,6 +259,27 @@ function directoryRank(student: StudentSubmission) {
   return student.reviewStatus === 'ungraded' ? 0 : 1
 }
 
+const gradingView = computed(() => taskContext.value?.type === 'homework' || taskContext.value?.type === 'exam')
+const { page: rosterPage, pageSize: rosterSize, visibleRows: roster } = useTablePage(() => filteredSubmissions.value)
+const directoryRows = computed(() => gradingView.value ? roster.value : filteredSubmissions.value)
+const rosterList = ref<HTMLElement>()
+function directoryTag(student: StudentSubmission) {
+  const status = getDirectoryStatus(student).className
+  return status === 'is-missing' ? 'info' : status === 'is-late' ? 'warning' : 'success'
+}
+
+// 从批量批改或上一份、下一份切换时，目录跟随到对应页。
+watch([selectedSubmission, filteredSubmissions], ([student, rows]) => {
+  if (!gradingView.value) return
+  const index = rows.findIndex(row => row.id === student?.id)
+  if (index >= 0) rosterPage.value = Math.floor(index / rosterSize.value) + 1
+})
+watch([rosterPage, rosterSize], () => {
+  if (!rosterList.value) return
+  rosterList.value.scrollTop = 0
+  rosterList.value.querySelector('.active')?.scrollIntoView?.({ block:'nearest' })
+}, { flush: 'post' })
+
 const taskTypeMap: Record<string, TaskType> = {
   HOMEWORK: 'homework',
   EXAM: 'exam',
@@ -276,11 +296,6 @@ const questionTypeMap: Record<string, QuestionType> = {
   CODING: 'coding',
 }
 
-const stripHtml = (value: string) => value.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()
-const optionLabel = (option: string) => stripHtml(option).match(/^([A-Z])[\.、]?\s*/i)?.[1]?.toUpperCase() || option.trim().slice(0, 1).toUpperCase()
-const answerLabels = (answer: string) => normalizeAnswer(answer).split('').filter(Boolean)
-const isStudentOption = (question: ExamQuestion, option: string) => answerLabels(question.studentAnswer).includes(optionLabel(option))
-const isReferenceOption = (question: ExamQuestion, option: string) => answerLabels(question.referenceAnswer).includes(optionLabel(option))
 const parseJson = <T,>(value: string | undefined | null, fallback: T): T => {
   if (!value) return fallback
   try { return JSON.parse(value) as T } catch { return fallback }
@@ -291,14 +306,14 @@ const parseOptions = (optionsJson?: string) => {
   return Array.isArray(raw) ? raw.map((item, index) => {
     const key = String.fromCharCode(65 + index)
     const value = typeof item === 'string' ? item : String((item as {text?:string})?.text ?? '')
-    return key + '. ' + value.replace(new RegExp('^' + key + '[.、．)）]\\s*'),'')
+    return value.replace(new RegExp('^' + key + '[.、．)）]\\s*'),'')
   }) : []
 }
 
-const parseAnswer = (answerJson?: string) => {
+const parseAnswer = (type: QuestionType, answerJson?: string) => {
   const raw = parseJson<unknown>(answerJson, '')
-  if (Array.isArray(raw)) return raw.join('；')
-  return typeof raw === 'string' ? raw : String(raw || '')
+  if (Array.isArray(raw)) return type === 'fill' ? JSON.stringify(raw) : raw.join('；')
+  return String(raw ?? '')
 }
 
 const normalizeClock = (time: string) => {
@@ -321,26 +336,12 @@ const resolveAttachmentUrl = (url?: string) => {
 }
 
 const isObjectiveQuestion = (type: QuestionType) => type !== 'short' && type !== 'coding'
-const normalizeAnswer = (answer: string) => {
-  const compact = answer.trim().replace(/[\s,，;；、]/g, '').toUpperCase()
-  return /^[A-Z]+$/.test(compact) ? compact.split('').sort().join('') : compact
-}
-
 const getSubmissionContent = (currentTask: TaskContext, name: string) => {
   if (currentTask.type === 'homework') return `${name}已提交本次作业。`
   if (currentTask.type === 'exam') return '已完成测验提交，系统已保存答题记录。'
   if (currentTask.type === 'video') return `已观看“${currentTask.related}”，系统记录学习进度。`
   if (currentTask.type === 'reading') return `已完成“${currentTask.related}”阅读记录。`
   return `已完成“${currentTask.title}”签到。`
-}
-
-function displayAnswer(type: QuestionType, value: string) {
-  if (!value) return '未作答'
-  if (type !== 'fill') return value
-  const entries = parseJson<unknown>(value, null)
-  if (!Array.isArray(entries)) return value
-  return entries.map((blank,i) => '第 ' + (i+1) + ' 空　' + (Array.isArray(blank)
-    ? blank.join(' 或 ') : String(blank || '未作答'))).join('\n')
 }
 
 const answerMapFromAttempt = (attempt: ExamAttempt) => {
@@ -360,7 +361,7 @@ const buildExamQuestionsFromPaper = (attempt: ExamAttempt): ExamQuestion[] => {
   const answers = answerMapFromAttempt(attempt)
   return (taskPaper.value?.questions || []).map((question: ApiExamQuestion) => {
     const type = questionTypeMap[question.questionType] || 'single'
-    const referenceAnswer = parseAnswer(question.answerJson)
+    const referenceAnswer = parseAnswer(type, question.answerJson)
     const answerRecord = answers.get(question.id)
     const studentAnswer = answerRecord?.answer || ''
     const maxScore = Number(question.questionScore || question.score || 0)
@@ -373,7 +374,7 @@ const buildExamQuestionsFromPaper = (attempt: ExamAttempt): ExamQuestion[] => {
       options: parseOptions(question.optionsJson),
       referenceAnswer,
       studentAnswer,
-      analysis: question.analysis || '暂无解析',
+      analysis: question.analysis?.trim() ? question.analysis : '',
       maxScore,
       score: answerRecord?.score,
       comment: answerRecord?.comment,
@@ -627,8 +628,6 @@ const examDialogue=ref<HTMLElement>()
 const subjective=computed(()=>selectedSubmission.value?.examQuestions.filter(q=>!isObjectiveQuestion(q.type))??[])
 const examLocked=computed(()=>selectedSubmission.value?.reviewStatus==='graded'||examDesk.value?.state==='CONFIRMED'||!!examDesk.value?.confirmed)
 const examEditable=computed(()=>canGrade.value&&examDesk.value?.state!=='PUBLISHED')
-const manualExam = computed(() => sceneStatus.value && !sceneStatus.value.EXAM &&
-  !examDesk.value?.suggestion.suggestionId && !examDesk.value?.rounds?.length)
 const examReason=computed(()=>{
   if(!examEditable.value)return examDesk.value?.state==='PUBLISHED'?'成绩已发布，当前答卷仅供查看。':'当前答卷仅供查看。'
   if(examLocked.value)return '评分已确认，发布前仍可手动修改。'
@@ -806,8 +805,44 @@ const saveSubmissionScore = async () => {
 </script>
 
 <template>
-  <div v-if="taskContext" class="submission-page task-detail-page">
-    <TaskDetailHeader compact class="submission-topbar" :back-label="returnLabel" @back="goBack"
+  <div v-if="taskContext" class="submission-page task-detail-page assessment-scope" :class="{ 'grading-view': gradingView }">
+    <template v-if="gradingView">
+      <div class="analysis-block submission-topbar">
+        <el-button text :icon="ArrowLeft" @click="goBack">{{ returnLabel }}</el-button>
+        <span class="title-divider" aria-hidden="true"></span>
+        <strong :title="task.title">
+          {{ task.title }}
+          <small v-if="task.className" :title="task.className">{{ task.className }}</small>
+        </strong>
+        <el-tooltip :content="(task.deadlineAt?.replace('T',' ').slice(0,16) || '无截止日期')+' · '+task.maxScore+' 分'">
+          <el-tag size="small" :type="taskPhase === 'published' ? 'success' : taskPhase === 'active' ? 'primary' : 'warning'">{{ phaseLabels[taskPhase] }}</el-tag>
+        </el-tooltip>
+        <ReviewBatch :key="task.id" :tid="task.id" :room="task.classId" :topics="task.knowledgeIds" :editable="canGrade" @pick="pickWork"/>
+        <el-button v-if="taskPhase === 'ready' || taskPhase === 'grading'" type="primary" size="small"
+          :disabled="!!pendingCount || !!pendingReviews.size || savingSubmission || loading"
+          :title="pendingCount ? '还有 ' + pendingCount + ' 份待批改' : pendingReviews.size ? '请先保存评分和评语' : '核对成绩后发布'"
+          @click="gradeTargets=[task.id]">发布成绩</el-button>
+      </div>
+
+      <el-card class="filter-card" shadow="never">
+        <el-form class="filter-form" label-position="left">
+          <el-form-item>
+            <el-input v-model="searchKeyword" aria-label="学生姓名或学号" placeholder="搜索姓名 / 学号" :prefix-icon="Search" clearable @keyup.enter="handleSearch" />
+          </el-form-item>
+          <el-form-item label="提交状态">
+            <el-select v-model="selectedStatus" aria-label="提交状态">
+              <el-option label="全部" value="全部" />
+              <el-option v-for="option in visibleStatusOptions" :key="option.value" :label="option.label" :value="option.value" />
+            </el-select>
+          </el-form-item>
+          <div class="filter-actions"><el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button><el-button :icon="Refresh" @click="handleReset">重置</el-button></div>
+          <TaskGradingRequirements :key="task.id" :tid="task.id"
+            :editable="canGrade" :current="task.type==='exam'?examDesk?.rubric:reportReview?.rubric"
+            :busy="task.type==='exam'?aiExamGradingLoading||savingExam:reportReview?.locked" @saved="refreshRequirements"/>
+        </el-form>
+      </el-card>
+    </template>
+    <TaskDetailHeader v-else compact class="submission-topbar" :back-label="returnLabel" @back="goBack"
       :title="task.title" :kind="task.type" :status="phaseLabels[taskPhase]"
       :tone="taskPhase === 'published' ? 'success' : taskPhase === 'active' ? 'primary' : 'warning'"
       :deadline="task.deadlineAt?.replace('T',' ').slice(0,16) || '无截止日期'" :score="task.maxScore">
@@ -815,7 +850,6 @@ const saveSubmissionScore = async () => {
         <span v-if="task.className" class="class-name" :title="task.className">{{ task.className }}</span>
       </template>
       <template #actions>
-        <ReviewBatch v-if="['homework','exam'].includes(task.type)" :key="task.id" :tid="task.id" :room="task.classId" :topics="task.knowledgeIds" :editable="canGrade" @pick="pickWork"/>
         <el-button v-if="taskPhase === 'ready' || taskPhase === 'grading'" type="primary" size="small"
           :disabled="!!pendingCount || !!pendingReviews.size || savingSubmission || loading"
           :title="pendingCount ? '还有 ' + pendingCount + ' 份待批改' : pendingReviews.size ? '请先保存评分和评语' : '核对成绩后发布'"
@@ -824,15 +858,16 @@ const saveSubmissionScore = async () => {
     </TaskDetailHeader>
     <PublishGrades v-model="gradeTargets" @published="loadTaskPage" />
 
-    <section class="submission-master-detail" :class="{reviewing:inReview && selectedSubmission,'report-layout':task.type==='homework'||task.type==='exam'}">
-      <aside ref="directory" class="detail-card submission-student-panel">
+    <section class="submission-master-detail" :class="{reviewing:inReview && selectedSubmission,'report-layout':gradingView}">
+      <aside ref="directory" class="submission-student-panel" :class="gradingView ? 'analysis-records' : 'detail-card'">
         <div class="submission-list-head">
-          <DirectoryHeading compact title="学生目录" :count="filteredSubmissions.length+' 名'"><el-icon><User /></el-icon></DirectoryHeading>
+          <h2 v-if="gradingView">学生目录</h2>
+          <DirectoryHeading v-else compact title="学生目录" :count="filteredSubmissions.length+' 名'"><el-icon><User /></el-icon></DirectoryHeading>
           <div v-if="task.type === 'exam'" class="exam-counts">
             已交 {{ task.completed }} 人 · 未交 {{ Math.max(0,task.total-task.completed) }} 人
           </div>
         </div>
-        <div class="directory-tools">
+        <div v-if="!gradingView" class="directory-tools">
           <ListToolbar v-model="searchKeyword" placeholder="姓名 / 学号" search-label="学生姓名或学号" @submit="handleSearch" />
           <el-select v-model="selectedStatus" aria-label="提交状态">
             <el-option label="全部状态" value="全部" />
@@ -840,20 +875,32 @@ const saveSubmissionScore = async () => {
           </el-select>
           <el-button class="reset-students" text type="primary" aria-label="重置" title="重置" @click="handleReset"><el-icon><Refresh/></el-icon><span>重置</span></el-button>
         </div>
-        <div v-if="filteredSubmissions.length" class="submission-student-list">
-          <button v-for="student in filteredSubmissions" :key="student.id" type="button" class="submission-student-item" :class="{ active: selectedSubmission?.id === student.id }" :aria-pressed="selectedSubmission?.id === student.id" @click="openSubmission(student)">
+        <div v-if="filteredSubmissions.length" ref="rosterList" class="submission-student-list">
+          <button v-for="student in directoryRows" :key="student.id" type="button" class="submission-student-item" :class="{ active: selectedSubmission?.id === student.id }" :aria-pressed="selectedSubmission?.id === student.id" @click="openSubmission(student)">
             <span class="submission-student-main"><strong>{{ student.name }}<small v-if="student.submissionId && pendingReviews.has(student.submissionId)" style="color:#9a5319"> · 未保存</small></strong><em :title="student.className">{{ student.studentNo }}</em></span>
-            <span class="submission-student-side"><strong v-if="shouldShowDirectoryScore(student)" class="directory-score">{{ student.score ?? 0 }} 分</strong><span class="submission-status" :class="getDirectoryStatus(student).className">{{ getDirectoryStatus(student).label }}</span></span>
+            <span class="submission-student-side"><strong v-if="shouldShowDirectoryScore(student)" class="directory-score">{{ student.score ?? 0 }} 分</strong>
+              <el-tag v-if="gradingView" size="small" :type="directoryTag(student)">{{ getDirectoryStatus(student).label }}</el-tag>
+              <span v-else class="submission-status" :class="getDirectoryStatus(student).className">{{ getDirectoryStatus(student).label }}</span></span>
           </button>
         </div>
         <div v-else class="submission-list-empty"><strong>暂无符合条件的学生</strong></div>
+        <TablePagination v-if="gradingView" compact unit="人" aria-label="学生目录分页" v-model:current-page="rosterPage"
+          v-model:page-size="rosterSize" :total="filteredSubmissions.length"/>
       </aside>
 
-      <section v-if="selectedSubmission" ref="reviewPanel" class="detail-card submission-content-panel">
-        <header class="submission-profile-head">
+      <section v-if="selectedSubmission" ref="reviewPanel" class="submission-content-panel" :class="{ 'detail-card': !gradingView }">
+        <header class="submission-profile-head" :class="{ 'analysis-block': gradingView }">
           <button ref="returnToDirectory" type="button" class="return-list" @click="showDirectory"><el-icon><ArrowLeft /></el-icon>学生目录</button>
           <div class="submission-name"><h2>{{ selectedSubmission.name }}</h2><p>{{ selectedSubmission.studentNo }}</p></div>
-          <div class="profile-status-group">
+          <div v-if="gradingView" class="profile-status-group">
+            <el-button-group v-if="filteredSubmissions.length>1"><el-button size="small" @click="move(-1)">上一份</el-button><el-button size="small" @click="move(1)">下一份</el-button></el-button-group>
+            <el-tag size="small" :type="directoryTag(selectedSubmission)">{{ getDirectoryStatus(selectedSubmission).label }}</el-tag>
+            <el-tag v-if="task.gradingMode === 'manual' && canGrade && getDirectoryStatus(selectedSubmission).value === 'submitted'"
+              size="small" :type="selectedSubmission.reviewStatus === 'graded' ? 'success' : 'warning'">
+              {{ selectedSubmission.reviewStatus === 'graded' ? '已批改' : '待批改' }}
+            </el-tag>
+          </div>
+          <div v-else class="profile-status-group">
             <div v-if="filteredSubmissions.length>1" class="sc-tools"><el-button size="small" @click="move(-1)">上一份</el-button><el-button size="small" @click="move(1)">下一份</el-button></div>
             <span class="submission-status large" :class="getDirectoryStatus(selectedSubmission).className">{{ getDirectoryStatus(selectedSubmission).label }}</span>
             <span v-if="task.gradingMode === 'manual' && canGrade && getDirectoryStatus(selectedSubmission).value === 'submitted'" class="review-status" :class="selectedSubmission.reviewStatus === 'graded' ? 'is-graded' : 'is-ungraded'">{{ selectedSubmission.reviewStatus === 'graded' ? '已批改' : '待批改' }}</span>
@@ -893,44 +940,27 @@ const saveSubmissionScore = async () => {
         </template>
 
         <template v-else-if="task.type === 'exam'">
-          <div class="exam-work" :class="{'has-subjective':subjective.length, 'manual-exam':manualExam && subjective.length}">
-          <article ref="examPaper" class="exam-paper-sheet">
+          <div class="exam-work" :class="{'has-subjective':subjective.length}">
+          <article ref="examPaper" class="analysis-block exam-paper-sheet">
             <header class="exam-paper-head">
               <div><h3>{{task.related}}</h3>
                 <p>客观题 {{getObjectiveScore(selectedSubmission)}} 分 · 全卷满分 {{getExamMaxScore(selectedSubmission)}} 分</p>
               </div>
-              <SegmentedControl v-if="subjective.length && subjective.length!==selectedSubmission.examQuestions.length"
-                variant="panel" label="试题范围" :model-value="subjectiveOnly ? 'subjective' : 'all'"
-                :options="[{id:'subjective',label:'主观题',count:subjective.length},{id:'all',label:'全部',count:selectedSubmission.examQuestions.length}]"
-                @update:model-value="showQuestions($event==='subjective')" />
+              <nav v-if="subjective.length && subjective.length!==selectedSubmission.examQuestions.length" aria-label="试题范围">
+                <button type="button" data-value="subjective" :aria-pressed="subjectiveOnly" @click="showQuestions(true)">主观题 {{subjective.length}}</button>
+                <button type="button" data-value="all" :aria-pressed="!subjectiveOnly" @click="showQuestions(false)">全部 {{selectedSubmission.examQuestions.length}}</button>
+              </nav>
               <strong v-else-if="!subjective.length">总分 {{getExamTotalScore(selectedSubmission)}}</strong>
             </header>
-            <section v-for="(question, index) in selectedSubmission.examQuestions" :key="question.id"
-              v-show="!subjectiveOnly||!subjective.length||!isObjectiveQuestion(question.type)" class="exam-question" tabindex="-1">
-              <div class="exam-question-head"><span>第 {{ index + 1 }} 题 · {{ questionTypeLabels[question.type] }}</span><strong>{{ question.maxScore }} 分</strong></div>
-              <QuestionPreview :stem="question.stem" :options="question.options"
-                :selected="option => isStudentOption(question,option)" :correct="option => isReferenceOption(question,option)"
-                :response="displayAnswer(question.type, question.studentAnswer)" response-label="学生答案"
-                :answer="displayAnswer(question.type, question.referenceAnswer)" :analysis="question.analysis"
-                :analysis-label="isObjectiveQuestion(question.type) ? '答案解析' : '评分要点'" />
-              <div v-if="isObjectiveQuestion(question.type)" class="objective-review-row">
-                <div>系统自动判定</div>
-                <div class="objective-score-result"><strong :class="question.objectiveResult === 'correct' ? 'is-correct' : 'is-wrong'">{{ question.objectiveResult === 'correct' ? '回答正确' : '回答错误' }}</strong><b>{{ question.score ?? 0 }}</b><em>/ {{ question.maxScore }} 分</em></div>
-              </div>
-              <template v-else>
-                <div v-if="question.aiReason" class="ai-grading-reason"><div><el-icon><MagicStick /></el-icon><strong>建议分 {{ question.suggestedScore }}</strong><el-button v-if="examEditable" :disabled="savingExam||aiExamGradingLoading" size="small" plain @click="adoptExam(true,false,question)">采用建议分</el-button></div><p>{{ question.aiReason }}</p></div>
-                <article v-if="question.advice" class="point-review">
-                  <b>{{question.advice.basis}}</b>
-                  <p v-for="a in question.advice.gradingPoints" :key="a.name"><b>{{a.name}}　{{a.score}} / {{a.maxScore}}</b>　{{a.reason}}　{{a.issue==='无'?'':a.issue}}<br><span v-if="a.evidence">作答依据　“{{a.evidence}}”</span></p>
-                  <p v-for="s in [...question.advice.missingPoints,...question.advice.improvements,...question.advice.reviewFlags]" :key="s">{{s}}</p>
-                  <el-button v-if="examEditable" :disabled="savingExam||aiExamGradingLoading" link type="primary" @click="adoptExam(false,true,question)">仅采用评语</el-button>
-                </article>
-                <el-input v-model="question.comment" type="textarea" :rows="2" :maxlength="1000" :disabled="!examEditable || savingExam" :placeholder="examEditable?'给学生的评语（选填）':'暂无评语'" />
-                <div class="question-score-editor"><span>教师评分</span><strong v-if="question.gradingSource === 'ai'" class="ai-score-badge">AI建议</strong><el-input class="plain-score-input" :model-value="question.score === undefined ? '' : String(question.score)" inputmode="decimal" maxlength="7" :disabled="!examEditable || savingExam" placeholder="待评分" @input="handleSubjectiveScore(question, String($event), selectedSubmission)" /><em>/ {{ question.maxScore }} 分</em></div>
-              </template>
-            </section>
+            <ExamQuestionReview tabindex="-1" v-for="(question, index) in selectedSubmission.examQuestions" :key="question.id"
+              v-show="!subjectiveOnly || !subjective.length || !isObjectiveQuestion(question.type)"
+              :question="question" :ordinal="index + 1" :editable="examEditable" :saving="savingExam" :busy="aiExamGradingLoading"
+              @score="handleSubjectiveScore(question, $event, selectedSubmission)"
+              @comment="question.comment = $event"
+              @adopt-score="adoptExam(true, false, question)"
+              @adopt-comment="adoptExam(false, true, question)" />
           </article>
-          <aside class="exam-review" v-if="subjective.length" aria-label="主观题评分">
+          <aside class="analysis-block exam-review" v-if="subjective.length" aria-label="主观题评分">
             <header class="exam-tools">
               <b>{{subjective.every(q=>q.type==='short')?'简答题':'主观题'}}{{sceneStatus && !sceneStatus.EXAM?'人工批改':'智能批改'}}</b>
               <ReviewTools v-if="examDesk && selectedSubmission.attemptId && !generatingExam" :desk="examDesk"
@@ -970,7 +1000,7 @@ const saveSubmissionScore = async () => {
           </div>
         </template>
 
-        <ReportReview v-else-if="selectedSubmission.submissionId" :pending="pendingReviews" :key="task.id+'-'+selectedSubmission.submissionId+'-'+deskKey"
+        <ReportReview ref="reportReview" v-else-if="selectedSubmission.submissionId" :pending="pendingReviews" :key="task.id+'-'+selectedSubmission.submissionId+'-'+deskKey"
           :tid="task.id" :id="selectedSubmission.submissionId" :editable="canGrade"
           :max="task.maxScore" :requirement="task.requirement" :url="resolveAttachmentUrl(selectedSubmission.attachmentUrl)"
           :filename="selectedSubmission.attachmentName" :text="selectedSubmission.homeworkText"
@@ -1190,12 +1220,12 @@ const saveSubmissionScore = async () => {
 .tracking-heatmap { margin-top: 12px; padding: 14px; border-radius: 8px; background: #f8fbff; }
 .video-heatmap-chart { width: 100%; height: 240px; margin-top: 10px; }
 
-.exam-work { display:grid; grid-template-columns:minmax(0,1fr); min-height:0; font-size:14px; color:var(--text-main); font-variant-numeric:tabular-nums; }
-.exam-work.has-subjective { grid-template-columns:minmax(0,1.2fr) minmax(335px,1fr); gap:16px; }
+.exam-work { display:grid; grid-template-columns:minmax(0,1fr); min-height:0; font-size:14px; color:#22394b; font-variant-numeric:tabular-nums; }
+.exam-work.has-subjective { grid-template-columns:minmax(0,1.55fr) minmax(335px,1fr); gap:16px; }
 .exam-review,.exam-paper-sheet,.exam-discussion { min-width:0; min-height:0; overflow:auto; scrollbar-width:thin; scrollbar-color:#97bab6 transparent; }
 .exam-review { display:flex; flex-direction:column; line-height:1.65; }
 .exam-review>* { flex-shrink:0; }
-.exam-tools,.exam-sharing { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 0; }
+.exam-tools,.exam-sharing { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding-bottom:10px; }
 .exam-tools b { flex:1; }
 .question-jumps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .question-jumps button{border:0;border-radius:9px;padding:6px 9px;background:#eff6f5;color:#176a61;cursor:pointer;font:inherit;font-size:13px}
@@ -1204,11 +1234,13 @@ const saveSubmissionScore = async () => {
 .exam-sharing { justify-content:space-between; }
 .exam-review .exam-discussion { min-height:138px; flex:1 1 auto; margin:12px 0; padding-right:8px; }
 .exam-discussion p[role=alert] { color:#88470d; margin:0 0 8px; }
-.exam-paper-sheet { padding:0 12px; border-radius:12px; background:var(--bg-soft); }
-.exam-paper-head { gap:10px; flex-wrap:wrap; padding:12px 0; border-bottom:1px solid #dce5eb; }
+.exam-paper-sheet { padding-top:0; scroll-padding-top:84px; }
+.exam-paper-head { position:sticky; top:0; z-index:2; background:#fff; gap:10px; flex-wrap:wrap; padding:14px 0; }
 .exam-paper-head h3 { font-size:15px; }
 .exam-paper-head p { font-size:13px; margin-top:4px; }
-.exam-question { padding:14px; margin:12px 0; background:white; border:1px solid var(--border-light); border-radius:10px; overflow-wrap:anywhere; }
+.exam-paper-head nav { display:flex; gap:10px; }
+.exam-paper-head button { cursor:pointer; background:none; border:0; padding:4px 0; font:inherit; color:#526677; border-bottom:2px solid transparent; }
+.exam-paper-head button[aria-pressed=true] { color:#076460; border-color:#14837d; font-weight:600; }
 .exam-work .question-score-editor { flex-wrap:wrap; }
 .exam-work .plain-score-input { width:90px; }
 .exam-work .objective-review-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; padding:10px; }
@@ -1218,16 +1250,6 @@ const saveSubmissionScore = async () => {
   .exam-work.has-subjective { grid-template-columns:minmax(0,1fr); }
   .exam-paper-sheet { max-height:380px; }
   .exam-review,.exam-review .exam-discussion { overflow:visible; }
-}
-/* 无智能建议时，留出完整宽度阅读答卷，评分工具跟随答卷放在底部。 */
-@media(min-width:1151px){
-  .exam-work.manual-exam{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(205px,1fr) auto;gap:8px}
-  .manual-exam .exam-review{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center}
-  .manual-exam .exam-tools{padding:0}
-  .manual-exam .exam-discussion,.manual-exam .question-jumps{margin:0;grid-column:1/-1}
-  .manual-exam .exam-paper-footer{grid-area:1/2;border:0;padding:0}
-  .manual-exam .exam-paper-footer>div{flex:none}
-  .manual-exam .exam-discussion :deep(.reason){padding:4px 0;background:none;color:var(--text-secondary);font-size:13px}
 }
 .exam-question-head span { color: #52637a; font-size: 13px; font-weight: 700; }
 .exam-question-head strong { color: #14213d; font-size: 14px; }
@@ -1351,5 +1373,95 @@ const saveSubmissionScore = async () => {
 @media (max-width:1150px) {
   .submission-profile-head { position:sticky; top:0; background:white; z-index:3; padding-block:6px }
   .submission-content-panel { padding-block:0 14px }
+}
+
+.grading-view > .filter-card, .analysis-block.submission-topbar { flex-shrink: 0; }
+.analysis-block.submission-topbar {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px;
+}
+
+.analysis-block.submission-topbar > .title-divider {
+  width: 1px;
+  height: 28px;
+  background: #e4eaf2;
+}
+
+.analysis-block.submission-topbar small { margin-left:8px; font-size:13px; font-weight:400; color:#546a73; }
+.analysis-block.submission-topbar > strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #14213d;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analysis-block.submission-topbar :deep(.el-button.is-text) { color: #52637a; font-weight: 700; }
+.analysis-block.submission-topbar :deep(.el-button.is-text:hover) { color: var(--el-color-primary); }
+
+.filter-card {
+  container-type: inline-size;
+  border: 1px solid #dfe7f0;
+  border-radius: 8px;
+}
+
+.filter-card :deep(.el-card__body) { padding: 15px 18px; }
+
+.filter-form {
+  display: grid;
+  grid-template-columns: minmax(220px, 340px) minmax(220px, 268px) auto;
+  align-items: center;
+  gap: 14px;
+}
+.filter-form:has(.task-requirements) {
+  grid-template-columns: minmax(190px, 1fr) minmax(200px, .8fr) max-content minmax(300px, 1.75fr);
+}
+@container (max-width: 920px) {
+  .filter-form:has(.task-requirements) { grid-template-columns: 1fr 1fr max-content; }
+  .task-requirements { grid-column: 1 / -1; }
+}
+@container (max-width: 640px) {
+  .filter-form:has(.task-requirements) { grid-template-columns: 1fr; }
+}
+
+.filter-form :deep(.el-form-item) { margin-bottom: 0; }
+.filter-form :deep(.el-form-item__label) { color: #425b64; font-size: 14px; font-weight: 500; }
+.filter-form :deep(.el-input__wrapper),
+.filter-form :deep(.el-select__wrapper) { min-height: 34px; border-radius: 6px; }
+
+.filter-actions { display: flex; }
+.filter-actions :deep(.el-button.is-text) { height: 34px; border-radius: 6px; }
+.grading-view { gap:16px; color:#14213d; }
+.report-layout .submission-student-panel { min-width:0; grid-template-rows:auto minmax(0,1fr) auto; }
+.report-layout .submission-list-head { padding:16px 18px; border-bottom:1px solid #e1eaea; }
+.report-layout .submission-list-head h2 { margin:0; font-size:17px; }
+.report-layout .submission-student-list { gap:3px; padding:8px; }
+.report-layout .submission-student-item { min-height:62px; padding:8px 12px; border:1px solid transparent; border-radius:6px; }
+.report-layout .submission-student-item:hover { background:#f2f7f6; }
+.report-layout .submission-student-item.active { border-color:#8ac7bd; background:#eaf7f4; }
+.report-layout .submission-student-main,.report-layout .submission-student-side { gap:6px; }
+.report-layout .submission-student-main strong { color:#14213d; font-size:15px; }
+.report-layout .submission-student-main em { color:#546a73; font-size:13px; }
+.report-layout .directory-score { color:#076f65; font-size:17px; }
+.report-layout .submission-content-panel { padding:0; gap:16px; }
+.report-layout .submission-profile-head { padding:10px 16px; }
+.report-layout .submission-profile-head h2 { margin:5px 0; color:#14213d; }
+@media(max-height:850px) {
+  .grading-view { gap:12px; }
+  .filter-card :deep(.el-card__body) { padding:10px 16px; }
+}
+@media(max-width:1080px) {
+  .analysis-block.submission-topbar { flex-wrap:wrap; gap:8px 12px; }
+  .analysis-block.submission-topbar > strong { flex-basis:40%; }
+}
+@media(max-width:760px) {
+  .filter-form, .filter-form:has(.task-requirements) { grid-template-columns:minmax(0,1fr); }
+  .filter-actions { gap:10px; }
+  .filter-actions :deep(.el-button) { flex:1; margin:0; }
 }
 </style>

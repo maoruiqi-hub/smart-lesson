@@ -9,14 +9,16 @@ const authorization = 'Bearer '+grant
 const env = {GRANT_SHA256:createHash('sha256').update(grant).digest('hex'), ENABLED:'true',
   DEEPSEEK_API_KEY:'synthetic-upstream', EXPIRES_AT:'2099-01-01T00:00:00Z', PER_MINUTE:'3', PER_DAY:'50', TOTAL:'100',
   BUDGET:{getByName:() => ({reserve:async()=>true})}}
-const example = t => ({...t.body,input:t.body.input+'示例',instructions:t.body.instructions.replace('最适合的 0 道题。','最适合的 2 道题。')})
+const example = t => ({...t.body,input:t.body.input+'示例',instructions:t.body.instructions.replace('最适合的 0 道题。','最适合的 2 道题。')
+  .replace('共 0 题。你只负责','共 1 题。你只负责').replace('恰好有 0 项，','恰好有 1 项，')
+  .replace('完整数组。\n[]\n','完整数组。\n[{"questionId":17,"questionScore":2.50}]\n')})
 const body = example(templates[0])
 const request = (data, auth=authorization) => new Request('https://course.example.net/v1/responses',
   {method:'POST',headers:{authorization:auth},body:JSON.stringify(data)})
 
 test('all seven scenes, both graph schemas, interactive grading and variable paper size',()=>{
   assert.equal(new Set(templates.map(t=>t.scene)).size,7)
-  assert.equal(templates.length,13)
+  assert.equal(templates.length,16)
   for (const t of templates) {
     const data=example(t)
     assert.deepEqual(teachingRequest(data, templates),data)
@@ -92,4 +94,12 @@ test('four-dimensional grading guidance applies only after validating the origin
   assert.match(sent.instructions,/非空短句/)
   assert.deepEqual({...sent,instructions:homework.instructions},homework)
   assert.equal((await handle(request(sent),env,templates,upstream)).status,400)
+})
+
+test('paper preview only accepts matching sizes and numeric question rows',()=>{
+  const sample = example(templates.find(t=>t.scene==='PAPER' && t.body.instructions.includes('完整数组。')))
+  for (const change of ['"questionId":"text"','"extra":1,"questionId":17']) {
+    assert.equal(teachingRequest({...sample,instructions:sample.instructions.replace('"questionId":17',change)},templates),undefined)
+  }
+  assert.equal(teachingRequest({...sample,instructions:sample.instructions.replace('恰好有 1 项','恰好有 2 项')},templates),undefined)
 })

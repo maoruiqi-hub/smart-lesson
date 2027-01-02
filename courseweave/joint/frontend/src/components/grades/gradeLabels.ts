@@ -8,6 +8,15 @@ export const states:Record<GradeRecord['status'],string> = {
   PENDING:'待批改',READY:'待发布',PUBLISHED:'已发布',CORRECTED:'已更正',
   ABSENT:'缺考',MISSING:'缺交',EXEMPT:'免计入',UNKNOWN:'待核实',
 }
+export function gradeTagType(status: GradeRecord['status']) {
+  switch (status) {
+    case 'PUBLISHED': case 'CORRECTED': return 'success'
+    case 'ABSENT': case 'MISSING': return 'danger'
+    case 'PENDING': case 'READY': return 'warning'
+    case 'ONGOING': case 'IN_PROGRESS': return 'primary'
+    default: return 'info'
+  }
+}
 export const statusChoices: {value:BookFilter['status'];label:string}[]=[
   {value:'UNPUBLISHED',label:'未发布'},{value:'PUBLISHED',label:'已发布'},
   ...(['PENDING','READY','ABSENT','MISSING','EXEMPT','CORRECTED'] as const).map(value=>({value,label:states[value]})),

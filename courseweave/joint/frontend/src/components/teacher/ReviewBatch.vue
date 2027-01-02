@@ -4,8 +4,11 @@ import StatsGrid from '../shared/StatsGrid.vue'
 import { Document, MagicStick, Select, Clock, Download } from '@element-plus/icons-vue'
 import PracticeNext from './PracticeNext.vue'
 import {sceneStatus} from '../../stores/portable'
-import {ref,onUnmounted} from 'vue'
-import {ElMessage} from 'element-plus'
+import TablePagination from '../TablePagination.vue'
+import { useTablePage } from '../../composables/useTablePage'
+import { useListTable } from '../../composables/useListTable'
+import {computed,ref,onUnmounted} from 'vue'
+import {ElMessage,type TagProps} from 'element-plus'
 import {read,send,path,problem,states,axes,codes,type Scale} from '../../api/grading'
 import request from '../../api/request'
 interface Line{id:number;state:string}
@@ -20,6 +23,24 @@ const failed=ref(false)
 const stats=ref<Stats>(),plan=ref<Plan>()
 const batch=ref<{state?:string;items?:Line[]}>({})
 const ids=ref<number[]>([])
+const {page,pageSize,visibleRows}=useTablePage(()=>stats.value?.items??[])
+const batchStatuses=computed(()=>new Map((plan.value?.items??batch.value.items??[]).map(line=>[
+  line.id,{label:states[line.state],type:stateType(line.state)},
+])))
+function stateType(state:string):TagProps['type'] {
+  switch(state){
+    case 'CONFIRMED':case 'PUBLISHED':case 'REUSED':case 'DONE':return 'success'
+    case 'FAILED':case 'INVALID':case 'REJECTED':case 'INTERRUPTED':return 'danger'
+    case 'PENDING':case 'SUGGESTED':case 'STALE':return 'warning'
+    case 'GENERATING':case 'PARSING':case 'RUNNING':return 'primary'
+    default:return 'info'
+  }
+}
+const listTable=useListTable(page,pageSize,stats)
+function selectRows(rows:Row[]) {
+  ids.value=rows.map(row=>row.id)
+  plan.value=undefined
+}
 const count=(state:string)=>batch.value.items?.filter(item=>item.state===state).length??0
 let timer:number|undefined
 onUnmounted(()=>clearTimeout(timer))
@@ -30,7 +51,11 @@ async function refresh(){
   try{
     batch.value=await read(root+'/batch')
     if(batch.value.state==='RUNNING')timer=window.setTimeout(refresh,1600)
-    if(!stats.value||batch.value.state!=='RUNNING')stats.value=await read(root+'/stats')
+    if(!stats.value||batch.value.state!=='RUNNING'){
+      const result=await read<Stats>(root+'/stats')
+      listTable.value?.clearSelection()
+      stats.value=result
+    }
   }catch{failed.value=true}
 }
 async function action(act:string){
@@ -54,12 +79,12 @@ async function download(){
 }
 </script>
 <template>
-  <el-button link type="primary" @click="open=true;stats=undefined;plan=undefined;ids=[];refresh()">批改统计</el-button>
+  <el-button link type="primary" @click="open=true;page=1;stats=undefined;plan=undefined;ids=[];refresh()">批改统计</el-button>
   <el-button v-if="room && topics?.length" link type="primary" @click="practice=true">课后补练</el-button>
   <el-drawer v-model="practice" class="review-drawer" title="课后补练" size="min(520px,96vw)" append-to-body>
     <PracticeNext v-if="room && topics?.length" :room="room" :ids="topics" :weak="stats?.weak ?? {}"/>
   </el-drawer>
-  <el-drawer class="review-drawer" v-model="open" title="批改进度与班级统计" size="min(670px,96vw)" append-to-body>
+  <el-drawer class="review-drawer assessment-scope" v-model="open" title="批改进度与班级统计" size="min(670px,96vw)" append-to-body>
     <el-result v-if="failed" title="批改统计加载失败" icon="warning">
       <template #extra><el-button @click="refresh">重新加载</el-button></template>
     </el-result>
@@ -76,14 +101,22 @@ async function download(){
         <p v-for="(n,k) in stats.weak" :key="k">{{k}}　{{n}} 份报告覆盖不全或理解有误</p>
       </article>
       <header><h3>学生提交</h3><el-button link type="primary" :icon="Download" :disabled="!stats.confirmed" @click="download">导出已确认结果</el-button></header>
-      <el-table :data="stats.items" max-height="360" @selection-change="(rows:Row[])=>{ids=rows.map(r=>r.id);plan=undefined}">
-        <el-table-column v-if="editable && (!sceneStatus || sceneStatus.HOMEWORK)" type="selection" width="40" :selectable="(r:Row)=>!r.confirmed&&batch.state!=='RUNNING'"/>
-        <el-table-column label="学生" min-width="104"><template #default="{row}"><strong>{{row.name}}</strong><br><small>{{row.number}}</small></template></el-table-column>
-        <el-table-column label="状态" min-width="75"><template #default="{row}">{{states[row.status]}}</template></el-table-column>
-        <el-table-column v-if="plan || batch.items?.length" label="本批次" min-width="95"><template #default="{row}">{{states[(plan?.items??batch.items)?.find(l=>l.id===row.id)?.state||'']||'—'}}</template></el-table-column>
-        <el-table-column label="得分" width="68"><template #default="{row}"><strong>{{row.score ?? '—'}}</strong></template></el-table-column>
-        <el-table-column width="60" fixed="right"><template #default="{row}"><el-button link type="primary" @click="open=false;emit('pick',row.id)">查看</el-button></template></el-table-column>
+      <el-table ref="listTable" class="teacher-table analysis-records" row-key="id" :data="visibleRows" :max-height="pageSize>10?'65vh':undefined" @selection-change="selectRows">
+        <el-table-column v-if="editable && (!sceneStatus || sceneStatus.HOMEWORK)" type="selection" width="40" align="center" reserve-selection :selectable="(r:Row)=>!r.confirmed&&!busy&&batch.state!=='RUNNING'"/>
+        <el-table-column label="学生" min-width="122"><template #default="{row}">{{row.name}}<span class="sc-secondary">{{row.number}}</span></template></el-table-column>
+        <el-table-column label="状态" min-width="96" align="center">
+          <template #default="{row}"><el-tag size="small" :type="stateType(row.status)">{{states[row.status]??'—'}}</el-tag></template>
+        </el-table-column>
+        <el-table-column label="本批次" min-width="118" align="center">
+          <template #default="{row}">
+            <el-tag v-if="batchStatuses.get(row.id)?.label" size="small" :type="batchStatuses.get(row.id)?.type">{{batchStatuses.get(row.id)?.label}}</el-tag>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="得分" width="76" align="right"><template #default="{row}">{{row.score??'—'}}</template></el-table-column>
+        <el-table-column width="82" label="操作" align="center"><template #default="{row}"><el-button plain size="small" type="primary" @click="open=false;emit('pick',row.id)">查看</el-button></template></el-table-column>
       </el-table>
+      <TablePagination aria-label="批改记录分页" v-model:current-page="page" v-model:page-size="pageSize" :total="stats.items.length"/>
       <section v-if="batch.state || batch.items?.length" class="batch-progress">
         <header><h3>最近批次</h3><el-tag v-if="batch.state">{{states[batch.state]}}</el-tag>
           <strong>{{batch.items?.filter(l=>!['QUEUED','GENERATING','LOCAL'].includes(l.state)).length ?? 0}} / {{batch.items?.length ?? 0}} 份</strong>

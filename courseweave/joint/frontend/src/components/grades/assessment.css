@@ -1,0 +1,64 @@
+/* Limited to assessment workspaces and their own dialogs. */
+:where(.assessment-scope) {
+  .analysis-block, .analysis-records, .analysis-metrics > * {
+    min-width: 0;
+    border: 1px solid #dfe7f0;
+    border-radius: 8px;
+    background: #fff;
+  }
+  .analysis-block, .analysis-metrics > * { padding: 16px; }
+  .analysis-records { overflow: hidden; }
+  .analysis-metrics {
+    display: grid;
+    grid-template-columns: repeat(var(--metric-columns, 2), minmax(0, 1fr));
+    gap: 16px;
+  }
+  @media (max-width: 1280px), (max-height: 800px) {
+    .analysis-block, .analysis-metrics > * { padding: 12px; }
+    .analysis-metrics { gap: 12px; }
+  }
+  .el-table.teacher-table {
+    --el-table-header-bg-color: #f7f9fc;
+    --el-table-header-text-color: #213451;
+    --el-table-text-color: #273b51;
+    --el-table-border-color: #e7edf4;
+    --el-table-row-hover-bg-color: #f3f8fc;
+    --teacher-head-height: 44px;
+    --teacher-row-height: 50px;
+    font-variant-numeric: tabular-nums;
+  }
+  .el-table.teacher-table th.el-table__cell {
+    height: var(--teacher-head-height);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .el-table.teacher-table td.el-table__cell { height: var(--teacher-row-height); padding-block: 8px; }
+  .el-table.teacher-table .cell { padding-inline: 10px; line-height: 1.55; }
+  .teacher-table .el-tag--small { font-size: 12px; height: 22px; padding-inline: 7px; border-radius: 4px; }
+  .teacher-table .el-tag--success { --el-tag-text-color: #13765b; --el-tag-bg-color: #e9faf2; --el-tag-border-color: #cef1df; }
+  .teacher-table .el-tag--info { --el-tag-text-color: #54647b; --el-tag-bg-color: #f1f4f8; --el-tag-border-color: #e2e8f0; }
+  .teacher-table .el-tag--warning { --el-tag-text-color: #98510f; --el-tag-bg-color: #fff6e5; --el-tag-border-color: #ffebc6; }
+  .teacher-table .el-tag--danger { --el-tag-text-color: #bb3443; --el-tag-bg-color: #fff0f2; --el-tag-border-color: #ffd8de; }
+  .teacher-table .el-button--small.is-plain {
+    height: 28px;
+    padding-inline: 8px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+  .teacher-table .el-button--primary.is-plain {
+    --el-button-text-color: #2663ae;
+    --el-button-bg-color: #eef5ff;
+    --el-button-border-color: #c5dcfa;
+    --el-button-hover-text-color: #fff;
+    --el-button-hover-border-color: #286cc4;
+    --el-button-hover-bg-color: #286cc4;
+  }
+  .teacher-table .el-button--danger.is-plain {
+    --el-button-text-color: #be3541;
+    --el-button-bg-color: #fff2f2;
+    --el-button-border-color: #ffcecf;
+  }
+  .teacher-table .cell > .el-button.is-plain + .el-button.is-plain { margin-left: 6px; }
+  .teacher-table .table-actions { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .teacher-table .table-actions .el-button + .el-button { margin-left: 0; }
+}

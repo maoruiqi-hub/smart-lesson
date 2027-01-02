@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { taskTitle } from '../../utils/taskTitle'
 import ContextNote from '../shared/ContextNote.vue'
 import InfoPanel from '../shared/InfoPanel.vue'
 import { computed, ref, watch } from 'vue'
@@ -54,7 +55,7 @@ async function submit() {
       <template v-else-if="rows.length">
         <div class="check-summary">
           <article v-for="r in rows" :key="r.taskId">
-            <strong>{{r.taskTitle}}</strong>
+            <strong>{{ taskTitle(r.taskTitle) }}</strong>
             <div>{{className(r.classId)}}</div>
             <div class="counts">
               <span>应参加 {{r.expected}}</span><span>已提交 {{r.submitted}}</span>
@@ -65,7 +66,7 @@ async function submit() {
         </div>
         <el-table :data="rows" max-height="315">
           <el-table-column label="教学班 / 任务" min-width="176">
-            <template #default="{row}"><strong>{{ row.taskTitle }}</strong><div>{{ className(row.classId) }}</div></template>
+            <template #default="{row}"><strong>{{ taskTitle(row.taskTitle) }}</strong><div>{{ className(row.classId) }}</div></template>
           </el-table-column>
           <el-table-column label="应参加" prop="expected" width="80" align="right"/>
           <el-table-column label="已提交" prop="submitted" width="80" align="right"/>
@@ -75,9 +76,9 @@ async function submit() {
           <el-table-column label="可发布" width="85" align="right"><template #default="{row}">{{ row.published?'已发布':row.publishable }}</template></el-table-column>
         </el-table>
         <template v-for="r in rows" :key="r.taskId">
-          <p v-if="r.problems.length" class="warn">{{ r.taskTitle }}　{{ r.problems.join('。') }}</p>
+          <p v-if="r.problems.length" class="warn">{{ taskTitle(r.taskTitle) }}　{{ r.problems.join('。') }}</p>
           <InfoPanel v-if="!r.published && r.missingStudents.length">
-            <template #title>{{ r.taskTitle }} · {{ r.missingStudents.length }} 名未参加学生</template>
+            <template #title>{{ taskTitle(r.taskTitle) }} · {{ r.missingStudents.length }} 名未参加学生</template>
             <ul class="missing-list">
               <li v-for="student in r.missingStudents" :key="student.studentNo">{{student.name}} · {{student.studentNo}}
                 <b v-if="student.assignedScore!=null">已录入 {{student.assignedScore}} 分</b>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import KnowledgeTags from '../KnowledgeTags.vue'
 import { computed, ref } from 'vue'
 import { ArrowUp, ArrowDown } from '@element-plus/icons-vue'
 import { chapterTitle, useCourseKnowledge } from '../../stores/knowledgeHub'
 import { difficultyName, typeName } from './questionData'
 import { paperStats, type PaperRow } from './paperEditor'
 import { stemText } from '../shared/statement'
-import QuestionRead from './QuestionRead.vue'
+import QuestionPreview from './QuestionPreview.vue'
 
 const props = defineProps<{ auto?: boolean; locked?: number[]; busy?: boolean }>()
 const rows = defineModel<PaperRow[]>({ required:true })
@@ -31,7 +32,7 @@ function uniform() {
 </script>
 
 <template>
-  <section class="sc-panel basket" :class="{ small:!auto }">
+  <section class="analysis-block basket" :class="{ small:!auto }">
     <header class="sc-head">
       <h2>{{ auto ? '组卷结果' : '试题篮' }}</h2>
       <span>共 {{ rows.length }} 题　<strong>{{ totals.total }} 分</strong></span>
@@ -52,15 +53,16 @@ function uniform() {
         <el-button :disabled="!uniformType || !uniformScore" @click="uniform">统一分值</el-button>
       </div>
     </template>
-    <div v-if="!rows.length" class="empty">{{ auto ? '请返回组卷规则重新生成。' : '从题库选择题目，或直接新增题目。' }}</div>
+    <div v-if="!rows.length" class="empty">{{ auto ? '请重新组卷' : '尚未选题' }}</div>
     <div class="basket-rows">
       <div v-for="(row,i) in rows" :key="row.id" class="basket-row" :data-question-id="row.id">
         <span class="order">{{ i+1 }}</span>
         <div class="body">
           <button class="stem" :title="stemText(row.stem)" @click="detail = row">{{ stemText(row.stem) }}</button>
-          <div class="meta">#{{ row.id }}　{{ typeName(row.questionType) }} · {{ difficultyName(row.difficulty) }}
-            <span v-if="auto"> · {{ chapterTitle(row.catalogNodeId) }} · {{ knowledgeNames(row.knowledgeNodeIds || []).join('、') }}</span>
+          <div class="meta">{{ typeName(row.questionType) }}　{{ difficultyName(row.difficulty) }}
+            <span v-if="auto">　{{ chapterTitle(row.catalogNodeId) }}</span>
           </div>
+          <KnowledgeTags v-if="auto && row.knowledgeNodeIds?.length" :items="knowledgeNames(row.knowledgeNodeIds)" />
           <span v-if="row.deleted || row.status === 'DISABLED' || row.validKnowledgeNodeIds?.length === 0" class="warn">已不可用，请换题</span>
         </div>
         <div class="points">
@@ -78,14 +80,15 @@ function uniform() {
         </div>
       </div>
     </div>
-    <el-dialog append-to-body :model-value="!!detail" title="题目详情" class="editor-dialog" width="730px" align-center style="margin-block:auto" @close="detail = undefined">
-      <QuestionRead v-if="detail" :question="detail" :points="detail.questionScore" tags answers />
-    </el-dialog>
+    <QuestionPreview v-if="detail" append-to-body :question="detail" :ordinal="rows.indexOf(detail)+1" @close="detail = undefined">
+      <template #knowledge>{{ (detail.knowledgeNodeNames?.length ? detail.knowledgeNodeNames : knowledgeNames(detail.knowledgeNodeIds ?? [])).join("、") }}</template>
+    </QuestionPreview>
   </section>
 </template>
 
 <style scoped>
-.basket { display:flex; flex-direction:column; container: basket / inline-size; min-width:0; box-sizing:border-box; min-height:230px; font-size:14px; }
+.basket { display:flex; flex-direction:column; position:sticky; top:12px; max-height:calc(100dvh - 170px); box-sizing:border-box; min-height:230px; font-size:14px; }
+.basket .sc-head { margin-bottom:14px; }
 .basket strong { color:#076d61; font-size:18px; }
 .knowledge-stats,.type-stats,.uniform,.points,.operations { display:flex; align-items:center; gap:8px; }
 .knowledge-stats,.type-stats { font-size:13px; flex-wrap:wrap; color:#526b72; }
@@ -95,8 +98,8 @@ function uniform() {
 .uniform .el-select { flex:1; min-width:0; }
 .uniform .el-input-number { width:77px; }
 .empty { margin:30px 0; font-size:14px; color:#627880; text-align:center; }
-.basket-rows { margin-top:12px; overflow-y:auto; min-height:0; overscroll-behavior:contain; scrollbar-width:thin; padding-right:6px; }
-.basket-row { display:grid; grid-template-columns:25px minmax(0,1fr) auto auto; align-items:center; gap:10px; padding:14px 0; border-top:1px solid #e5eceb; }
+.basket-rows { margin-top:12px; overflow-y:auto; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:12px; }
+.basket-row { display:grid; grid-template-columns:25px minmax(0,1fr) auto auto; align-items:center; gap:10px; padding:12px; border:1px solid #dfe7f0; border-radius:8px; }
 .order { font-weight:600; color:#6c8186; align-self:start; line-height:1.6; }
 .body { min-width:0; }
 .stem { color:#213e43; font:inherit; font-weight:500; background:none; border:none; padding:0; text-align:left; cursor:pointer;
@@ -111,9 +114,9 @@ function uniform() {
 .operations .el-button { margin:0; }
 .small .basket-row { grid-template-columns:21px minmax(0,1fr) auto; gap:6px; padding-block:12px; }
 .small .operations { grid-column:2/4; }
-@container basket (max-width:720px) {
+@media (max-width:1260px) {
   .basket-row { grid-template-columns:21px minmax(0,1fr) auto; }
   .operations { grid-column:2/4; }
 }
-
+@media (max-height:790px) { .basket { max-height:calc(100dvh - 140px); } }
 </style>

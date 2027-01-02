@@ -116,17 +116,16 @@ public final class PaperSelection {
     private Map<String,Integer> levels = zero(LEVELS);
     private int total;
     private final List<Candidate> ordered;
+    private final Map<Long,Integer> preference = new LinkedHashMap<>();
     private final Map<Long,Integer> tieBreak = new HashMap<>();
     private Candidate replacing;
 
     // Service supplies only authorized, usable, in-scope questions with confirmed knowledge IDs.
     public PaperSelection(Rules rules, Collection<Candidate> candidates, Map<Long,String> nodeNames) {
-        this(rules,candidates,nodeNames,Map.of());
+        this(rules, candidates, nodeNames, List.of());
     }
 
-    private final Map<Long,Integer> preference;
-    PaperSelection(Rules rules, Collection<Candidate> candidates, Map<Long,String> nodeNames, Map<Long,Integer> preference) {
-        this.preference=preference;
+    PaperSelection(Rules rules, Collection<Candidate> candidates, Map<Long,String> nodeNames, List<Long> preferredIds) {
         this.rules = rules;
         this.nodeNames = nodeNames;
         mandatory = new LinkedHashSet<>(rules.requiredNodeIds());
@@ -146,6 +145,7 @@ public final class PaperSelection {
         Random random = new Random(rules.seed());
         Collections.shuffle(ordered,random);
         for (Candidate candidate : ordered) tieBreak.put(candidate.id(),random.nextInt(4));
+        for (Long id : preferredIds) if (pool.containsKey(id)) preference.putIfAbsent(id,preference.size());
     }
 
     private void checkRules() {
@@ -290,7 +290,13 @@ public final class PaperSelection {
         final int[][] capacity = new int[TYPES.size()][LEVELS.size()];
         final Map<Long,List<Candidate>> support = new LinkedHashMap<>();
         final long started = System.nanoTime();
+        final Comparator<Candidate> byPreference = Comparator
+                .comparingInt((Candidate c) -> preference.getOrDefault(c.id(),Integer.MAX_VALUE))
+                .thenComparingInt(this::cost);
         int branches;
+        int bestHits = -1;
+        List<Candidate> bestForced;
+        int[][] bestAllocation;
 
         Search() {
             mandatory.forEach(id -> support.put(id,new ArrayList<>()));
@@ -354,24 +360,47 @@ public final class PaperSelection {
         }
 
         boolean search() {
+            explore();
+            if (bestAllocation == null) return false;
+            for (Candidate c : bestForced) if (!chosen.containsKey(c.id())) take(c,1);
+            complete(bestAllocation);
+            return true;
+        }
+
+        void explore() {
             branches++;
             limit();
             int[][] allocation = new int[remainingTypes.length][remainingLevels.length];
-            if (flow(allocation) < remaining()) return false;
+            // Ignoring missing required nodes gives an upper bound for this branch.
+            // With no focus this is zero, so we still stop at the first feasible paper.
+            int bound = preference.isEmpty() ? flow(allocation) - remaining() : preferredFlow(allocation);
+            if (bound <= bestHits) return;
             // Pick the as-yet-uncovered point with fewest eligible options.
             List<Candidate> best = null;
+            int ordinary = (int) chosen.keySet().stream().filter(id -> !preference.containsKey(id)).count();
+            Set<Long> reserved = new HashSet<>();
             for (var entry : support.entrySet()) {
                 if (frequency.getOrDefault(entry.getKey(),0) > 0) continue;
                 var options = entry.getValue().stream().filter(this::eligible).toList();
-                if (options.isEmpty()) return false;
+                if (options.isEmpty()) return;
+                // Every disjoint set of ordinary-only options costs at least one
+                // slot. Overlapping sets may share a multi-tag question.
+                if (!preference.isEmpty() && options.stream().noneMatch(c ->
+                        preference.containsKey(c.id()) || reserved.contains(c.id()))) {
+                    options.forEach(c -> reserved.add(c.id()));
+                    bound = Math.min(bound,total - ++ordinary);
+                    if (bound <= bestHits) return;
+                }
                 if (best == null || options.size() < best.size()) best = options;
             }
             if (best == null) {
-                complete(allocation);
-                return true;
+                bestHits = bound;
+                bestForced = List.copyOf(chosen.values());
+                bestAllocation = allocation;
+                return;
             }
             var options = new ArrayList<>(best);
-            options.sort(Comparator.comparingInt(this::cost));
+            options.sort(byPreference);
             // In the same type/level bucket, identical mandatory coverage is interchangeable.
             Set<List<Object>> seen = new HashSet<>();
             for (Candidate c : options) {
@@ -380,10 +409,10 @@ public final class PaperSelection {
                         .filter(id -> frequency.getOrDefault(id,0)==0).sorted().toList();
                 if (!seen.add(List.of(c.type(),c.difficulty(),covered))) continue;
                 take(c,1);
-                if (search()) return true;
+                explore();
                 take(c,-1);
+                if (bestHits >= bound) return;
             }
-            return false;
         }
 
         int cost(Candidate c) {
@@ -398,6 +427,71 @@ public final class PaperSelection {
             return value;
         }
 
+        // Min-cost transportation on the six types and three difficulties. In each
+        // bucket the next question costs its rank, or more than all ranks combined
+        // for a non-priority question. A reverse edge can undo an earlier choice.
+        int preferredFlow(int[][] allocation) {
+            int n = remainingTypes.length, m = remainingLevels.length;
+            long penalty = (long) total * preference.size() + 1;
+            int[][][] ranks = new int[n][m][];
+            int[][] size = new int[n][m];
+            for (int i=0; i<n; i++) for (int j=0; j<m; j++)
+                ranks[i][j] = new int[Math.min(capacity[i][j],remaining())];
+            int hits = 0;
+            for (Long id : preference.keySet()) {
+                Candidate c = pool.get(id);
+                if (chosen.containsKey(id)) { hits++; continue; }
+                if (c == replacing || !eligible(c)) continue;
+                int i = type(c), j = level(c);
+                if (size[i][j] < ranks[i][j].length) ranks[i][j][size[i][j]++] = preference.get(id);
+            }
+            int[] supply = remainingTypes.clone(), demand = remainingLevels.clone();
+            long[] distance = new long[n+m];
+            int[] parent = new int[n+m];
+            for (int unit=0; unit<remaining(); unit++) {
+                Arrays.fill(parent,-1);
+                Arrays.fill(distance,Long.MAX_VALUE);
+                for (int i=0; i<n; i++) if (supply[i]>0) distance[i]=0;
+                // Bellman-Ford handles negative reverse costs on this tiny graph.
+                for (int pass=1; pass<n+m; pass++) {
+                    boolean changed = false;
+                    for (int i=0; i<n; i++) for (int j=0; j<m; j++) {
+                        int used = allocation[i][j];
+                        long add = used < size[i][j] ? ranks[i][j][used] : penalty;
+                        if (used < capacity[i][j] && distance[i] != Long.MAX_VALUE
+                                && distance[i]+add < distance[n+j]) {
+                            distance[n+j] = distance[i]+add;
+                            parent[n+j] = i;
+                            changed = true;
+                        }
+                        if (used == 0 || distance[n+j] == Long.MAX_VALUE) continue;
+                        long remove = used <= size[i][j] ? ranks[i][j][used-1] : penalty;
+                        if (distance[n+j]-remove < distance[i]) {
+                            distance[i] = distance[n+j]-remove;
+                            parent[i] = n+j;
+                            changed = true;
+                        }
+                    }
+                    if (!changed) break;
+                }
+                int end = -1;
+                for (int j=0; j<m; j++) if (demand[j]>0 && distance[n+j] != Long.MAX_VALUE
+                        && (end<0 || distance[n+j]<distance[end])) end = n+j;
+                if (end<0) return -1;
+                demand[end-n]--;
+                while (parent[end]>=0) {
+                    int from = parent[end];
+                    if (from<n) allocation[from][end-n]++;
+                    else allocation[end][from-n]--;
+                    end = from;
+                }
+                supply[end]--;
+            }
+            for (int i=0; i<n; i++) for (int j=0; j<m; j++)
+                hits += Math.min(allocation[i][j],size[i][j]);
+            return hits;
+        }
+
         void complete(int[][] allocation) {
             // Optimize within each remaining bucket without affecting the proved margins.
             List<List<Candidate>> groups = new ArrayList<>();
@@ -408,7 +502,7 @@ public final class PaperSelection {
                 var bucket = groups.get(i*LEVELS.size()+j);
                 for (int k=0; k<allocation[i][j]; k++) {
                     limit();
-                    Candidate best = Collections.min(bucket, Comparator.comparingInt(this::cost));
+                    Candidate best = Collections.min(bucket, byPreference);
                     bucket.remove(best);
                     take(best,1);
                 }

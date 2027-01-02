@@ -28,13 +28,18 @@ export interface MatrixFilter extends MasteryScope { chapterId?:number; keyword?
 interface Evidence {
   taskId:number; task:string; questionId:number; stem:string
 }
-export interface MasteryQuestion extends Evidence { stats:MasteryStats }
+interface QuestionFields {
+  questionType?:string; difficulty?:string; optionsJson?:string; questionScore?:number
+  answerJson?:string; analysis?:string
+}
+export interface MasteryQuestion extends Evidence, QuestionFields { stats:MasteryStats }
+export interface MasteryBankQuestion extends QuestionFields { id:number; name:string }
 export interface MasteryAnswer extends Evidence {
   attemptId:number; optionsJson?:string; answer?:string; comment?:string; score:number; full:number; time:string
   evidence:'GRADED_RESULT'|'PUBLICATION'
 }
 export interface MasteryDetail {
-  node:MasteryMetric; description?:string; relatedQuestions:{id:number;name:string}[]
+  node:MasteryMetric; description?:string; relatedQuestions:MasteryBankQuestion[]
   resources:{id:number;title:string;url?:string;type:string}[]
   students:MasteryRow[]; questions:MasteryQuestion[]; answers:MasteryAnswer[]
 }

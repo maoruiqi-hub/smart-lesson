@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import ElementPlus, { ElSelect, ElSwitch } from 'element-plus'
 import { defineComponent, ref } from 'vue'
 import QuestionStem from '../src/components/shared/QuestionStem.vue'
@@ -80,8 +80,9 @@ it('previews import row errors before sending confirmation for the original file
     { row:3, stem:'计算模',questionType:'SINGLE',errors:['未知知识点'] },
   ] }
   request.post.mockResolvedValueOnce({data:report}).mockResolvedValueOnce({data:{...report,imported:1}})
-  const page = mount(QuestionImportDialog,{global: { ...global, stubs: { teleport: true } }})
+  const dialog = mount(QuestionImportDialog, { global })
   await flushPromises()
+  const page = new DOMWrapper(document.querySelector<HTMLElement>('.editor-dialog')!)
   const input = page.get('input[type=file]')
   const file = new File(['input'],'题库.xlsx')
   Object.defineProperty(input.element,'files',{value:[file]})
@@ -90,12 +91,12 @@ it('previews import row errors before sending confirmation for the original file
   expect(page.text()).toContain('未知知识点')
   expect(request.post).toHaveBeenCalledTimes(1)
   expect(request.post.mock.calls[0]![2]).toEqual({params:{confirm:false}})
-  expect(page.emitted('imported')).toBeUndefined()
+  expect(dialog.emitted('imported')).toBeUndefined()
   await page.findAll('button').find(b=>b.text()==='确认导入')!.trigger('click')
   await flushPromises()
   expect(request.post.mock.calls[1]![2]).toEqual({params:{confirm:true}})
   expect(request.post.mock.calls[1]![1].get('file')).toBe(file)
-  expect(page.emitted('imported')).toHaveLength(1)
+  expect(dialog.emitted('imported')).toHaveLength(1)
   expect(page.text()).toContain('实际导入 1 题')
 })
 
@@ -161,6 +162,37 @@ it('shows the whole paper in the requested order, with answers hidden until the 
   expect(page.text()).toContain('幂运算')
   expect(page.text()).toContain('运算符、整数')
   expect(page.findAll('.reference')).toHaveLength(3)
+  expect(page.findAll('.paper-question .ordinal').map(n=>n.text())).toEqual(['1.','2.','3.'])
+  expect(page.findAll('.meta-line .score').map(n=>n.text())).toEqual(['3.2 分','2.1 分','0.7 分'])
+  expect(page.get('[data-question-id="26"] .meta-line').text()).toContain('困难')
+  expect(page.get('[data-question-id="84"] .answer').text()).toContain('A')
+  expect(page.get('[data-question-id="84"] .analysis').text()).toContain('解析')
+  expect(page.find('.question-actions').exists()).toBe(false)
+})
+
+it('keeps writing space, marking notes and snapshot topics in teacher view only', async () => {
+  const short = paperRow({ ...record(10,'SHORT'), optionsJson:'[]', answerJson:'"计算结果可复用"',
+    analysis:'举出有效示例', knowledgeNodeNames:['函数返回值'] },5)
+  const coding = paperRow({ ...record(12,'CODING'), optionsJson:'[]', answerJson:'"print(42)"',analysis:'' },7)
+  request.get.mockResolvedValueOnce({data:{hasSnapshot:true,knowledgeCount:1,chapterIds:[9],nodes:[]}})
+  const page = mount(ExamPreview,{global,props:{rows:[short,coding],paperId:42,title:'函数',minutes:30}})
+  await flushPromises()
+  expect(request.get).not.toHaveBeenCalled()
+  const toggle = page.getComponent(ElSwitch)
+  toggle.vm.$emit('update:modelValue',true)
+  await flushPromises()
+  expect(request.get).toHaveBeenCalledWith('/api/papers/42/coverage')
+  expect(page.get('[data-question-id="10"] .question-knowledge').text()).toBe('函数返回值')
+  expect(page.get('[data-question-id="10"] .answer').text()).toContain('计算结果可复用')
+  expect(page.get('[data-question-id="10"] .analysis').text()).toContain('评分要点')
+  expect(page.findAll('[data-question-id="10"] .writing-space span')).toHaveLength(4)
+  expect(page.findAll('[data-question-id="12"] .writing-space span')).toHaveLength(7)
+  expect(page.find('[data-question-id="12"] .analysis').exists()).toBe(false)
+  toggle.vm.$emit('update:modelValue',false)
+  await flushPromises()
+  expect(page.findAll('.student-question')).toHaveLength(2)
+  expect(page.find('.coverage, .reference, .question-knowledge, .question-meta').exists()).toBe(false)
+  expect(page.text()).not.toMatch(/函数返回值|举出有效示例|计算结果可复用|print\(42\)/)
 })
 
 it('restores partial rule data without adding default questions of unrequested types', () => {

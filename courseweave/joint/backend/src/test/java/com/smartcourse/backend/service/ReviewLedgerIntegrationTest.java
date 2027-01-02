@@ -186,6 +186,27 @@ class ReviewLedgerIntegrationTest {
         assertEquals("",rounds.at("/1/teacherReply").asText());
         assertTrue(rounds.at("/1/overallComment").asText().contains("未作答"));
     }
+    @Test void taskRequirementsApplyToBatchAndIndividualGradingWithoutSharingPersonalNotes(){
+        var calls=new ArrayList<JsonNode>();
+        var local=offlineDesk(calls);
+        var selection=new GradingBatch.Selection(List.of(id),null);
+        suggestion();
+        assertEquals(1,batch.preview(tid,selection).reused());
+        var rubric=ReviewLedger.map(ReviewLedger.JSON.valueToTree(ledger.get(tid)));
+        rubric.put("requirements","核对清洗前后的记录数");
+        controller.save(tid,rubric);
+        var plan=batch.preview(tid,selection);
+        assertEquals(1,plan.calls());
+        local.generate(tid,id,false,plan.items().get(0).revision());
+        assertEquals("核对清洗前后的记录数",calls.get(0).path("requirements").asText());
+        assertFalse(calls.get(0).has("teacherNote"));
+
+        var work=local.read(tid,id);
+        local.generateForTeacher(tid,id,true,new GradingDesk.Generation("复核第二段",work.revision(),work.suggestion().getId()));
+        assertEquals("核对清洗前后的记录数",calls.get(1).path("requirements").asText());
+        assertEquals("复核第二段",calls.get(1).path("teacherNote").asText());
+        assertEquals("核对清洗前后的记录数",ledger.get(tid).requirements());
+    }
     @Test void teacherDialogueKeepsDraftPrivateAndRequiresExplicitConfirmation(){
         var calls=new ArrayList<JsonNode>();
         var local=offlineDesk(calls);

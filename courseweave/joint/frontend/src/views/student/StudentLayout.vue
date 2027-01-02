@@ -373,14 +373,74 @@ function handleWindowFocus() {
   margin: 0; padding: 0; overflow: hidden;
 }
 
-.wenshu-layout :deep(:focus-visible) { outline-color: var(--primary-color) }
-.wenshu-layout :deep(::selection) { background: #bce7df; color: #123f37 }
-.wenshu-layout :deep(.el-table) {
-  --el-table-header-bg-color: #f3f7f7;
-  --el-table-row-hover-bg-color: #f3faf8;
+/* 仅在学生工作区内启用蓝色，也覆盖挂到 body 的下拉框、对话框和抽屉。 */
+:global(body:has(.wenshu-layout)) {
+  --el-color-primary: #3b6cff;
+  --el-color-primary-rgb: 59, 108, 255;
+  --el-color-primary-dark-2: #2955d9;
+  --el-color-primary-light-3: #6087ff;
+  --el-color-primary-light-5: #9db6ff;
+  --el-color-primary-light-7: #c4d3ff;
+  --el-color-primary-light-8: #d8e2ff;
+  --el-color-primary-light-9: #edf3ff;
+  --el-table-row-hover-bg-color: #f4f7ff;
+  --el-mask-color: rgb(15 28 58 / 42%);
+  --el-text-color-regular: #475569;
+  --el-text-color-secondary: #66768b;
+  --el-box-shadow-light: 0 4px 15px rgb(32 68 145 / 8%);
+  --primary-color: var(--el-color-primary);
+  --primary-hover: var(--el-color-primary-dark-2);
 }
-.wenshu-layout :deep(.el-table th) { color: #40565f }
-
+.wenshu-layout {
+  --text-main: #1e293b;
+  --text-regular: #475569;
+  --border-color: #e2e8f0;
+  --bg-page: #f4f7fc;
+  --card-shadow: 0 3px 14px rgb(32 68 145 / 5%);
+}
+.wenshu-layout :deep(.workspace-shell) { background: var(--bg-page) }
+.wenshu-layout :deep(.app-main) { scrollbar-color: #b9c6df transparent }
+.wenshu-layout :deep(.class-card .icon-green) { color: var(--primary-color) }
+.wenshu-layout :deep(.brand img) { filter: hue-rotate(65deg) brightness(1.35) }
+.wenshu-layout :deep(.profile-avatar) { --el-avatar-bg-color: var(--el-color-primary-light-9) }
+.wenshu-layout :deep(.nav-item.is-active) {
+  color: var(--primary-hover);
+  background: #e5eeff;
+}
+.wenshu-layout :deep(:focus-visible) { outline-color: var(--primary-color) }
+.wenshu-layout :deep(::selection) { background: #d6e3ff; color: #183367 }
+.wenshu-layout :deep(.el-table) {
+  --el-table-header-bg-color: #f5f8fe;
+  --el-table-row-hover-bg-color: #f3f7ff;
+  --el-table-border-color: #e5ecf8;
+}
+.wenshu-layout :deep(.el-table th) { color: #475569 }
+.wenshu-layout :deep(.detail-header .status-chip.primary),
+.wenshu-layout :deep(.my-videos .next),
+:global(body:has(.wenshu-layout) .info-toggle .action),
+:global(body:has(.wenshu-layout) .el-pagination .el-pager li.is-active),
+:global(body:has(.wenshu-layout) .el-pagination .el-pager li:hover),
+:global(body:has(.wenshu-layout) .el-pagination :is(.btn-prev,.btn-next):enabled:hover) {
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary-dark-2);
+}
+:global(body:has(.wenshu-layout) .info-toggle:is(:hover,[aria-expanded="true"]) .action) {
+  background: var(--el-color-primary-light-8);
+}
+:global(body:has(.wenshu-layout) .info-toggle:focus-visible) { outline-color: var(--el-color-primary) }
+:global(body:has(.wenshu-layout) .mastery-drill .drill.personal a),
+:global(body:has(.wenshu-layout) .my-videos a),
+:global(body:has(.wenshu-layout) .smart-confirm-dialog.is-primary .el-message-box__status) {
+  color: var(--el-color-primary-dark-2);
+}
+:global(body:has(.wenshu-layout) .smart-confirm-dialog .smart-confirm-primary) {
+  background: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+}
+:global(body:has(.wenshu-layout) .smart-confirm-dialog .smart-confirm-primary:is(:hover,:focus)) {
+  background: var(--el-color-primary-dark-2);
+  border-color: var(--el-color-primary-dark-2);
+}
 
 .action-btn { width: 40px; height: 40px; border-radius: 50%; color: var(--text-regular); background: transparent; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background-color 0.2s ease, color 0.2s ease; }
 .action-btn:hover { background-color: var(--bg-page); color: var(--primary-color); }
@@ -475,7 +535,7 @@ function handleWindowFocus() {
 .weekly-label, .weekly-figures, .weekly-streak { display: flex; align-items: center; gap: 6px }
 .weekly-figures, .weekly-streak { justify-content: space-between; margin-top: 8px }
 .weekly-figures strong { font-weight: 650; font-size: 19px; color: var(--text-main) }
-.weekly-figures span { color: #087c5f }
+.weekly-figures span { color: var(--primary-hover) }
 .weekly-streak { padding-top: 10px; border-top: 1px solid var(--border-color) }
 .weekly-streak b { color: var(--text-main) }
 @media (max-height: 650px) { .sidebar-footer { display: none } }
@@ -541,7 +601,7 @@ function handleWindowFocus() {
   padding: 0 14px;
   border: 0;
   border-radius: 8px;
-  background: #e5f4f0;
+  background: var(--el-color-primary-light-9);
   color: var(--primary-color);
   cursor: pointer;
   font-size: 13px;
@@ -584,7 +644,7 @@ function handleWindowFocus() {
   background: #f8fbff;
 }
 .all-message-item.active {
-  background: #e5f5f1;
+  background: var(--el-color-primary-light-9);
   border-radius: 10px;
 }
 .all-message-item.is-read {
@@ -694,8 +754,8 @@ function handleWindowFocus() {
   .class-switch { flex: 1 1 100% }
   .class-switch .el-select { flex: 1; min-width: 0 }
 }
-.wenshu-layout :deep(.page-title){font-weight:650;color:#20363e;font-size:22px}
-.wenshu-layout :deep(.modern-card){border:1px solid #e1ebe9;box-shadow:none;border-radius:10px}
+.wenshu-layout :deep(.page-title){font-weight:650;color:var(--text-main);font-size:22px}
+.wenshu-layout :deep(.modern-card){border:1px solid var(--border-color);box-shadow:none;border-radius:10px}
 @media(max-width:760px){
  .wenshu-layout :deep(.page-title){font-size:19px}
  .wenshu-layout :deep(.segmented-control){flex-wrap:wrap;gap:4px;width:100%;min-width:0}

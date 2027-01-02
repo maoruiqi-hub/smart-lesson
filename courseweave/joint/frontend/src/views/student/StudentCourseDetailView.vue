@@ -799,7 +799,7 @@ watch([activeMode, activeVideoId, activeResourceId], () => {
 .lesson-item.is-active .lesson-icon-box { background: var(--primary-color); color: white; }
 .ppt-icon { background: #FFF7E8; color: var(--warning-color); }
 .resource-icon { background: #f0f2f6; color: var(--text-secondary); }
-.task-icon { background: #E6FFF7; color: var(--success-color); }
+.task-icon { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
 
 .lesson-meta { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .lesson-name { font-size: 13px; font-weight: 600; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
